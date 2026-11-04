@@ -20,9 +20,18 @@ class SectionCreate extends FormRequest
      */
     public function rules()
     {
+        $schoolId = \App\Services\TenantContext::getSchoolId();
+
         return [
             'name' => 'required|string',
-            'my_class_id' => 'required',
+            'my_class_id' => [
+                'required',
+                \Illuminate\Validation\Rule::exists('my_classes', 'id')->where(function ($query) use ($schoolId) {
+                    if ($schoolId) {
+                        $query->where('school_id', $schoolId);
+                    }
+                }),
+            ],
             'teacher_id' => 'sometimes|nullable|exists:users,id',
         ];
     }

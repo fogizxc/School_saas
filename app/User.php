@@ -13,9 +13,22 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
+use App\Traits\BelongsToSchool;
+use App\Traits\SuperAdminDeleteOnly;
+use App\Models\School;
+
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, BelongsToSchool, SuperAdminDeleteOnly;
+
+    protected static function booted()
+    {
+        static::creating(function ($user) {
+            if (empty($user->code)) {
+                $user->code = strtoupper(\Illuminate\Support\Str::random(10));
+            }
+        });
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -23,7 +36,7 @@ class User extends Authenticatable
      * @var array
      */
     protected $fillable = [
-        'name', 'username', 'email', 'phone', 'phone2', 'dob', 'gender', 'photo', 'address', 'bg_id', 'password', 'nal_id', 'state_id', 'lga_id', 'code', 'user_type', 'email_verified_at'
+        'name', 'first_name', 'middle_name', 'last_name', 'username', 'email', 'phone', 'phone2', 'dob', 'gender', 'photo', 'address', 'city', 'postal_code', 'bg_id', 'password', 'must_change_password', 'nal_id', 'state_id', 'lga_id', 'code', 'user_type', 'email_verified_at', 'school_id'
     ];
 
     /**
@@ -63,5 +76,15 @@ class User extends Authenticatable
     public function staff()
     {
         return $this->hasMany(StaffRecord::class);
+    }
+
+    public function staff_record()
+    {
+        return $this->hasOne(StaffRecord::class);
+    }
+
+    public function staff_rec()
+    {
+        return $this->hasOne(StaffRecord::class);
     }
 }

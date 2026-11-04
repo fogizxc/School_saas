@@ -37,11 +37,42 @@ class HomeController extends Controller
 
     public function dashboard()
     {
-        $d=[];
-        if(Qs::userIsTeamSAT()){
-            $d['users'] = $this->user->getAll();
+        if (Qs::userIsStudent()) {
+            return app(\App\Http\Controllers\Student\StudentDashboardController::class)->index();
         }
 
-        return view('pages.support_team.dashboard', $d);
+        if (Qs::userIsParent()) {
+            return app(\App\Http\Controllers\Parent\ParentDashboardController::class)->index(request());
+        }
+
+        if (Qs::userIsTeacher()) {
+            return app(\App\Http\Controllers\Teacher\TeacherDashboardController::class)->index(request());
+        }
+
+        if (Qs::userIsAccountant()) {
+            return app(\App\Http\Controllers\Accountant\AccountantController::class)->dashboard();
+        }
+
+        if (Qs::userIsSoftwareOwner()) {
+            return redirect()->route('software_owner.dashboard');
+        }
+
+        if (Qs::userIsAccountManager()) {
+            return redirect()->route('account_manager.dashboard');
+        }
+
+        if (Qs::userIsSchoolOwner()) {
+            return app(\App\Http\Controllers\SchoolOwner\SchoolOwnerDashboardController::class)->index(request());
+        }
+
+        if (Qs::userIsPrincipal()) {
+            return redirect()->route('principal.dashboard');
+        }
+
+        if (Qs::userIsLibrarian()) {
+            return redirect()->route('librarian.dashboard');
+        }
+
+        return redirect()->route('owner.dashboard');
     }
 }

@@ -8,9 +8,21 @@ use Illuminate\Support\Facades\DB;
 
 class PinRepo
 {
+    protected function getSchoolId()
+    {
+        return Auth::check() ? (Auth::user()->school_id ?: 1) : 1;
+    }
 
     public function create($data)
     {
+        $schoolId = $this->getSchoolId();
+        foreach ($data as &$row) {
+            if (!isset($row['school_id'])) {
+                $row['school_id'] = $schoolId;
+            }
+        }
+        unset($row);
+
         return DB::table('pins')->insert($data);
     }
 
@@ -26,12 +38,12 @@ class PinRepo
 
     public function getUserPin($code, $user_id, $st_id)
     {
-        return  $this->getPin(['code' => $code, 'user_id' => $user_id, 'student_id' => $st_id])->get();
+        return $this->getPin(['code' => $code, 'user_id' => $user_id, 'student_id' => $st_id])->get();
     }
 
     public function findValidCode($code)
     {
-        return  $this->getPin(['code' => $code, 'used' => 0])->get();
+        return $this->getPin(['code' => $code, 'used' => 0])->get();
     }
 
     public function deleteUsed()
@@ -41,7 +53,11 @@ class PinRepo
 
     public function getPin($data)
     {
-        return Pin::where($data);
+        $q = Pin::where($data);
+        if (Auth::check() && Auth::user()->user_type !== 'super_admin') {
+            $q->where('school_id', $this->getSchoolId());
+        }
+        return $q;
     }
 
     public function getValid()

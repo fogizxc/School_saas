@@ -106,7 +106,6 @@ class PaymentRepo
 
     public function getAllMyReceipts($pr_id)
     {
-        return $this->getRecord(['pr_id' => $pr_id])->get();
+        return $this->getReceipt(['pr_id' => $pr_id])->get();
     }
-
 }

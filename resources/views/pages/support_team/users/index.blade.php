@@ -1,28 +1,141 @@
 @extends('layouts.master')
-@section('page_title', 'Manage Users')
+@section('page_title', 'Staff & User Accounts')
+
+@section('page_actions')
+    <div class="d-flex align-items-center gap-2">
+        <span class="badge badge-champagne mr-2 font-size-xs px-2 py-1">
+            <i class="icon-users4 mr-1"></i> {{ $users->count() }} Registered Accounts
+        </span>
+        @if(Qs::userIsSuperAdmin())
+        <a href="{{ route('pins.index') }}" class="btn btn-sm btn-outline-lumora">
+            <i class="icon-key mr-1"></i> Security PINs
+        </a>
+        @endif
+    </div>
+@endsection
+
 @section('content')
 
-    <div class="card">
-        <div class="card-header header-elements-inline">
-            <h6 class="card-title">Manage Users</h6>
+    <div class="card shadow-sm border-0" style="border-radius: 12px; overflow: hidden;">
+        <div class="card-header bg-white header-elements-inline py-3" style="border-bottom: 1px solid var(--lumora-grey);">
+            <div class="d-flex align-items-center">
+                <i class="icon-user-tie mr-2 text-primary font-size-lg"></i>
+                <h6 class="card-title font-weight-bold mb-0 text-dark">Staff & System User Directory</h6>
+            </div>
             {!! Qs::getPanelOptions() !!}
         </div>
 
-        <div class="card-body">
-            <ul class="nav nav-tabs nav-tabs-highlight">
-                <li class="nav-item"><a href="#new-user" class="nav-link active" data-toggle="tab">Create New User</a></li>
+        <div class="card-body p-3">
+            <ul class="nav nav-tabs nav-tabs-highlight mb-3">
+                <li class="nav-item">
+                    <a href="#all-users" class="nav-link active" data-toggle="tab">
+                        <i class="icon-users mr-1"></i> All Users ({{ $users->count() }})
+                    </a>
+                </li>
+                @if($user_types->count() > 0)
                 <li class="nav-item dropdown">
-                    <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Manage Users</a>
-                    <div class="dropdown-menu dropdown-menu-right">
+                    <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">
+                        <i class="icon-filter3 mr-1"></i> By Role
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-right shadow-sm">
                         @foreach($user_types as $ut)
                             <a href="#ut-{{ Qs::hash($ut->id) }}" class="dropdown-item" data-toggle="tab">{{ $ut->name }}s</a>
                         @endforeach
                     </div>
                 </li>
+                @endif
+                <li class="nav-item">
+                    <a href="#new-user" class="nav-link" data-toggle="tab">
+                        <i class="icon-plus2 mr-1"></i> Create New User
+                    </a>
+                </li>
             </ul>
 
             <div class="tab-content">
-                <div class="tab-pane fade show active" id="new-user">
+                <!-- All Users Unified Tab -->
+                <div class="tab-pane fade show active" id="all-users">
+                    @if($users->isEmpty())
+                        <div class="lumora-empty-state">
+                            <i class="icon-users4"></i>
+                            <h5>No User Accounts Found</h5>
+                            <p>No user accounts exist in the current institution.</p>
+                        </div>
+                    @else
+                    <div class="table-responsive">
+                        <table class="table datatable-button-html5-columns lumora-table table-hover">
+                            <thead>
+                            <tr>
+                                <th style="width: 50px;">#</th>
+                                <th style="width: 60px;">Photo</th>
+                                <th>Name</th>
+                                <th>Role</th>
+                                <th>Username</th>
+                                <th>Phone</th>
+                                <th>Email</th>
+                                <th class="text-right" style="width: 130px;">Actions</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @foreach($users as $u)
+                                <tr>
+                                    <td class="font-weight-semibold text-muted">{{ $loop->iteration }}</td>
+                                    <td>
+                                        <img class="rounded-circle shadow-sm" style="height: 38px; width: 38px; object-fit: cover; border: 1px solid var(--lumora-grey);" src="{{ $u->photo ?: asset('global_assets/images/user.png') }}" alt="photo">
+                                    </td>
+                                    <td>
+                                        <div class="font-weight-bold text-dark font-size-sm">{{ $u->name }}</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-light border text-dark font-weight-bold px-2 py-1">
+                                            {{ ucwords(str_replace('_', ' ', $u->user_type)) }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-light border text-dark font-weight-semibold px-2 py-1" style="font-family: monospace;">
+                                            {{ $u->username }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="text-muted font-size-xs">{{ $u->phone ?: '—' }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="text-muted font-size-xs">{{ $u->email ?: '—' }}</span>
+                                    </td>
+                                    <td class="text-right">
+                                        <div class="d-inline-flex align-items-center">
+                                            <a href="{{ route('users.show', Qs::hash($u->id)) }}" class="btn btn-xs btn-outline-lumora mr-1" title="View Profile">
+                                                <i class="icon-eye"></i>
+                                            </a>
+                                            <a href="{{ route('users.edit', Qs::hash($u->id)) }}" class="btn btn-xs btn-outline-lumora mr-1" title="Edit User">
+                                                <i class="icon-pencil"></i>
+                                            </a>
+                                            @if(Qs::userIsSuperAdmin())
+                                                <div class="dropdown">
+                                                    <a href="#" class="btn btn-xs btn-light text-muted" data-toggle="dropdown">
+                                                        <i class="icon-more2"></i>
+                                                    </a>
+                                                    <div class="dropdown-menu dropdown-menu-right shadow-sm">
+                                                        <a href="{{ route('users.reset_pass', Qs::hash($u->id)) }}" class="dropdown-item">
+                                                            <i class="icon-lock text-warning mr-2"></i> Reset Password
+                                                        </a>
+                                                        <div class="dropdown-divider"></div>
+                                                        <a id="{{ Qs::hash($u->id) }}" onclick="confirmDelete(this.id)" href="#" class="dropdown-item text-danger">
+                                                            <i class="icon-trash text-danger mr-2"></i> Delete User
+                                                        </a>
+                                                        <form method="post" id="item-delete-{{ Qs::hash($u->id) }}" action="{{ route('users.destroy', Qs::hash($u->id)) }}" class="hidden">@csrf @method('delete')</form>
+                                                    </div>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    @endif
+                </div>
+                <div class="tab-pane fade" id="new-user">
                     <form method="post" enctype="multipart/form-data" class="wizard-form steps-validation ajax-store" action="{{ route('users.store') }}" data-fouc>
                         @csrf
                     <h6>Personal Data</h6>
@@ -72,14 +185,14 @@
                                 <div class="col-md-3">
                                     <div class="form-group">
                                         <label>Phone:</label>
-                                        <input value="{{ old('phone') }}" type="text" name="phone" class="form-control" placeholder="+2341234567" >
+                                        <input value="{{ old('phone') }}" type="text" name="phone" class="form-control" placeholder="+91 98765 43210" >
                                     </div>
                                 </div>
 
                                 <div class="col-md-3">
                                     <div class="form-group">
                                         <label>Telephone:</label>
-                                        <input value="{{ old('phone2') }}" type="text" name="phone2" class="form-control" placeholder="+2341234567" >
+                                        <input value="{{ old('phone2') }}" type="text" name="phone2" class="form-control" placeholder="+91 98765 43210" >
                                     </div>
                                 </div>
 

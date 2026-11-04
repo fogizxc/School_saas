@@ -33,7 +33,17 @@ class StudentRecordController extends Controller
 
     public function reset_pass($st_id)
     {
-        $st_id = Qs::decodeHash($st_id);
+        $id = Qs::decodeHash($st_id) ?: (is_numeric($st_id) ? $st_id : null);
+        $user = $this->user->find($id);
+        if (!$user || $user->user_type !== 'student') {
+            abort(404, 'Student record not found.');
+        }
+
+        $activeSchoolId = \App\Services\TenantContext::getSchoolId() ?: (Auth::check() ? Auth::user()->school_id : null);
+        if ($user->school_id && $activeSchoolId && $user->school_id != $activeSchoolId && !Qs::userIsSuperAdmin()) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to student from another institution.');
+        }
+
         $data['password'] = Hash::make('student');
         $this->user->update($st_id, $data);
         return back()->with('flash_success', __('msg.p_reset'));
@@ -51,18 +61,42 @@ class StudentRecordController extends Controller
 
     public function store(StudentRecordCreate $req)
     {
+        $schoolId = \App\Services\TenantContext::getSchoolId() ?: (Auth::user()->school_id ?: 1);
+        $school = \App\Models\School::find($schoolId);
+
+        // Anti-Fraud License Sentinel: Enforce subscription plan capacity limits from SUBS.TXT
+        if ($school) {
+            $planCaps = [
+                'starter' => 599,
+                'growth' => 999,
+                'premium' => 1499,
+                'mega' => 2499,
+                'ultimate' => 4999,
+                'enterprise' => 999999,
+            ];
+            $plan = strtolower($school->subscription_plan ?: 'starter');
+            $capacity = $planCaps[$plan] ?? 599;
+            $currentCount = \App\Models\StudentRecord::where('school_id', $school->id)->count();
+
+            if ($currentCount >= $capacity) {
+                return response()->json([
+                    'ok' => false,
+                    'msg' => "SUBSCRIPTION CAPACITY EXCEEDED: Your school is on the " . ucfirst($plan) . " tier (maximum capacity: {$capacity} students). You currently have {$currentCount} active scholars. Upgrading your subscription plan is required to admit additional students.",
+                ], 403);
+            }
+        }
+
        $data =  $req->only(Qs::getUserRecord());
        $sr =  $req->only(Qs::getStudentData());
 
         $ct = $this->my_class->findTypeByClass($req->my_class_id)->code;
-       /* $ct = ($ct == 'J') ? 'JSS' : $ct;
-        $ct = ($ct == 'S') ? 'SS' : $ct;*/
 
         $data['user_type'] = 'student';
         $data['name'] = ucwords($req->name);
         $data['code'] = strtoupper(Str::random(10));
         $data['password'] = Hash::make('student');
         $data['photo'] = Qs::getDefaultUserImage();
+        $data['school_id'] = $schoolId;
         $adm_no = $req->adm_no;
         $data['username'] = strtoupper(Qs::getAppCode().'/'.$ct.'/'.$sr['year_admitted'].'/'.($adm_no ?: mt_rand(1000, 99999)));
 
@@ -78,9 +112,39 @@ class StudentRecordController extends Controller
 
         $sr['adm_no'] = $data['username'];
         $sr['user_id'] = $user->id;
-        $sr['session'] = Qs::getSetting('current_session');
+        $sr['school_id'] = $schoolId;
+        $sr['session'] = $currentSession = Qs::getSetting('current_session');
 
         $this->student->createRecord($sr); // Create Student
+
+        // Anti-Fraud Bursary Guard: Automatically generate mandatory tuition & fee invoices
+        try {
+            $payments = \App\Models\Payment::where('year', $currentSession)
+                ->where(function ($q) use ($req) {
+                    $q->where('my_class_id', $req->my_class_id)
+                      ->orWhereNull('my_class_id');
+                })->get();
+
+            foreach ($payments as $p) {
+                \App\Models\PaymentRecord::firstOrCreate(
+                    [
+                        'student_id' => $user->id,
+                        'payment_id' => $p->id,
+                        'year' => $currentSession,
+                    ],
+                    [
+                        'school_id' => $schoolId,
+                        'amt_paid' => 0,
+                        'balance' => $p->amount,
+                        'paid' => 0,
+                        'concession_amount' => 0,
+                        'status' => 'pending',
+                        'ref_no' => 'PR-' . strtoupper(substr(md5(uniqid()), 0, 10)),
+                    ]
+                );
+            }
+        } catch (\Exception $e) {}
+
         return Qs::jsonStoreOk();
     }
 
@@ -116,7 +180,15 @@ class StudentRecordController extends Controller
         $sr_id = Qs::decodeHash($sr_id);
         if(!$sr_id){return Qs::goWithDanger();}
 
-        $data['sr'] = $this->student->getRecord(['id' => $sr_id])->first();
+        $sr = $this->student->getRecord(['id' => $sr_id])->first();
+        if(!$sr){return Qs::goWithDanger('students.index', __('msg.srnf'));}
+
+        $activeSchoolId = \App\Services\TenantContext::getSchoolId() ?: (Auth::check() ? Auth::user()->school_id : null);
+        if ($sr->school_id && $activeSchoolId && $sr->school_id != $activeSchoolId && !Qs::userIsSuperAdmin()) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to student from another institution.');
+        }
+
+        $data['sr'] = $sr;
 
         /* Prevent Other Students/Parents from viewing Profile of others */
         if(Auth::user()->id != $data['sr']->user_id && !Qs::userIsTeamSAT() && !Qs::userIsMyChild($data['sr']->user_id, Auth::user()->id)){
@@ -131,7 +203,15 @@ class StudentRecordController extends Controller
         $sr_id = Qs::decodeHash($sr_id);
         if(!$sr_id){return Qs::goWithDanger();}
 
-        $data['sr'] = $this->student->getRecord(['id' => $sr_id])->first();
+        $sr = $this->student->getRecord(['id' => $sr_id])->first();
+        if(!$sr){return Qs::goWithDanger('students.index', __('msg.srnf'));}
+
+        $activeSchoolId = \App\Services\TenantContext::getSchoolId() ?: (Auth::check() ? Auth::user()->school_id : null);
+        if ($sr->school_id && $activeSchoolId && $sr->school_id != $activeSchoolId && !Qs::userIsSuperAdmin()) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to student from another institution.');
+        }
+
+        $data['sr'] = $sr;
         $data['my_classes'] = $this->my_class->all();
         $data['parents'] = $this->user->getUserByType('parent');
         $data['dorms'] = $this->student->getAllDorms();
@@ -146,6 +226,13 @@ class StudentRecordController extends Controller
         if(!$sr_id){return Qs::goWithDanger();}
 
         $sr = $this->student->getRecord(['id' => $sr_id])->first();
+        if(!$sr){return Qs::goWithDanger('students.index', __('msg.srnf'));}
+
+        $activeSchoolId = \App\Services\TenantContext::getSchoolId() ?: (Auth::check() ? Auth::user()->school_id : null);
+        if ($sr->school_id && $activeSchoolId && $sr->school_id != $activeSchoolId && !Qs::userIsSuperAdmin()) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to student from another institution.');
+        }
+
         $d =  $req->only(Qs::getUserRecord());
         $d['name'] = ucwords($req->name);
 
@@ -175,6 +262,13 @@ class StudentRecordController extends Controller
         if(!$st_id){return Qs::goWithDanger();}
 
         $sr = $this->student->getRecord(['user_id' => $st_id])->first();
+        if(!$sr){return back()->with('flash_danger', __('msg.srnf'));}
+
+        $activeSchoolId = \App\Services\TenantContext::getSchoolId() ?: (Auth::check() ? Auth::user()->school_id : null);
+        if ($sr->school_id && $activeSchoolId && $sr->school_id != $activeSchoolId && !Qs::userIsSuperAdmin()) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to student from another institution.');
+        }
+
         $path = Qs::getUploadPath('student').$sr->user->code;
         Storage::exists($path) ? Storage::deleteDirectory($path) : false;
         $this->user->delete($sr->user->id);

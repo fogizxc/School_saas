@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Traits\BelongsToSchool;
+use App\Traits\SuperAdminDeleteOnly;
 use Eloquent;
 
 class TimeTable extends Eloquent
 {
-    protected $fillable = ['ttr_id', 'ts_id', 'exam_date', 'day', 'timestamp_from', 'timestamp_to', 'subject_id',];
+    use BelongsToSchool, SuperAdminDeleteOnly;
+
+    protected $fillable = ['ttr_id', 'ts_id', 'exam_date', 'day', 'timestamp_from', 'timestamp_to', 'subject_id', 'school_id'];
 
     public function time_slot()
     {

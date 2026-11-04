@@ -59,6 +59,7 @@ class MyAccountController extends Controller
 
         if(password_verify($old_pass, $my_pass)){
             $data['password'] = Hash::make($new_pass);
+            $data['must_change_password'] = false;
             $this->user->update($user_id, $data);
             return back()->with('flash_success', __('msg.p_reset'));
         }

@@ -1,6 +1,6 @@
-## **Laravel School Management System** 
+## **Lumora Cluster — School Management System**
 
-**LAVSMS** is developed for educational institutions like schools and colleges built on Laravel 8
+**Lumora Cluster** is a unified multi-tenant institutional school management platform developed by **Raghav Sharma**. Built on Laravel 8/PHP 8.2 with high-performance multi-school administrative capabilities.
 
 **SCREENSHOTS** 
 
@@ -25,10 +25,13 @@
 
 <hr />  
 
-There are 7 types of user accounts. They include:
+There are 9 specialized roles for institutional governance:
  
-Administrators (Super Admin & Admin)
-- Librarian
+- Software Owner (Raghav Sharma)
+- Super Admin
+- School Owner
+- Principal / Head of School
+- Administrator
 - Accountant
 - Teacher
 - Student
@@ -36,88 +39,65 @@ Administrators (Super Admin & Admin)
 
 **Requirements** 
 
-Check Laravel 8 Requirements https://laravel.com/docs/8.x
+Check Laravel 8 Requirements: https://laravel.com/docs/8.x
 
 **Installation**
-- Install dependencies (composer install)
-- Set Database Credentials & App Settings in dotenv file (.env)
-- Migrate Database (php artisan migrate)
-- Database seed (php artisan db:seed)
+- Install dependencies (`composer install`)
+- Set Database Credentials & App Settings in `.env`
+- Migrate Database (`php artisan migrate`)
+- Database seed (`php artisan db:seed`)
 
 **Login Credentials**
-After seeding. Login details as follows:
+After seeding, default administrative credentials:
 
-| Account Type  | Username | Email | Password |
-| ------------- | -------- | ----- | -------- |
-| Super Admin | cj | cj@cj.com | cj |
-|  Admin | admin | admin@admin.com | cj |
-|  Teacher | teacher | teacher@teacher.com | cj |
-|  Parent | parent | parent@parent.com | cj |
-|  Accountant | accountant | accountant@accountant.com | cj |
-|  Student | student | student@student.com | cj |
+| Account Type | Username | Email | Password |
+| :--- | :--- | :--- | :--- |
+| Super Admin | raghav | raghav@lumoracluster.com | lumora123 |
+| School Owner | school_owner | owner@school.test | lumora123 |
+| Principal | principal | principal@school.test | lumora123 |
+| Admin | admin | admin@admin.com | lumora123 |
+| Teacher | teacher | teacher@teacher.com | lumora123 |
+| Parent | parent | parent@parent.com | lumora123 |
+| Accountant | accountant | accountant@accountant.com | lumora123 |
+| Student | student | student@student.com | lumora123 |
 
 #### **FUNCTIONS OF ACCOUNTS** 
 
-**-- SUPER ADMIN**
-- Only Super Admin can delete any record
-- Create any user account
- 
-**-- Administrators (Super Admin & Admin)**
+**-- SUPER ADMIN / SOFTWARE OWNER (Raghav Sharma)**
+- Multi-school tenancy provisioning and domain management
+- System-wide security enforcement & cross-tenant isolation
+- Universal auditing and administrative controls
 
-- Manage students class/sections
-- View marksheet of students
-- Create, Edit and manage all user accounts & profiles
-- Create, Edit and manage Exams & Grades
-- Create, Edit and manage Subjects
-- Manage noticeboard of school
-- Notices are visible in calendar in dashboard
-- Edit system settings
-- Manage Payments & fees
+**-- SCHOOL OWNER**
+- Campus oversight, finances, and executive board dossiers
+- Institutional performance and high-level approvals
+
+**-- PRINCIPAL / HEAD OF SCHOOL**
+- Academic syllabus oversight, disciplinary registries, teacher evaluations
+- Daily student attendance surveillance and term result approvals
+
+**-- ADMINISTRATORS**
+- Manage students, class structures, sections, and subjects
+- Manage exam schedules, grading schemes, and report cards
+- Manage institutional announcements and academic calendar
 
 **-- ACCOUNTANT**
-- Manage Payments & fees
-- Print Payment Receipts
-
-**-- LIBRARIAN**
-- Manage Books in the Library
+- Manage fee collections, receipt vouchers, bank reconciliation, and audit logs
+- Print tamper-proof official payment receipts
 
 **-- TEACHER**
-- Manage Own Class/Section
-- Manage Exam Records for own Subjects
-- Manage Timetable if Assigned as Class Teacher
-- Manage own profile
-- Upload Study Materials
+- Manage assigned classes and subjects, record marks and homework assignments
+- Track daily attendance, lesson plans, and homeroom thoughts
 
-**-- STUDENT**
-- View teacher profile
-- View own class subjects
-- View own marks and class timetable
-- View Payments
-- View library and book status
-- View noticeboard and school events in calendar
-- Manage own profile
-
-**-- PARENT**
-- View teacher profile
-- View own child's marksheet (Download/Print PDF)
-- View own child's Timetable
-- View own child's payments
-- View noticeboard and school events in calendar
-- Manage own profile
-
-### **Contributing**
-
-Your Contributions & suggestions are welcomed. Please use Pull Request
+**-- STUDENT & PARENT**
+- View timetable, marks, report cards, fee status, and campus announcements
 
 ### **Security Vulnerabilities**
+If you discover a security vulnerability within Lumora Cluster, please contact **Raghav Sharma** directly at `security@lumoracluster.com`.
 
-If you discover a security vulnerability within LAV_SMS, please send an e-mail to CJ Inspired via cjay.pub@gmail.com. All security vulnerabilities will be promptly addressed.
-
-***Please Note*** that some sections of this project are in the work-in-progress stage and would be updated soon. These include:
-
-- The Noticeboard/Calendar in the Dashboard Area
-- Librarian/Acountant user pages
-- Library Resources/Study Materials Upload for Students
-
-### **Contact [CJ INSPIRED]**
-- Phone : +2347068149559
+### **Contact & Ownership**
+- **Creator & Owner:** Raghav Sharma
+- **Brand:** Lumora Cluster
+- **Country:** India
+- **Phone:** +91 98765 43210
+- **Email:** contact@lumoracluster.com

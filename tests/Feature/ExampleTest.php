@@ -3,19 +3,40 @@
 namespace Tests\Feature;
 
 use Tests\TestCase;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class ExampleTest extends TestCase
 {
     /**
-     * A basic test example.
+     * Test root redirects to login and login page renders the new design correctly.
      *
      * @return void
      */
-    public function testBasicTest()
+    public function testLoginPageLoadsSuccessfully()
     {
         $response = $this->get('/');
+        $response->assertRedirect('/login');
 
-        $response->assertStatus(200);
+        $loginResponse = $this->get('/login');
+        $loginResponse->assertStatus(200);
+        $loginResponse->assertSee('INSPIRED ACADEMY');
+        $loginResponse->assertSee('School Management Portal');
+        $loginResponse->assertSee('Sign In to Portal');
+        $loginResponse->assertSee('LUMORA');
+        $loginResponse->assertSee('Zero Cross-Tenant Leakage');
+    }
+    /**
+     * Test invalid login credentials redirect back with validation error.
+     *
+     * @return void
+     */
+    public function testInvalidLoginCredentialsShowError()
+    {
+        $response = $this->from('/login')->post('/login', [
+            'identity' => 'nonexistent_user',
+            'password' => 'wrong_password',
+        ]);
+
+        $response->assertRedirect('/login');
+        $response->assertSessionHasErrors();
     }
 }

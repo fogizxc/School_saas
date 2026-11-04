@@ -1,0 +1,3461 @@
+/**
+ * LUMORA SCHOOL MANAGEMENT SYSTEM — OFFICIAL DESIGN SYSTEM TOKENS & THEME
+ * Palette:
+ *  - Deep Navy: #14243A (Navigation, structural surfaces, high contrast)
+ *  - Warm Cream: #F5F0E6 (Main backgrounds, warm surfaces)
+ *  - Deep Burgundy: #762E42 (Signature actions, selected states, accents)
+ *  - Metallic Grey: #D8DCE2 (Dividers, borders, subtle neutrals)
+ *  - Champagne: #C6A879 / #E5C378 (Restrained premium details)
+ * Typography:
+ *  - Manrope with system sans-serif fallback
+ */
+
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap');
+
+:root {
+    --lumora-navy: #14243A;
+    --lumora-navy-dark: #0D1826;
+    --lumora-navy-light: #1E3553;
+    --lumora-navy-subtle: #243D5E;
+    
+    --lumora-cream: #F5F0E6;
+    --lumora-cream-light: #FAF7F2;
+    --lumora-cream-surface: #FFFDF9;
+    
+    --lumora-burgundy: #762E42;
+    --lumora-burgundy-light: #8E3750;
+    --lumora-burgundy-subtle: rgba(118, 46, 66, 0.08);
+    
+    --lumora-grey: #D8DCE2;
+    --lumora-grey-light: #F0F3F7;
+    --lumora-grey-text: #64748B;
+    
+    --lumora-champagne: #C6A879;
+    --lumora-champagne-light: #E5C378;
+    --lumora-champagne-subtle: rgba(198, 168, 121, 0.15);
+    
+    --lumora-font: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    
+    --lumora-radius-sm: 6px;
+    --lumora-radius: 10px;
+    --lumora-radius-lg: 14px;
+    
+    --lumora-shadow-sm: 0 1px 3px rgba(20, 36, 58, 0.05);
+    --lumora-shadow: 0 4px 14px rgba(20, 36, 58, 0.06);
+    --lumora-shadow-lg: 0 8px 24px rgba(20, 36, 58, 0.09);
+}
+
+/* ==========================================================================
+   Global Reset & Base Typography
+   ========================================================================== */
+html {
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+}
+
+body {
+    font-family: var(--lumora-font) !important;
+    background-color: var(--lumora-cream-light) !important;
+    color: #2D3748 !important;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom Sleek Ultra-Smooth Scrollbars */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: rgba(20, 36, 58, 0.18);
+    border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(118, 46, 66, 0.45);
+}
+
+/* Fluid Micro-Interactions */
+button, .btn, .nav-link, .dropdown-item {
+    transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button:active:not(:disabled), .btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+}
+
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
+    font-family: var(--lumora-font) !important;
+    font-weight: 700;
+    color: var(--lumora-navy);
+    letter-spacing: -0.3px;
+}
+
+a {
+    color: var(--lumora-navy);
+    transition: color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+a:hover {
+    color: var(--lumora-burgundy);
+    text-decoration: none;
+}
+
+/* ==========================================================================
+   Top Navigation Bar
+   ========================================================================== */
+.navbar-dark {
+    background: var(--lumora-navy) !important;
+    border-bottom: 1px solid rgba(216, 220, 226, 0.12) !important;
+    padding: 0.6rem 1.25rem !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.lumora-brand-badge {
+    background: var(--lumora-burgundy);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+.lumora-school-indicator {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(198, 168, 121, 0.35);
+    border-radius: 20px;
+    padding: 4px 12px;
+    color: var(--lumora-cream);
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+}
+
+.lumora-school-indicator i {
+    color: var(--lumora-champagne-light);
+    margin-right: 6px;
+}
+
+.dropdown-user .navbar-nav-link {
+    color: #ffffff !important;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+}
+
+.dropdown-user img {
+    border: 2px solid var(--lumora-champagne-light);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.dropdown-menu {
+    border-radius: var(--lumora-radius);
+    border: 1px solid var(--lumora-grey);
+    box-shadow: var(--lumora-shadow-lg);
+    padding: 0.5rem;
+}
+
+.dropdown-item {
+    font-weight: 500;
+    border-radius: var(--lumora-radius-sm);
+    padding: 8px 14px;
+    color: var(--lumora-navy);
+}
+
+.dropdown-item:hover, .dropdown-item:focus {
+    background: var(--lumora-cream-light);
+    color: var(--lumora-burgundy);
+}
+
+/* ==========================================================================
+   Sidebar & Navigation Hierarchy
+   ========================================================================== */
+.sidebar-dark {
+    background-color: var(--lumora-navy) !important;
+    border-right: 1px solid rgba(216, 220, 226, 0.12) !important;
+}
+
+.sidebar-user {
+    border-bottom: 1px solid rgba(216, 220, 226, 0.12);
+    background: rgba(0, 0, 0, 0.15);
+    padding: 1.1rem 1.25rem !important;
+}
+
+.sidebar-user .media-title {
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    font-size: 14px;
+}
+
+.sidebar-user .badge-role {
+    background: var(--lumora-burgundy);
+    color: var(--lumora-cream);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 2px 8px;
+    border-radius: 12px;
+}
+
+.nav-sidebar .nav-item-header {
+    color: var(--lumora-champagne-light) !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1.2px !important;
+    padding: 1rem 1.25rem 0.35rem 1.25rem !important;
+    opacity: 0.9;
+}
+
+.nav-sidebar .nav-link {
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    color: #CBD5E1 !important;
+    padding: 0.65rem 1.25rem !important;
+    border-radius: var(--lumora-radius-sm);
+    margin: 2px 8px;
+    transition: all 0.15s ease-in-out;
+}
+
+.nav-sidebar .nav-link i {
+    color: #94A3B8 !important;
+    margin-right: 12px;
+    font-size: 17px;
+    transition: color 0.15s ease-in-out;
+}
+
+.nav-sidebar .nav-link:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+}
+
+.nav-sidebar .nav-link:hover i {
+    color: var(--lumora-champagne-light) !important;
+}
+
+/* Active Navigation Item */
+.nav-sidebar .nav-item > .nav-link.active,
+.nav-sidebar .nav-item.nav-item-open > .nav-link:not(.disabled) {
+    background: var(--lumora-burgundy) !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.nav-sidebar .nav-item > .nav-link.active i,
+.nav-sidebar .nav-item.nav-item-open > .nav-link:not(.disabled) i {
+    color: #ffffff !important;
+}
+
+/* Submenu Grouping */
+.nav-group-sub {
+    background: rgba(13, 24, 38, 0.5) !important;
+    padding: 4px 0 !important;
+    margin: 2px 8px !important;
+    border-radius: var(--lumora-radius-sm);
+}
+
+.nav-group-sub .nav-link {
+    padding: 0.45rem 1rem 0.45rem 2.5rem !important;
+    font-size: 12.5px !important;
+    margin: 1px 0 !important;
+}
+
+.nav-group-sub .nav-link.active {
+    background: rgba(198, 168, 121, 0.2) !important;
+    color: var(--lumora-champagne-light) !important;
+    font-weight: 700 !important;
+    border-left: 3px solid var(--lumora-champagne-light);
+    border-radius: 0 var(--lumora-radius-sm) var(--lumora-radius-sm) 0;
+}
+
+/* ==========================================================================
+   Page Shell, Header & Breadcrumbs
+   ========================================================================== */
+.content-wrapper {
+    background-color: var(--lumora-cream-light) !important;
+}
+
+.lumora-page-header {
+    background: #ffffff;
+    border-bottom: 1px solid var(--lumora-grey);
+    padding: 1.25rem 1.75rem;
+    margin-bottom: 1.5rem;
+    box-shadow: var(--lumora-shadow-sm);
+}
+
+.lumora-page-title {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--lumora-navy);
+    margin-bottom: 0.2rem;
+    letter-spacing: -0.4px;
+}
+
+.lumora-page-subtitle {
+    font-size: 0.85rem;
+    color: var(--lumora-grey-text);
+    margin-bottom: 0;
+    font-weight: 500;
+}
+
+.lumora-breadcrumb {
+    display: flex;
+    align-items: center;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 0.5rem 0;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.lumora-breadcrumb-item {
+    display: inline-flex;
+    align-items: center;
+    color: var(--lumora-grey-text);
+}
+
+.lumora-breadcrumb-item a {
+    color: var(--lumora-navy);
+}
+
+.lumora-breadcrumb-item a:hover {
+    color: var(--lumora-burgundy);
+}
+
+.lumora-breadcrumb-item + .lumora-breadcrumb-item::before {
+    content: '/';
+    padding: 0 8px;
+    color: #94A3B8;
+}
+
+.lumora-breadcrumb-item.active {
+    color: var(--lumora-burgundy);
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   Cards & Surface Containers
+   ========================================================================== */
+.card {
+    border-radius: var(--lumora-radius) !important;
+    border: 1px solid var(--lumora-grey) !important;
+    box-shadow: var(--lumora-shadow-sm) !important;
+    background-color: #ffffff !important;
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+}
+
+.card-header {
+    background-color: #ffffff;
+    border-bottom: 1px solid var(--lumora-grey-light);
+    padding: 1rem 1.5rem;
+}
+
+.card-header .card-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--lumora-navy);
+    margin-bottom: 0;
+}
+
+.card-body {
+    padding: 1.5rem;
+}
+
+/* Lumora POS Signature Card */
+.lumora-card-hero {
+    background: var(--lumora-navy) !important;
+    color: var(--lumora-cream) !important;
+    border: 1px solid rgba(216, 220, 226, 0.12) !important;
+}
+
+.lumora-card-hero h1, .lumora-card-hero h2, .lumora-card-hero h3, 
+.lumora-card-hero h4, .lumora-card-hero h5, .lumora-card-hero h6 {
+    color: #ffffff !important;
+}
+
+/* ==========================================================================
+   Buttons & Interactive Elements
+   ========================================================================== */
+.btn {
+    font-family: var(--lumora-font);
+    font-weight: 600;
+    border-radius: var(--lumora-radius-sm);
+    padding: 0.55rem 1.15rem;
+    transition: all 0.15s ease-in-out;
+}
+
+.btn-primary, .btn-lumora-navy {
+    background-color: var(--lumora-navy) !important;
+    border-color: var(--lumora-navy) !important;
+    color: #ffffff !important;
+}
+
+.btn-primary:hover, .btn-lumora-navy:hover {
+    background-color: var(--lumora-navy-dark) !important;
+    border-color: var(--lumora-navy-dark) !important;
+    box-shadow: 0 4px 10px rgba(20, 36, 58, 0.25);
+    color: #ffffff !important;
+}
+
+.btn-danger, .btn-lumora-burgundy {
+    background-color: var(--lumora-burgundy) !important;
+    border-color: var(--lumora-burgundy) !important;
+    color: #ffffff !important;
+}
+
+.btn-danger:hover, .btn-lumora-burgundy:hover {
+    background-color: var(--lumora-burgundy-light) !important;
+    border-color: var(--lumora-burgundy-light) !important;
+    box-shadow: 0 4px 10px rgba(118, 46, 66, 0.25);
+    color: #ffffff !important;
+}
+
+.btn-outline-lumora {
+    background-color: transparent;
+    border: 1px solid var(--lumora-grey);
+    color: var(--lumora-navy);
+}
+
+.btn-outline-lumora:hover {
+    background-color: var(--lumora-cream-light);
+    border-color: var(--lumora-navy);
+    color: var(--lumora-navy);
+}
+
+.btn-champagne {
+    background-color: var(--lumora-champagne-light) !important;
+    border-color: var(--lumora-champagne-light) !important;
+    color: var(--lumora-navy-dark) !important;
+    font-weight: 700;
+}
+
+.btn-champagne:hover {
+    background-color: var(--lumora-champagne) !important;
+    color: var(--lumora-navy-dark) !important;
+    box-shadow: 0 3px 8px rgba(198, 168, 121, 0.4);
+}
+
+/* ==========================================================================
+   Data Tables & Lists
+   ========================================================================== */
+.table {
+    color: #2D3748;
+    margin-bottom: 0;
+}
+
+.table thead th {
+    background-color: #F8FAFC !important;
+    color: var(--lumora-navy) !important;
+    font-weight: 700 !important;
+    font-size: 12px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.6px !important;
+    border-top: none !important;
+    border-bottom: 2px solid var(--lumora-grey) !important;
+    padding: 0.85rem 1rem !important;
+}
+
+.table tbody td {
+    padding: 0.85rem 1rem !important;
+    vertical-align: middle !important;
+    border-top: 1px solid var(--lumora-grey-light) !important;
+    font-size: 13.5px;
+}
+
+.table-hover tbody tr:hover {
+    background-color: var(--lumora-cream-surface) !important;
+}
+
+/* ==========================================================================
+   Badges & Status Pills
+   ========================================================================== */
+.badge {
+    font-family: var(--lumora-font);
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    letter-spacing: 0.3px;
+}
+
+.badge-success {
+    background-color: #10B981 !important;
+    color: #ffffff !important;
+}
+
+.badge-warning {
+    background-color: #F59E0B !important;
+    color: #ffffff !important;
+}
+
+.badge-danger {
+    background-color: var(--lumora-burgundy) !important;
+    color: #ffffff !important;
+}
+
+.badge-info {
+    background-color: #0EA5E9 !important;
+    color: #ffffff !important;
+}
+
+.badge-lumora-navy {
+    background-color: var(--lumora-navy);
+    color: var(--lumora-cream);
+}
+
+.badge-lumora-cream {
+    background-color: var(--lumora-cream);
+    color: var(--lumora-navy);
+    border: 1px solid var(--lumora-grey);
+}
+
+/* ==========================================================================
+   Forms & Inputs
+   ========================================================================== */
+.form-control {
+    font-family: var(--lumora-font);
+    border-radius: var(--lumora-radius-sm);
+    border: 1px solid var(--lumora-grey);
+    padding: 0.55rem 0.85rem;
+    font-size: 13.5px;
+    color: #2D3748;
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.form-control:focus {
+    border-color: var(--lumora-burgundy);
+    box-shadow: 0 0 0 3px rgba(118, 46, 66, 0.15);
+}
+
+.form-group label {
+    font-weight: 600;
+    color: var(--lumora-navy);
+    font-size: 13px;
+    margin-bottom: 0.35rem;
+}
+
+/* ==========================================================================
+   Modern Segmented Navigation Tabs (.nav-tabs)
+   ========================================================================== */
+.nav-tabs {
+    border-bottom: 2px solid var(--lumora-grey) !important;
+    gap: 0.25rem;
+    padding-left: 0.5rem;
+}
+
+.nav-tabs .nav-link {
+    color: var(--lumora-grey-text) !important;
+    font-weight: 600 !important;
+    font-size: 13.5px !important;
+    padding: 0.75rem 1.25rem !important;
+    border: none !important;
+    border-radius: 8px 8px 0 0 !important;
+    position: relative;
+    transition: all 0.2s ease-in-out;
+    background: transparent !important;
+}
+
+.nav-tabs .nav-link:hover {
+    color: var(--lumora-navy) !important;
+    background: rgba(245, 240, 230, 0.5) !important;
+}
+
+.nav-tabs .nav-link.active,
+.nav-tabs .nav-item.show .nav-link {
+    color: var(--lumora-navy) !important;
+    font-weight: 700 !important;
+    background: #ffffff !important;
+    border-bottom: 3px solid var(--lumora-burgundy) !important;
+}
+
+.nav-tabs .nav-link.active::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background-color: var(--lumora-burgundy);
+    border-radius: 3px 3px 0 0;
+}
+
+.nav-tabs-highlight .nav-link.active {
+    border-top: 3px solid var(--lumora-champagne) !important;
+}
+
+/* ==========================================================================
+   DataTables & Table Controls
+   ========================================================================== */
+.dataTables_wrapper {
+    padding-top: 0.5rem;
+    font-size: 13px;
+}
+
+.dataTables_wrapper .dataTables_filter {
+    margin-bottom: 1rem;
+    float: right;
+}
+
+.dataTables_wrapper .dataTables_filter label {
+    font-weight: 600;
+    color: var(--lumora-navy);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.dataTables_wrapper .dataTables_filter input {
+    border: 1px solid var(--lumora-grey) !important;
+    border-radius: 20px !important;
+    padding: 0.4rem 1rem !important;
+    font-size: 13px !important;
+    color: #2D3748 !important;
+    background-color: #ffffff !important;
+    min-width: 220px;
+    outline: none !important;
+    transition: all 0.2s ease;
+}
+
+.dataTables_wrapper .dataTables_filter input:focus {
+    border-color: var(--lumora-burgundy) !important;
+    box-shadow: 0 0 0 3px rgba(118, 46, 66, 0.15) !important;
+}
+
+.dataTables_wrapper .dataTables_length {
+    margin-bottom: 1rem;
+    float: left;
+}
+
+.dataTables_wrapper .dataTables_length label {
+    font-weight: 600;
+    color: var(--lumora-grey-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.dataTables_wrapper .dataTables_length select {
+    border: 1px solid var(--lumora-grey) !important;
+    border-radius: 6px !important;
+    padding: 0.35rem 0.65rem !important;
+    font-size: 13px !important;
+    outline: none !important;
+}
+
+.dataTables_wrapper .dataTables_info {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--lumora-grey-text);
+    padding-top: 0.75rem;
+}
+
+.dataTables_wrapper .dataTables_paginate {
+    padding-top: 0.75rem;
+    float: right;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+    border-radius: 6px !important;
+    padding: 0.35rem 0.75rem !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    border: 1px solid transparent !important;
+    margin: 0 2px !important;
+    color: var(--lumora-navy) !important;
+    background: transparent !important;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+    background: var(--lumora-cream) !important;
+    border-color: var(--lumora-grey) !important;
+    color: var(--lumora-navy) !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+    background: var(--lumora-burgundy) !important;
+    border-color: var(--lumora-burgundy) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(118, 46, 66, 0.25) !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover {
+    color: #A0AEC0 !important;
+    cursor: not-allowed;
+    background: transparent !important;
+}
+
+.dt-buttons {
+    margin-bottom: 1rem;
+    gap: 0.35rem;
+    display: inline-flex;
+}
+
+.dt-buttons .dt-button,
+.dt-buttons .btn {
+    background: #ffffff !important;
+    border: 1px solid var(--lumora-grey) !important;
+    color: var(--lumora-navy) !important;
+    font-weight: 600 !important;
+    font-size: 12px !important;
+    border-radius: 6px !important;
+    padding: 0.4rem 0.85rem !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+    transition: all 0.15s ease;
+}
+
+.dt-buttons .dt-button:hover,
+.dt-buttons .btn:hover {
+    background: var(--lumora-cream-light) !important;
+    border-color: var(--lumora-navy) !important;
+    color: var(--lumora-navy) !important;
+}
+
+/* ==========================================================================
+   Select2 Dropdown Styling
+   ========================================================================== */
+.select2-container--default .select2-selection--single {
+    border: 1px solid var(--lumora-grey) !important;
+    border-radius: var(--lumora-radius-sm) !important;
+    min-height: 40px !important;
+    padding: 5px 8px !important;
+    background-color: #ffffff !important;
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    color: #2D3748 !important;
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    line-height: 28px !important;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 38px !important;
+    right: 8px !important;
+}
+
+.select2-container--default.select2-container--open .select2-selection--single,
+.select2-container--default.select2-container--focus .select2-selection--single {
+    border-color: var(--lumora-burgundy) !important;
+    box-shadow: 0 0 0 3px rgba(118, 46, 66, 0.15) !important;
+}
+
+.select2-dropdown {
+    border: 1px solid var(--lumora-grey) !important;
+    border-radius: var(--lumora-radius) !important;
+    box-shadow: var(--lumora-shadow-lg) !important;
+    overflow: hidden;
+}
+
+.select2-results__option {
+    padding: 8px 14px !important;
+    font-size: 13px !important;
+    color: #2D3748 !important;
+}
+
+.select2-container--default .select2-results__option--highlighted[aria-selected] {
+    background-color: var(--lumora-navy) !important;
+    color: #ffffff !important;
+}
+
+.select2-container--default .select2-search--dropdown .select2-search__field {
+    border: 1px solid var(--lumora-grey) !important;
+    border-radius: 6px !important;
+    padding: 6px 10px !important;
+    outline: none !important;
+}
+
+/* ==========================================================================
+   Form Wizard (jQuery Steps) for Student Admissions
+   ========================================================================== */
+.wizard > .steps {
+    margin-bottom: 1.5rem;
+}
+
+.wizard > .steps > ul {
+    display: flex;
+    justify-content: space-between;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border-bottom: 2px solid var(--lumora-grey);
+}
+
+.wizard > .steps > ul > li {
+    flex: 1;
+    text-align: center;
+    position: relative;
+    padding-bottom: 0.75rem;
+}
+
+.wizard > .steps > ul > li a {
+    color: var(--lumora-grey-text);
+    font-weight: 600;
+    font-size: 13.5px;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.wizard > .steps > ul > li .number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: var(--lumora-grey-light);
+    color: var(--lumora-navy);
+    font-weight: 700;
+    font-size: 12px;
+    border: 1px solid var(--lumora-grey);
+}
+
+.wizard > .steps > ul > li.current a {
+    color: var(--lumora-navy);
+    font-weight: 700;
+}
+
+.wizard > .steps > ul > li.current .number {
+    background-color: var(--lumora-burgundy);
+    color: #ffffff;
+    border-color: var(--lumora-burgundy);
+    box-shadow: 0 2px 6px rgba(118, 46, 66, 0.3);
+}
+
+.wizard > .steps > ul > li.done .number {
+    background-color: var(--lumora-champagne);
+    color: var(--lumora-navy);
+    border-color: var(--lumora-champagne);
+}
+
+.wizard > .actions {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--lumora-grey);
+}
+
+.wizard > .actions > ul {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.wizard > .actions a {
+    background-color: var(--lumora-navy);
+    color: #ffffff;
+    padding: 0.6rem 1.4rem;
+    border-radius: var(--lumora-radius-sm);
+    font-weight: 600;
+    font-size: 13.5px;
+    text-decoration: none;
+    display: inline-block;
+    transition: all 0.15s ease;
+}
+
+.wizard > .actions a:hover {
+    background-color: var(--lumora-navy-light);
+    color: #ffffff;
+}
+
+.wizard > .actions li:last-child a {
+    background-color: var(--lumora-burgundy);
+}
+
+.wizard > .actions li:last-child a:hover {
+    background-color: var(--lumora-burgundy-light);
+}
+
+/* ==========================================================================
+   Modals & Confirmation Prompts
+   ========================================================================== */
+.modal-content {
+    border: 1px solid var(--lumora-grey);
+    border-radius: var(--lumora-radius-lg);
+    box-shadow: var(--lumora-shadow-lg);
+    overflow: hidden;
+}
+
+.modal-header {
+    background-color: var(--lumora-navy);
+    color: #ffffff;
+    padding: 1.25rem 1.5rem;
+    border-bottom: none;
+}
+
+.modal-header .modal-title {
+    font-weight: 700;
+    font-size: 1.15rem;
+    color: #ffffff;
+}
+
+.modal-header .close {
+    color: #ffffff;
+    opacity: 0.8;
+    text-shadow: none;
+}
+
+.modal-header .close:hover {
+    opacity: 1;
+}
+
+.modal-body {
+    padding: 1.5rem;
+    background-color: #ffffff;
+}
+
+.modal-footer {
+    padding: 1rem 1.5rem;
+    background-color: var(--lumora-cream-light);
+    border-top: 1px solid var(--lumora-grey);
+}
+
+/* ==========================================================================
+   Alert Banners
+   ========================================================================== */
+.alert {
+    border-radius: var(--lumora-radius);
+    padding: 1rem 1.25rem;
+    font-size: 13.5px;
+    border: 1px solid transparent;
+}
+
+.alert-info {
+    background-color: rgba(20, 36, 58, 0.04);
+    border-color: var(--lumora-grey);
+    color: var(--lumora-navy);
+}
+
+.alert-success {
+    background-color: rgba(16, 185, 129, 0.08);
+    border-color: rgba(16, 185, 129, 0.25);
+    color: #065F46;
+}
+
+.alert-danger {
+    background-color: rgba(118, 46, 66, 0.08);
+    border-color: rgba(118, 46, 66, 0.25);
+    color: var(--lumora-burgundy);
+}
+
+.alert-warning {
+    background-color: rgba(198, 168, 121, 0.12);
+    border-color: rgba(198, 168, 121, 0.35);
+    color: #78350F;
+}
+
+/* ==========================================================================
+   Global Quick Jump / Command Palette Styling
+   ========================================================================== */
+.lumora-quick-search-trigger {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 20px;
+    padding: 0.35rem 0.9rem;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 12.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-decoration: none;
+}
+
+.lumora-quick-search-trigger:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.lumora-quick-search-trigger kbd {
+    background: rgba(0, 0, 0, 0.25);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 10px;
+    color: var(--lumora-champagne);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* ==========================================================================
+   Empty States & Feedback
+   ========================================================================== */
+.lumora-empty-state {
+    padding: 3rem 1.5rem;
+    text-align: center;
+    background: #ffffff;
+    border: 2px dashed var(--lumora-grey);
+    border-radius: var(--lumora-radius);
+    margin: 1rem 0;
+}
+
+.lumora-empty-state i {
+    font-size: 48px;
+    color: var(--lumora-champagne);
+    margin-bottom: 1rem;
+    display: inline-block;
+}
+
+.lumora-empty-state h5 {
+    font-weight: 700;
+    color: var(--lumora-navy);
+    margin-bottom: 0.4rem;
+}
+
+.lumora-empty-state p {
+    color: var(--lumora-grey-text);
+    max-width: 420px;
+    margin: 0 auto 1.25rem auto;
+    font-size: 13.5px;
+}
+
+/* ==========================================================================
+   Responsive & Mobile Enhancements
+   ========================================================================== */
+@media (max-width: 768px) {
+    .lumora-page-header {
+        padding: 1rem 1.25rem;
+    }
+
+    .lumora-page-title {
+        font-size: 1.15rem;
+    }
+
+    .card-body {
+        padding: 1rem;
+    }
+}
+
+
+/* ==========================================================================
+   PARENT PORTAL THEME — GREENWOOD / LUMORA LUXURY REDESIGN
+   ========================================================================== */
+body.parent-portal-theme,
+body.student-portal-theme,
+body.teacher-portal-theme,
+body.accountant-portal-theme,
+body.principal-portal-theme,
+body.school-owner-portal-theme,
+body.software-owner-portal-theme,
+body.account-manager-portal-theme {
+    background-color: #FAF6F0 !important;
+    color: #2D2D2D !important;
+}
+
+body.parent-portal-theme .content-wrapper,
+body.student-portal-theme .content-wrapper,
+body.teacher-portal-theme .content-wrapper,
+body.accountant-portal-theme .content-wrapper,
+body.principal-portal-theme .content-wrapper,
+body.school-owner-portal-theme .content-wrapper,
+body.software-owner-portal-theme .content-wrapper,
+body.account-manager-portal-theme .content-wrapper {
+    background-color: #FAF6F0 !important;
+}
+
+body.parent-portal-theme .content,
+body.student-portal-theme .content,
+body.teacher-portal-theme .content,
+body.accountant-portal-theme .content,
+body.principal-portal-theme .content,
+body.school-owner-portal-theme .content,
+body.software-owner-portal-theme .content,
+body.account-manager-portal-theme .content {
+    background-color: #FAF6F0 !important;
+    padding: 24px 32px 60px 32px !important;
+}
+
+body.parent-portal-theme .lumora-page-header,
+body.student-portal-theme .lumora-page-header,
+body.teacher-portal-theme .lumora-page-header,
+body.accountant-portal-theme .lumora-page-header,
+body.principal-portal-theme .lumora-page-header,
+body.school-owner-portal-theme .lumora-page-header,
+body.software-owner-portal-theme .lumora-page-header,
+body.account-manager-portal-theme .lumora-page-header {
+    display: none !important;
+}
+
+/* --- Top Navigation Bar Redesign --- */
+.lumora-header-navbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1040 !important;
+    background: #10223D;
+    border-bottom: 1px solid rgba(213, 175, 98, 0.25);
+    padding: 0 1.25rem !important;
+    min-height: 70px !important;
+    height: 70px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+}
+
+/* Inside Portal: Remove navy blue header color; match main page cream color (#FAF6F0) */
+body.parent-portal-theme .lumora-header-navbar,
+body.parent-portal-theme .navbar,
+body.parent-portal-theme .navbar-dark,
+body.parent-portal-theme .navbar-light,
+body.student-portal-theme .lumora-header-navbar,
+body.student-portal-theme .navbar,
+body.student-portal-theme .navbar-dark,
+body.student-portal-theme .navbar-light,
+body.teacher-portal-theme .lumora-header-navbar,
+body.teacher-portal-theme .navbar,
+body.teacher-portal-theme .navbar-dark,
+body.teacher-portal-theme .navbar-light,
+body.accountant-portal-theme .lumora-header-navbar,
+body.accountant-portal-theme .navbar,
+body.accountant-portal-theme .navbar-dark,
+body.accountant-portal-theme .navbar-light,
+body.principal-portal-theme .lumora-header-navbar,
+body.principal-portal-theme .navbar,
+body.principal-portal-theme .navbar-dark,
+body.principal-portal-theme .navbar-light,
+body.school-owner-portal-theme .lumora-header-navbar,
+body.school-owner-portal-theme .navbar,
+body.school-owner-portal-theme .navbar-dark,
+body.school-owner-portal-theme .navbar-light,
+body.software-owner-portal-theme .lumora-header-navbar,
+body.software-owner-portal-theme .navbar,
+body.software-owner-portal-theme .navbar-dark,
+body.software-owner-portal-theme .navbar-light,
+body.account-manager-portal-theme .lumora-header-navbar,
+body.account-manager-portal-theme .navbar,
+body.account-manager-portal-theme .navbar-dark,
+body.account-manager-portal-theme .navbar-light {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1010 !important;
+    background: #FAF6F0 !important;
+    background-color: #FAF6F0 !important;
+    border-bottom: 1px solid rgba(78, 13, 27, 0.08) !important;
+    padding: 0 1.5rem !important;
+    min-height: 70px !important;
+    height: 70px !important;
+    box-shadow: 0 1px 4px rgba(78, 13, 27, 0.04) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+}
+
+body.parent-portal-theme #parentNavbarToggleBtn i,
+body.parent-portal-theme .sidebar-mobile-main-toggle i,
+body.parent-portal-theme .navbar-nav-link i.icon-bell2,
+body.student-portal-theme #parentNavbarToggleBtn i,
+body.student-portal-theme .sidebar-mobile-main-toggle i,
+body.student-portal-theme .navbar-nav-link i.icon-bell2,
+body.teacher-portal-theme #parentNavbarToggleBtn i,
+body.teacher-portal-theme .sidebar-mobile-main-toggle i,
+body.teacher-portal-theme .navbar-nav-link i.icon-bell2,
+body.accountant-portal-theme #parentNavbarToggleBtn i,
+body.accountant-portal-theme .sidebar-mobile-main-toggle i,
+body.accountant-portal-theme .navbar-nav-link i.icon-bell2,
+body.principal-portal-theme #parentNavbarToggleBtn i,
+body.principal-portal-theme .sidebar-mobile-main-toggle i,
+body.principal-portal-theme .navbar-nav-link i.icon-bell2,
+body.school-owner-portal-theme #parentNavbarToggleBtn i,
+body.school-owner-portal-theme .sidebar-mobile-main-toggle i,
+body.school-owner-portal-theme .navbar-nav-link i.icon-bell2,
+body.software-owner-portal-theme #parentNavbarToggleBtn i,
+body.software-owner-portal-theme .sidebar-mobile-main-toggle i,
+body.software-owner-portal-theme .navbar-nav-link i.icon-bell2,
+body.account-manager-portal-theme #parentNavbarToggleBtn i,
+body.account-manager-portal-theme .sidebar-mobile-main-toggle i,
+body.account-manager-portal-theme .navbar-nav-link i.icon-bell2 {
+    color: #4E0D1B !important;
+}
+
+body.parent-portal-theme #parentNavbarToggleBtn:hover,
+body.student-portal-theme #parentNavbarToggleBtn:hover,
+body.teacher-portal-theme #parentNavbarToggleBtn:hover,
+body.accountant-portal-theme #parentNavbarToggleBtn:hover,
+body.principal-portal-theme #parentNavbarToggleBtn:hover,
+body.school-owner-portal-theme #parentNavbarToggleBtn:hover,
+body.software-owner-portal-theme #parentNavbarToggleBtn:hover,
+body.account-manager-portal-theme #parentNavbarToggleBtn:hover {
+    background: rgba(78, 13, 27, 0.08) !important;
+}
+
+body.parent-portal-theme .lumora-header-center-logo,
+body.student-portal-theme .lumora-header-center-logo,
+body.teacher-portal-theme .lumora-header-center-logo,
+body.accountant-portal-theme .lumora-header-center-logo,
+body.principal-portal-theme .lumora-header-center-logo,
+body.school-owner-portal-theme .lumora-header-center-logo,
+body.software-owner-portal-theme .lumora-header-center-logo,
+body.account-manager-portal-theme .lumora-header-center-logo {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    pointer-events: auto !important;
+    z-index: 100 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.lumora-navbar-logo-img {
+    height: 48px !important;
+    max-height: 52px !important;
+    width: auto !important;
+    object-fit: contain !important;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.12)) drop-shadow(0 0 10px rgba(213, 175, 98, 0.2)) !important;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s ease !important;
+}
+
+.lumora-navbar-logo-img:hover {
+    transform: scale(1.04) !important;
+    filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.18)) drop-shadow(0 0 14px rgba(213, 175, 98, 0.42)) !important;
+}
+
+@media (max-width: 767px) {
+    .lumora-navbar-logo-img {
+        height: 38px !important;
+    }
+}
+
+/* User Circular Avatar Button (Photo in circle only, no caret) */
+.lumora-user-avatar-trigger {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 50% !important;
+    border: 2px solid #D5AF62 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+    overflow: hidden !important;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+    cursor: pointer !important;
+}
+
+.lumora-user-avatar-trigger:hover {
+    transform: scale(1.08) !important;
+    border-color: #F8E5BA !important;
+    box-shadow: 0 0 10px rgba(213, 175, 98, 0.5), 0 3px 10px rgba(0, 0, 0, 0.45) !important;
+}
+
+.lumora-avatar-img {
+    width: 38px !important;
+    height: 38px !important;
+    object-fit: cover !important;
+}
+
+/* Hide Limitless dropdown caret on user avatar */
+.navbar .dropdown-user > a.dropdown-toggle::after,
+.lumora-user-avatar-trigger::after {
+    display: none !important;
+    content: none !important;
+}
+
+/* Left zone hamburger button */
+#parentNavbarToggleBtn {
+    opacity: 0.9 !important;
+    transition: all 0.2s ease !important;
+}
+
+#parentNavbarToggleBtn:hover {
+    opacity: 1 !important;
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #D5AF62 !important;
+}
+
+.parent-notification-dot {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 8px;
+    height: 8px;
+    background-color: #E67E22;
+    border-radius: 50%;
+    border: 1.5px solid #FAF6F0;
+}
+
+/* --- Portal Layout Architecture & Sticky/Fixed Sidebar --- */
+body.parent-portal-theme,
+body.student-portal-theme,
+body.teacher-portal-theme,
+body.accountant-portal-theme,
+body.principal-portal-theme,
+body.school-owner-portal-theme,
+body.software-owner-portal-theme,
+body.account-manager-portal-theme {
+    background-color: #FAF6F0 !important;
+    color: #2D2D2D !important;
+    min-height: 100vh;
+}
+
+@media (min-width: 768px) {
+    /* 1. Page Content Container */
+    body.parent-portal-theme .page-content,
+    body.student-portal-theme .page-content,
+    body.teacher-portal-theme .page-content,
+    body.accountant-portal-theme .page-content,
+    body.principal-portal-theme .page-content,
+    body.school-owner-portal-theme .page-content,
+    body.software-owner-portal-theme .page-content,
+    body.account-manager-portal-theme .page-content {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: stretch !important;
+        min-height: 100vh !important;
+        position: relative !important;
+        background-color: #FAF6F0 !important;
+    }
+
+    /* 2. FIXED / STICKY SIDEBAR: ALL THE WAY UPWARD IN BURGUNDY WITH CURVED ENDS (UP & DOWN) */
+    body.parent-portal-theme .sidebar-main,
+    body.student-portal-theme .sidebar-main,
+    body.teacher-portal-theme .sidebar-main,
+    body.accountant-portal-theme .sidebar-main,
+    body.principal-portal-theme .sidebar-main,
+    body.school-owner-portal-theme .sidebar-main,
+    body.software-owner-portal-theme .sidebar-main,
+    body.account-manager-portal-theme .sidebar-main {
+        position: sticky !important;
+        top: 14px !important;
+        margin: 14px 0 14px 14px !important;
+        height: calc(100vh - 28px) !important;
+        max-height: calc(100vh - 28px) !important;
+        overflow: visible !important;
+        flex-shrink: 0 !important;
+        z-index: 1020 !important;
+        width: 270px;
+        transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s ease !important;
+        box-shadow: 0 4px 20px rgba(78, 13, 27, 0.16) !important;
+        background: #4E0D1B !important;
+        background-color: #4E0D1B !important;
+        border-radius: 20px !important;
+        border: none !important;
+    }
+
+    /* Inner sidebar container with curves matching outer container */
+    body.parent-portal-theme .sidebar-main .sidebar-content,
+    body.student-portal-theme .sidebar-main .sidebar-content,
+    body.teacher-portal-theme .sidebar-main .sidebar-content,
+    body.accountant-portal-theme .sidebar-main .sidebar-content,
+    body.principal-portal-theme .sidebar-main .sidebar-content,
+    body.school-owner-portal-theme .sidebar-main .sidebar-content,
+    body.software-owner-portal-theme .sidebar-main .sidebar-content,
+    body.account-manager-portal-theme .sidebar-main .sidebar-content {
+        position: relative !important;
+        overflow: visible !important;
+        width: 100% !important;
+        height: 100% !important;
+        background: #4E0D1B !important;
+        border-radius: 20px !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    /* Brand Header rounded at top end */
+    body.parent-portal-theme .parent-sidebar-brand,
+    body.student-portal-theme .parent-sidebar-brand,
+    body.teacher-portal-theme .parent-sidebar-brand,
+    body.accountant-portal-theme .parent-sidebar-brand,
+    body.principal-portal-theme .parent-sidebar-brand,
+    body.school-owner-portal-theme .parent-sidebar-brand,
+    body.software-owner-portal-theme .parent-sidebar-brand,
+    body.account-manager-portal-theme .parent-sidebar-brand {
+        flex-shrink: 0 !important;
+        border-top-left-radius: 20px !important;
+        border-top-right-radius: 20px !important;
+    }
+
+    /* Scrollable nav wrapper with custom sleek gold-accented scrollbar, rounded at bottom end */
+    body.parent-portal-theme .parent-sidebar-nav-wrapper,
+    body.student-portal-theme .parent-sidebar-nav-wrapper,
+    body.teacher-portal-theme .parent-sidebar-nav-wrapper,
+    body.accountant-portal-theme .parent-sidebar-nav-wrapper,
+    body.principal-portal-theme .parent-sidebar-nav-wrapper,
+    body.school-owner-portal-theme .parent-sidebar-nav-wrapper,
+    body.software-owner-portal-theme .parent-sidebar-nav-wrapper,
+    body.account-manager-portal-theme .parent-sidebar-nav-wrapper {
+        flex: 1 1 auto !important;
+        max-height: calc(100vh - 28px - 75px) !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        border-bottom-left-radius: 20px !important;
+        border-bottom-right-radius: 20px !important;
+    }
+    body.parent-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar,
+    body.student-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar,
+    body.teacher-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar,
+    body.accountant-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar,
+    body.principal-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar,
+    body.school-owner-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar,
+    body.software-owner-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar,
+    body.account-manager-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar {
+        width: 4px;
+    }
+    body.parent-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-track,
+    body.student-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-track,
+    body.teacher-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-track,
+    body.accountant-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-track,
+    body.principal-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-track,
+    body.school-owner-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-track,
+    body.software-owner-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-track,
+    body.account-manager-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.15);
+    }
+    body.parent-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb,
+    body.student-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb,
+    body.teacher-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb,
+    body.accountant-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb,
+    body.principal-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb,
+    body.school-owner-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb,
+    body.software-owner-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb,
+    body.account-manager-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb {
+        background: rgba(213, 175, 98, 0.4);
+        border-radius: 4px;
+    }
+    body.parent-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb:hover,
+    body.student-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb:hover,
+    body.teacher-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb:hover,
+    body.accountant-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb:hover,
+    body.principal-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb:hover,
+    body.school-owner-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb:hover,
+    body.software-owner-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb:hover,
+    body.account-manager-portal-theme .parent-sidebar-nav-wrapper::-webkit-scrollbar-thumb:hover {
+        background: rgba(213, 175, 98, 0.75);
+    }
+
+    /* 3. Fluid Content Wrapper */
+    body.parent-portal-theme .content-wrapper,
+    body.student-portal-theme .content-wrapper,
+    body.teacher-portal-theme .content-wrapper,
+    body.accountant-portal-theme .content-wrapper,
+    body.principal-portal-theme .content-wrapper,
+    body.school-owner-portal-theme .content-wrapper,
+    body.software-owner-portal-theme .content-wrapper,
+    body.account-manager-portal-theme .content-wrapper {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        min-height: 100vh !important;
+        overflow-y: visible !important;
+        overflow-x: hidden !important;
+        background-color: #FAF6F0 !important;
+    }
+}
+
+/* Base Sidebar Colors & Wrappers */
+body.parent-portal-theme .sidebar,
+body.parent-portal-theme .sidebar-dark,
+body.parent-portal-theme .sidebar-main,
+body.parent-portal-theme .sidebar-content,
+body.parent-portal-theme .sidebar .card,
+body.parent-portal-theme .sidebar .card-sidebar-mobile,
+body.parent-portal-theme .parent-sidebar-nav-wrapper,
+body.student-portal-theme .sidebar,
+body.student-portal-theme .sidebar-dark,
+body.student-portal-theme .sidebar-main,
+body.student-portal-theme .sidebar-content,
+body.student-portal-theme .sidebar .card,
+body.student-portal-theme .sidebar .card-sidebar-mobile,
+body.student-portal-theme .parent-sidebar-nav-wrapper,
+body.teacher-portal-theme .sidebar,
+body.teacher-portal-theme .sidebar-dark,
+body.teacher-portal-theme .sidebar-main,
+body.teacher-portal-theme .sidebar-content,
+body.teacher-portal-theme .sidebar .card,
+body.teacher-portal-theme .sidebar .card-sidebar-mobile,
+body.teacher-portal-theme .parent-sidebar-nav-wrapper,
+body.accountant-portal-theme .sidebar,
+body.accountant-portal-theme .sidebar-dark,
+body.accountant-portal-theme .sidebar-main,
+body.accountant-portal-theme .sidebar-content,
+body.accountant-portal-theme .sidebar .card,
+body.accountant-portal-theme .sidebar .card-sidebar-mobile,
+body.accountant-portal-theme .parent-sidebar-nav-wrapper,
+body.principal-portal-theme .sidebar,
+body.principal-portal-theme .sidebar-dark,
+body.principal-portal-theme .sidebar-main,
+body.principal-portal-theme .sidebar-content,
+body.principal-portal-theme .sidebar .card,
+body.principal-portal-theme .sidebar .card-sidebar-mobile,
+body.principal-portal-theme .parent-sidebar-nav-wrapper,
+body.school-owner-portal-theme .sidebar,
+body.school-owner-portal-theme .sidebar-dark,
+body.school-owner-portal-theme .sidebar-main,
+body.school-owner-portal-theme .sidebar-content,
+body.school-owner-portal-theme .sidebar .card,
+body.school-owner-portal-theme .sidebar .card-sidebar-mobile,
+body.school-owner-portal-theme .parent-sidebar-nav-wrapper,
+body.software-owner-portal-theme .sidebar,
+body.software-owner-portal-theme .sidebar-dark,
+body.software-owner-portal-theme .sidebar-main,
+body.software-owner-portal-theme .sidebar-content,
+body.software-owner-portal-theme .sidebar .card,
+body.software-owner-portal-theme .sidebar .card-sidebar-mobile,
+body.software-owner-portal-theme .parent-sidebar-nav-wrapper,
+body.account-manager-portal-theme .sidebar,
+body.account-manager-portal-theme .sidebar-dark,
+body.account-manager-portal-theme .sidebar-main,
+body.account-manager-portal-theme .sidebar-content,
+body.account-manager-portal-theme .sidebar .card,
+body.account-manager-portal-theme .sidebar .card-sidebar-mobile,
+body.account-manager-portal-theme .parent-sidebar-nav-wrapper {
+    background: #4E0D1B !important;
+    background-color: #4E0D1B !important;
+    border: none !important;
+}
+
+/* Sidebar Brand Header */
+.parent-sidebar-brand {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    transition: all 0.25s ease;
+    position: relative !important;
+    overflow: visible !important;
+}
+
+.parent-sidebar-brand-content {
+    transition: all 0.25s ease;
+}
+
+.parent-brand-logo-wrap {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.parent-brand-logo-wrap::before {
+    display: none;
+}
+
+.parent-brand-logo-wrap img {
+    position: relative !important;
+    z-index: 2 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+    transition: box-shadow 0.2s ease !important;
+}
+
+.parent-brand-logo-wrap:hover img {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+.parent-sidebar-brand-text {
+    transition: opacity 0.2s ease, width 0.2s ease;
+}
+
+/* Edge Arrow Toggle Button — Round Box (circular badge), half inside & half outside on header divider line */
+.parent-sidebar-arrow-btn {
+    position: absolute !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    transform: translate(50%, 50%) !important;
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 50% !important;
+    background: #4E0D1B !important;
+    background-color: #4E0D1B !important;
+    border: 1.5px solid #D5AF62 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
+    outline: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    cursor: pointer !important;
+    z-index: 1060 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: #D5AF62 !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.parent-sidebar-arrow-btn:hover {
+    background: #5E1022 !important;
+    border-color: #F8E5BA !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 0 10px rgba(213, 175, 98, 0.65), 0 3px 10px rgba(0, 0, 0, 0.5) !important;
+    transform: translate(50%, 50%) scale(1.15) !important;
+}
+
+.parent-sidebar-arrow-btn:focus,
+.parent-sidebar-arrow-btn:active {
+    outline: none !important;
+    box-shadow: 0 0 0 2px rgba(213, 175, 98, 0.5) !important;
+}
+
+.parent-toggle-arrow-icon {
+    font-size: 15px;
+    line-height: 1;
+    display: inline-block;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.parent-toggle-arrow-icon.rotated {
+    transform: rotate(180deg) !important;
+}
+
+/* Nav Links Base */
+body.parent-portal-theme .sidebar-dark .nav-sidebar .nav-link,
+body.parent-portal-theme .parent-portal-nav .nav-link,
+body.student-portal-theme .sidebar-dark .nav-sidebar .nav-link,
+body.student-portal-theme .parent-portal-nav .nav-link,
+body.teacher-portal-theme .sidebar-dark .nav-sidebar .nav-link,
+body.teacher-portal-theme .parent-portal-nav .nav-link,
+body.accountant-portal-theme .sidebar-dark .nav-sidebar .nav-link,
+body.accountant-portal-theme .parent-portal-nav .nav-link,
+body.principal-portal-theme .sidebar-dark .nav-sidebar .nav-link,
+body.principal-portal-theme .parent-portal-nav .nav-link,
+body.school-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link,
+body.school-owner-portal-theme .parent-portal-nav .nav-link,
+body.software-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link,
+body.software-owner-portal-theme .parent-portal-nav .nav-link,
+body.account-manager-portal-theme .sidebar-dark .nav-sidebar .nav-link,
+body.account-manager-portal-theme .parent-portal-nav .nav-link {
+    color: #F4ECE1 !important;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 10px 14px;
+    margin: 4px 12px;
+    border-radius: 8px;
+    transition: background-color 0.18s ease, color 0.18s ease, padding 0.2s ease, margin 0.2s ease;
+    display: flex;
+    align-items: center;
+    position: relative;
+}
+
+body.parent-portal-theme .sidebar-dark .nav-sidebar .nav-link i,
+body.parent-portal-theme .parent-portal-nav .nav-link i,
+body.student-portal-theme .sidebar-dark .nav-sidebar .nav-link i,
+body.student-portal-theme .parent-portal-nav .nav-link i,
+body.teacher-portal-theme .sidebar-dark .nav-sidebar .nav-link i,
+body.teacher-portal-theme .parent-portal-nav .nav-link i,
+body.accountant-portal-theme .sidebar-dark .nav-sidebar .nav-link i,
+body.accountant-portal-theme .parent-portal-nav .nav-link i,
+body.principal-portal-theme .sidebar-dark .nav-sidebar .nav-link i,
+body.principal-portal-theme .parent-portal-nav .nav-link i,
+body.school-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link i,
+body.school-owner-portal-theme .parent-portal-nav .nav-link i,
+body.software-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link i,
+body.software-owner-portal-theme .parent-portal-nav .nav-link i,
+body.account-manager-portal-theme .sidebar-dark .nav-sidebar .nav-link i,
+body.account-manager-portal-theme .parent-portal-nav .nav-link i {
+    color: #F4ECE1 !important;
+    font-size: 18px;
+    margin-right: 12px;
+    width: 22px;
+    text-align: center;
+    transition: all 0.18s ease;
+    flex-shrink: 0;
+}
+
+body.parent-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover,
+body.parent-portal-theme .parent-portal-nav .nav-link:hover,
+body.student-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover,
+body.student-portal-theme .parent-portal-nav .nav-link:hover,
+body.teacher-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover,
+body.teacher-portal-theme .parent-portal-nav .nav-link:hover,
+body.accountant-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover,
+body.accountant-portal-theme .parent-portal-nav .nav-link:hover,
+body.principal-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover,
+body.principal-portal-theme .parent-portal-nav .nav-link:hover,
+body.school-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover,
+body.school-owner-portal-theme .parent-portal-nav .nav-link:hover,
+body.software-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover,
+body.software-owner-portal-theme .parent-portal-nav .nav-link:hover,
+body.account-manager-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover,
+body.account-manager-portal-theme .parent-portal-nav .nav-link:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #FFFFFF !important;
+}
+
+body.parent-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover i,
+body.parent-portal-theme .parent-portal-nav .nav-link:hover i,
+body.student-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover i,
+body.student-portal-theme .parent-portal-nav .nav-link:hover i,
+body.teacher-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover i,
+body.teacher-portal-theme .parent-portal-nav .nav-link:hover i,
+body.accountant-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover i,
+body.accountant-portal-theme .parent-portal-nav .nav-link:hover i,
+body.principal-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover i,
+body.principal-portal-theme .parent-portal-nav .nav-link:hover i,
+body.school-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover i,
+body.school-owner-portal-theme .parent-portal-nav .nav-link:hover i,
+body.software-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover i,
+body.software-owner-portal-theme .parent-portal-nav .nav-link:hover i,
+body.account-manager-portal-theme .sidebar-dark .nav-sidebar .nav-link:hover i,
+body.account-manager-portal-theme .parent-portal-nav .nav-link:hover i {
+    color: #FFFFFF !important;
+}
+
+body.parent-portal-theme .sidebar-dark .nav-sidebar .nav-link.active,
+body.parent-portal-theme .parent-portal-nav .nav-link.active,
+body.student-portal-theme .sidebar-dark .nav-sidebar .nav-link.active,
+body.student-portal-theme .parent-portal-nav .nav-link.active,
+body.teacher-portal-theme .sidebar-dark .nav-sidebar .nav-link.active,
+body.teacher-portal-theme .parent-portal-nav .nav-link.active,
+body.accountant-portal-theme .sidebar-dark .nav-sidebar .nav-link.active,
+body.accountant-portal-theme .parent-portal-nav .nav-link.active,
+body.principal-portal-theme .sidebar-dark .nav-sidebar .nav-link.active,
+body.principal-portal-theme .parent-portal-nav .nav-link.active,
+body.school-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link.active,
+body.school-owner-portal-theme .parent-portal-nav .nav-link.active,
+body.software-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link.active,
+body.software-owner-portal-theme .parent-portal-nav .nav-link.active,
+body.account-manager-portal-theme .sidebar-dark .nav-sidebar .nav-link.active,
+body.account-manager-portal-theme .parent-portal-nav .nav-link.active {
+    background: #10223D !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+    box-shadow: 0 4px 12px rgba(16, 34, 61, 0.4) !important;
+}
+
+body.parent-portal-theme .sidebar-dark .nav-sidebar .nav-link.active i,
+body.parent-portal-theme .parent-portal-nav .nav-link.active i,
+body.student-portal-theme .sidebar-dark .nav-sidebar .nav-link.active i,
+body.student-portal-theme .parent-portal-nav .nav-link.active i,
+body.teacher-portal-theme .sidebar-dark .nav-sidebar .nav-link.active i,
+body.teacher-portal-theme .parent-portal-nav .nav-link.active i,
+body.accountant-portal-theme .sidebar-dark .nav-sidebar .nav-link.active i,
+body.accountant-portal-theme .parent-portal-nav .nav-link.active i,
+body.principal-portal-theme .sidebar-dark .nav-sidebar .nav-link.active i,
+body.principal-portal-theme .parent-portal-nav .nav-link.active i,
+body.school-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link.active i,
+body.school-owner-portal-theme .parent-portal-nav .nav-link.active i,
+body.software-owner-portal-theme .sidebar-dark .nav-sidebar .nav-link.active i,
+body.software-owner-portal-theme .parent-portal-nav .nav-link.active i,
+body.account-manager-portal-theme .sidebar-dark .nav-sidebar .nav-link.active i,
+body.account-manager-portal-theme .parent-portal-nav .nav-link.active i {
+    color: #D5AF62 !important;
+}
+
+/* ==========================================================================
+   RETRACTED / COLLAPSED STATE (Desktop)
+   ========================================================================== */
+/* Expanded State Explicit Defaults */
+body.parent-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
+body.teacher-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
+body.student-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
+body.accountant-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
+body.principal-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted) .sidebar-main {
+    width: 270px !important;
+}
+body.parent-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
+body.teacher-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
+body.student-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
+body.accountant-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
+body.principal-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text {
+    display: block !important;
+    opacity: 1 !important;
+}
+body.parent-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
+body.teacher-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
+body.student-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
+body.accountant-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
+body.principal-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span {
+    display: inline-block !important;
+    opacity: 1 !important;
+}
+body.parent-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
+body.teacher-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
+body.student-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
+body.accountant-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
+body.principal-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link {
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding: 10px 14px !important;
+    margin: 4px 12px !important;
+}
+body.parent-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
+body.teacher-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
+body.student-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
+body.accountant-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
+body.principal-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i {
+    margin-right: 12px !important;
+    font-size: 18px !important;
+    width: 22px !important;
+}
+body.parent-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
+body.teacher-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
+body.student-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
+body.accountant-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
+body.principal-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon {
+    transform: rotate(0deg) !important;
+}
+
+/* ==========================================================================
+   RETRACTED / COLLAPSED STATE (Desktop) — Across All 3 Portals
+   ========================================================================== */
+@media (min-width: 768px) {
+    body.parent-sidebar-retracted .sidebar-main,
+    html.parent-sidebar-retracted body .sidebar-main,
+    body.sidebar-xs .sidebar-main {
+        width: 72px !important;
+        border-radius: 20px !important;
+        overflow: visible !important;
+    }
+
+    body.parent-sidebar-retracted .sidebar-main .sidebar-content,
+    html.parent-sidebar-retracted body .sidebar-main .sidebar-content,
+    body.sidebar-xs .sidebar-main .sidebar-content {
+        border-radius: 20px !important;
+        overflow: visible !important;
+    }
+
+    body.parent-sidebar-retracted .parent-sidebar-brand,
+    html.parent-sidebar-retracted body .parent-sidebar-brand,
+    body.sidebar-xs .parent-sidebar-brand {
+        border-top-left-radius: 20px !important;
+        border-top-right-radius: 20px !important;
+        padding: 14px 0 !important;
+        justify-content: center !important;
+        position: relative !important;
+        overflow: visible !important;
+    }
+
+    body.parent-sidebar-retracted .parent-sidebar-nav-wrapper,
+    html.parent-sidebar-retracted body .parent-sidebar-nav-wrapper,
+    body.sidebar-xs .parent-sidebar-nav-wrapper {
+        border-bottom-left-radius: 20px !important;
+        border-bottom-right-radius: 20px !important;
+        overflow: visible !important;
+    }
+
+    body.parent-sidebar-retracted .parent-sidebar-brand-content,
+    html.parent-sidebar-retracted body .parent-sidebar-brand-content,
+    body.sidebar-xs .parent-sidebar-brand-content {
+        justify-content: center !important;
+        width: 100% !important;
+    }
+
+    body.parent-sidebar-retracted .parent-brand-logo-wrap,
+    html.parent-sidebar-retracted body .parent-brand-logo-wrap,
+    body.sidebar-xs .parent-brand-logo-wrap {
+        margin: 0 auto !important;
+    }
+
+    body.parent-sidebar-retracted .parent-sidebar-brand-text,
+    html.parent-sidebar-retracted body .parent-sidebar-brand-text,
+    body.sidebar-xs .parent-sidebar-brand-text {
+        display: none !important;
+        opacity: 0 !important;
+    }
+
+    /* Edge Arrow maintains exact half-in / half-out position on the divider line */
+    body.parent-sidebar-retracted .parent-sidebar-arrow-btn,
+    html.parent-sidebar-retracted body .parent-sidebar-arrow-btn,
+    body.sidebar-xs .parent-sidebar-arrow-btn {
+        position: absolute !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        transform: translate(50%, 50%) !important;
+        margin: 0 !important;
+    }
+
+    body.parent-sidebar-retracted .parent-sidebar-arrow-btn:hover,
+    html.parent-sidebar-retracted body .parent-sidebar-arrow-btn:hover,
+    body.sidebar-xs .parent-sidebar-arrow-btn:hover {
+        transform: translate(50%, 50%) scale(1.2) !important;
+    }
+
+    body.parent-sidebar-retracted .parent-toggle-arrow-icon,
+    html.parent-sidebar-retracted body .parent-toggle-arrow-icon,
+    body.sidebar-xs .parent-toggle-arrow-icon {
+        transform: rotate(180deg) !important;
+    }
+
+    /* Retracted Nav Links */
+    body.parent-sidebar-retracted .parent-portal-nav .nav-link,
+    html.parent-sidebar-retracted body .parent-portal-nav .nav-link,
+    body.sidebar-xs .parent-portal-nav .nav-link {
+        padding: 11px 0 !important;
+        margin: 6px 10px !important;
+        justify-content: center !important;
+        text-align: center !important;
+        border-radius: 8px !important;
+        position: relative !important;
+    }
+
+    body.parent-sidebar-retracted .parent-portal-nav .nav-link i,
+    html.parent-sidebar-retracted body .parent-portal-nav .nav-link i,
+    body.sidebar-xs .parent-portal-nav .nav-link i {
+        margin: 0 !important;
+        font-size: 20px !important;
+        width: auto !important;
+    }
+
+    body.parent-sidebar-retracted .parent-portal-nav .nav-link span,
+    html.parent-sidebar-retracted body .parent-portal-nav .nav-link span,
+    body.sidebar-xs .parent-portal-nav .nav-link span,
+    body.parent-sidebar-retracted .parent-sidebar-nav-wrapper .nav-item-header,
+    html.parent-sidebar-retracted body .parent-sidebar-nav-wrapper .nav-item-header,
+    body.sidebar-xs .parent-sidebar-nav-wrapper .nav-item-header {
+        display: none !important;
+        opacity: 0 !important;
+    }
+
+    /* Ensure child icons do not block mouse hover on the parent link/wrapper */
+    .parent-brand-logo-wrap svg,
+    .parent-brand-logo-wrap svg *,
+    .parent-portal-nav .nav-link i {
+        pointer-events: none;
+    }
+}
+
+/* ==========================================================================
+   LUMORA LUXURY HOMEROOM THOUGHT CARDS (Cross-Portal Standard)
+   ========================================================================== */
+.lumora-thought-card {
+    background: #FAF6F0 !important;
+    border: 1px solid rgba(213, 175, 98, 0.35) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 3px rgba(16, 34, 61, 0.04) !important;
+    position: relative !important;
+    overflow: hidden !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.lumora-thought-card:hover {
+    box-shadow: 0 4px 14px rgba(16, 34, 61, 0.08) !important;
+    border-color: #D5AF62 !important;
+}
+
+.lumora-thought-quote-box {
+    background: #FAF6F0;
+    border-left: 3px solid #D5AF62;
+    border-radius: 8px;
+    padding: 12px 16px;
+    position: relative;
+}
+
+.lumora-hover-lift {
+    transition: box-shadow 0.2s ease, border-color 0.2s ease !important;
+}
+.lumora-hover-lift:hover {
+    box-shadow: 0 4px 14px rgba(16, 34, 61, 0.06) !important;
+}
+
+/* Dedicated Floating Label for Retracted Mode (Logo & Nav Items) */
+#parentSidebarFloatingLabel {
+    position: fixed !important;
+    z-index: 99999 !important;
+    pointer-events: none !important;
+    background: #10223D !important;
+    color: #F4ECE1 !important;
+    border: 1px solid rgba(213, 175, 98, 0.6) !important;
+    border-radius: 6px !important;
+    padding: 7px 14px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.3px !important;
+    white-space: nowrap !important;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 10px rgba(213, 175, 98, 0.25) !important;
+    transform: translateY(-50%) translateX(-6px);
+    opacity: 0 !important;
+    visibility: hidden !important;
+    transition: opacity 0.12s ease, transform 0.12s ease !important;
+}
+
+#parentSidebarFloatingLabel.show {
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: translateY(-50%) translateX(0) !important;
+}
+
+#parentSidebarFloatingLabel::before {
+    content: '' !important;
+    position: absolute !important;
+    left: -6px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: 0 !important;
+    height: 0 !important;
+    border-top: 5px solid transparent !important;
+    border-bottom: 5px solid transparent !important;
+    border-right: 6px solid #10223D !important;
+}
+
+#parentSidebarFloatingLabel::after {
+    content: '' !important;
+    position: absolute !important;
+    left: -7px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: 0 !important;
+    height: 0 !important;
+    border-top: 6px solid transparent !important;
+    border-bottom: 6px solid transparent !important;
+    border-right: 7px solid rgba(213, 175, 98, 0.6) !important;
+    z-index: -1 !important;
+}
+
+/* Print Optimization */
+@media print {
+    body.parent-portal-theme .navbar,
+    body.parent-portal-theme .sidebar,
+    .parent-sidebar-arrow-btn,
+    .btn,
+    .parent-child-pill {
+        display: none !important;
+    }
+
+    body.parent-portal-theme,
+    body.parent-portal-theme .content-wrapper,
+    body.parent-portal-theme .content,
+    body.parent-portal-theme .page-content {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #FFFFFF !important;
+        width: 100% !important;
+    }
+}
+
+/* --- Parent Card Design --- */
+.parent-card {
+    background: #FAF5EE;
+    border: 1.5px solid #4E0D1B !important;
+    border-radius: 14px !important;
+    box-shadow: 0 2px 10px rgba(78, 13, 27, 0.04);
+    overflow: hidden;
+}
+
+.parent-card-header {
+    background: transparent;
+    padding: 16px 20px 12px 20px;
+    border-bottom: none;
+}
+
+.parent-card-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: #2D2D2D;
+    margin-bottom: 0;
+    letter-spacing: -0.2px;
+}
+
+/* --- Child Switcher Card / Pill --- */
+.parent-child-pill {
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+    padding: 6px 16px 6px 8px;
+    border-radius: 30px;
+    text-decoration: none !important;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.parent-child-pill.active {
+    background: #10223D;
+    border: 1px solid #10223D;
+    color: #FFFFFF !important;
+    box-shadow: 0 4px 12px rgba(16, 34, 61, 0.25);
+}
+
+.parent-child-pill.inactive {
+    background: #FAF5EE;
+    border: 1.5px solid #4E0D1B;
+    color: #2D2D2D !important;
+}
+
+.parent-child-pill.inactive:hover {
+    background: #F3EAE0;
+    transform: translateY(-1px);
+}
+
+.parent-child-check-badge {
+    position: absolute;
+    top: -3px;
+    right: 2px;
+    width: 17px;
+    height: 17px;
+    background: #2563EB;
+    color: #FFFFFF;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    border: 1.5px solid #10223D;
+}
+
+/* --- Active Child Highlight Card --- */
+.parent-highlight-card {
+    background: #FAF5EE;
+    border: 1.5px solid #10223D;
+    border-radius: 14px;
+    padding: 16px 28px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 10px rgba(16, 34, 61, 0.04);
+}
+
+.parent-stat-divider {
+    border-left: 1.5px solid rgba(78, 13, 27, 0.12);
+    height: 48px;
+}
+
+/* --- Timeline Component --- */
+.parent-timeline {
+    position: relative;
+    padding-left: 28px;
+}
+
+.parent-timeline::before {
+    content: '';
+    position: absolute;
+    top: 14px;
+    bottom: 24px;
+    left: 7px;
+    width: 2px;
+    background: #4E0D1B;
+}
+
+.parent-timeline-item {
+    position: relative;
+    margin-bottom: 30px;
+}
+
+.parent-timeline-item:last-child {
+    margin-bottom: 8px;
+}
+
+.parent-timeline-dot {
+    position: absolute;
+    left: -28px;
+    top: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2.5px solid #FAF5EE;
+}
+
+/* --- Recent Grades Header --- */
+.parent-grades-header {
+    background: #4E0D1B;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 18px;
+    border-radius: 4px 4px 0 0;
+}
+
+.parent-grade-row {
+    padding: 11px 18px;
+    border-bottom: 1px solid rgba(78, 13, 27, 0.1);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    color: #2D2D2D;
+}
+
+.parent-grade-row:last-child {
+    border-bottom: none;
+}
+
+/* --- Fee Status Box --- */
+.parent-fee-pill {
+    background: #F4E8D9;
+    border-radius: 10px;
+    padding: 14px 18px;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #2D2D2D;
+}
+
+/* --- Teacher Message Bubble --- */
+.parent-announcement-bubble {
+    background: #F7EFE7;
+    border-radius: 12px;
+    padding: 16px 18px;
+    position: relative;
+}
+
+.parent-sparkle {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    color: rgba(198, 168, 121, 0.6);
+    font-size: 18px;
+}
+
+/* =========================================================================
+   STUDENT PORTAL ULTIMATE REAL-WORLD DESIGN SYSTEM
+   ========================================================================= */
+
+.student-portal-wrapper {
+    background: transparent;
+    padding: 0.25rem 0 2rem 0;
+}
+
+/* --- Main Card Components --- */
+.student-card {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(78, 13, 27, 0.08) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 1px 3px rgba(78, 13, 27, 0.04) !important;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease !important;
+    position: relative;
+    overflow: hidden;
+}
+
+.student-card:hover {
+    box-shadow: 0 4px 16px rgba(78, 13, 27, 0.08) !important;
+    border-color: rgba(78, 13, 27, 0.16) !important;
+}
+
+.student-card-burgundy {
+    background: #4E0D1B !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(213, 175, 98, 0.25) !important;
+    box-shadow: 0 4px 16px rgba(78, 13, 27, 0.14) !important;
+    color: #FFFFFF !important;
+    position: relative;
+    overflow: hidden;
+}
+
+.student-card-burgundy::before {
+    display: none;
+}
+
+/* --- Typography & Headers --- */
+.student-welcome-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: #10223D;
+    letter-spacing: -0.3px;
+    line-height: 1.25;
+}
+
+.student-welcome-subtitle {
+    font-size: 14px;
+    color: #556270;
+    font-weight: 500;
+}
+
+.student-card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #10223D;
+    letter-spacing: -0.2px;
+}
+
+/* --- Student Standing & Profile Header --- */
+.student-standing-badge {
+    background: #FFFFFF;
+    border: 1px solid rgba(213, 175, 98, 0.45);
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+    padding: 8px 14px;
+}
+
+.student-profile-header-card {
+    background: #14243A;
+    border-radius: 14px;
+    border: 1px solid rgba(213, 175, 98, 0.3);
+    box-shadow: 0 4px 16px rgba(20, 36, 58, 0.2);
+}
+
+.student-header-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid #D5AF62;
+    object-fit: cover;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.student-header-name {
+    font-size: 13.5px;
+    letter-spacing: -0.2px;
+}
+
+.student-header-teacher {
+    font-size: 11.5px;
+}
+
+/* --- Schedule Box & Timeline --- */
+.student-schedule-box {
+    background: #FAF6F0;
+    border: 1px solid #ECE4D8;
+    border-radius: 12px;
+}
+
+.timeline-row {
+    background: #FFFFFF;
+    border: 1px solid #EFEAE1;
+    border-radius: 8px;
+    font-size: 13px;
+    transition: all 0.2s ease;
+}
+
+.timeline-row:hover {
+    border-color: #D5AF62;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.timeline-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.timeline-dot.completed {
+    background: #10B981;
+}
+
+.timeline-dot.ongoing {
+    background: #D5AF62;
+    box-shadow: 0 0 0 3px rgba(213, 175, 98, 0.25);
+    animation: pulseOngoing 2s infinite;
+}
+
+@keyframes pulseOngoing {
+    0% { box-shadow: 0 0 0 0 rgba(213, 175, 98, 0.5); }
+    70% { box-shadow: 0 0 0 6px rgba(213, 175, 98, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(213, 175, 98, 0); }
+}
+
+.timeline-dot.upcoming {
+    background: #94A3B8;
+}
+
+.timeline-time {
+    color: #64748B;
+    font-size: 12px;
+    min-width: 60px;
+}
+
+.timeline-subject {
+    color: #10223D;
+    font-weight: 700;
+}
+
+/* --- Badges and Status Pills --- */
+.badge-light-blue {
+    background: #EFF6FF !important;
+    color: #2563EB !important;
+    border: 1px solid #DBEAFE !important;
+    border-radius: 6px !important;
+}
+
+.badge-gold-ring {
+    background: #FEF3C7 !important;
+    color: #92400E !important;
+    border: 1px solid rgba(213, 175, 98, 0.4) !important;
+    border-radius: 6px !important;
+}
+
+.badge-danger-light {
+    background: #FEE2E2 !important;
+    color: #DC2626 !important;
+    border: 1px solid #FECACA !important;
+    border-radius: 6px !important;
+}
+
+/* --- Action Buttons --- */
+.btn-navy-student {
+    background: #10223D !important;
+    color: #FFFFFF !important;
+    border-radius: 10px !important;
+    border: 1px solid #10223D !important;
+    font-weight: 600 !important;
+    transition: all 0.2s ease !important;
+    box-shadow: 0 2px 6px rgba(16, 34, 61, 0.15) !important;
+}
+
+.btn-navy-student:hover {
+    background: #1A3459 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 3px 8px rgba(16, 34, 61, 0.2) !important;
+}
+
+.btn-gold-student {
+    background: #D5AF62 !important;
+    color: #10223D !important;
+    border-radius: 10px !important;
+    border: 1px solid #D5AF62 !important;
+    font-weight: 600 !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+    box-shadow: 0 1px 3px rgba(182, 141, 64, 0.2) !important;
+}
+
+.btn-gold-student:hover {
+    background: #C79E50 !important;
+    border-color: #C79E50 !important;
+    color: #10223D !important;
+    box-shadow: 0 3px 8px rgba(182, 141, 64, 0.25) !important;
+}
+
+.btn-burgundy-student {
+    background: #4E0D1B !important;
+    color: #FFFFFF !important;
+    border-radius: 10px !important;
+    border: 1px solid #4E0D1B !important;
+    font-weight: 600 !important;
+    transition: background-color 0.15s ease !important;
+}
+
+.btn-burgundy-student:hover {
+    background: #6A1426 !important;
+    color: #FFFFFF !important;
+}
+
+/* --- Grades & Progress Styling --- */
+.grade-pill-green {
+    background: #10B981;
+    color: #FFFFFF;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 5px;
+}
+
+.grade-pill-teal {
+    background: #06B6D4;
+    color: #FFFFFF;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 5px;
+}
+
+.grade-pill-gold {
+    background: #F59E0B;
+    color: #FFFFFF;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 5px;
+}
+
+.progress-student {
+    height: 7px !important;
+    background: rgba(255, 255, 255, 0.15) !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+}
+
+.badge-ribbon {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(213, 175, 98, 0.35);
+    border-radius: 10px;
+    padding: 8px 6px;
+    color: #FFFFFF;
+    transition: transform 0.2s ease;
+}
+
+.badge-ribbon:hover {
+    transform: scale(1.05);
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.ribbon-icon {
+    font-size: 20px;
+    line-height: 1;
+}
+
+.ribbon-text {
+    font-size: 10px;
+    font-weight: 600;
+    margin-top: 4px;
+    line-height: 1.1;
+    color: #FAF6F0;
+}
+
+.attendance-status-pill {
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(213, 175, 98, 0.45);
+    border-radius: 10px;
+    color: #F8E5BA !important;
+    letter-spacing: 0.3px;
+    font-weight: 700;
+}
+
+/* --- School News & Announcements --- */
+.school-news-badge {
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+}
+
+.school-news-content {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+}
+
+/* --- Teacher Messages --- */
+.teacher-message-tabs .tab-item {
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.teacher-message-tabs .tab-item.active {
+    color: #4E0D1B;
+    border-bottom: 2px solid #4E0D1B;
+}
+
+.teacher-message-box {
+    background: #FAF6F0;
+    border: 1px solid #ECE4D8;
+    border-radius: 12px;
+}
+
+.teacher-msg-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid #D5AF62;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* --- Stat Tiles Across Subpages --- */
+.student-stat-kpi {
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.5px;
+}
+
+.student-stat-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: #64748B;
+    letter-spacing: 0.5px;
+}
+
+.student-stat-sub {
+    font-size: 12px;
+    color: #94A3B8;
+    margin-top: 2px;
+}
+
+/* --- Subject Icon Box in Classes --- */
+.subject-icon-box {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: #EFF6FF;
+    border: 1px solid #DBEAFE;
+}
+
+/* --- Tables & Lists --- */
+.student-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.student-table thead th {
+    background: #FAF6F0 !important;
+    color: #10223D !important;
+    font-weight: 700 !important;
+    border-top: none !important;
+    border-bottom: 1px solid #ECE4D8 !important;
+    font-size: 12.5px !important;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.student-table tbody tr {
+    transition: background 0.15s ease;
+}
+
+.student-table tbody tr:hover {
+    background: rgba(250, 246, 240, 0.6) !important;
+}
+
+/* --- Form Controls in Student Portal --- */
+.student-portal-wrapper .form-control {
+    border-radius: 10px !important;
+    border: 1px solid #E2D9CC !important;
+    font-size: 13.5px !important;
+    padding: 8px 14px !important;
+    transition: border-color 0.2s, box-shadow 0.2s !important;
+}
+
+.student-portal-wrapper .form-control:focus {
+    border-color: #4E0D1B !important;
+    box-shadow: 0 0 0 3px rgba(78, 13, 27, 0.12) !important;
+}
+
+/* ==========================================================================
+   LUMORA TEACHER PORTAL DESIGN SYSTEM (Matches Student & Parent UI Theme)
+   ========================================================================== */
+.teacher-portal-wrapper {
+    padding: 6px 4px;
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #10223D;
+}
+
+.teacher-card {
+    background: #FFFFFF;
+    border: 1px solid #ECE4D8;
+    border-radius: 18px;
+    box-shadow: 0 4px 16px rgba(16, 34, 61, 0.04);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.teacher-card:hover {
+    border-color: rgba(213, 175, 98, 0.45);
+    box-shadow: 0 8px 24px rgba(16, 34, 61, 0.08);
+}
+
+.btn-navy-teacher {
+    background: #10223D !important;
+    color: #FAF6F0 !important;
+    border: 1px solid #D5AF62 !important;
+    transition: all 0.2s ease !important;
+}
+
+.btn-navy-teacher:hover {
+    background: #1B355A !important;
+    color: #FFFFFF !important;
+    border-color: #F3C623 !important;
+    box-shadow: 0 4px 12px rgba(16, 34, 61, 0.2) !important;
+    transform: translateY(-1px);
+}
+
+.teacher-active-class-pill {
+    transition: all 0.25s ease;
+}
+
+.teacher-active-class-pill:hover {
+    transform: scale(1.02);
+}
+
+/* Retracted Mini Badge for Teacher Active Class */
+body.parent-sidebar-retracted .teacher-active-class-pill,
+html.parent-sidebar-retracted body .teacher-active-class-pill,
+body.sidebar-xs .teacher-active-class-pill {
+    margin: 16px auto !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-width: 44px !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+    overflow: hidden !important;
+    cursor: pointer !important;
+}
+
+body.parent-sidebar-retracted .teacher-active-class-pill .active-class-expanded,
+html.parent-sidebar-retracted body .teacher-active-class-pill .active-class-expanded,
+body.sidebar-xs .teacher-active-class-pill .active-class-expanded {
+    display: none !important;
+}
+
+body.parent-sidebar-retracted .teacher-active-class-pill .active-class-mini,
+html.parent-sidebar-retracted body .teacher-active-class-pill .active-class-mini,
+body.sidebar-xs .teacher-active-class-pill .active-class-mini {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.teacher-timeline .timeline-item:last-child .timeline-line {
+    display: none !important;
+}
+
+body.teacher-portal-theme .parent-portal-nav .nav-link.active {
+    background: rgba(16, 34, 61, 0.55) !important;
+    border: 1.5px solid rgba(213, 175, 98, 0.65) !important;
+    border-radius: 20px !important;
+    color: #FAF6F0 !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2) !important;
+}
+
+body.teacher-portal-theme .parent-portal-nav .nav-link.active i {
+    color: #D5AF62 !important;
+}
+
+body.teacher-portal-theme .sidebar-main {
+    background-color: #4E0D1B !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.donut {
+    animation: donut-spin 0.6s ease-out forwards;
+}
+
+@keyframes donut-spin {
+    from {
+        stroke-dashoffset: 100;
+    }
+}
+
+/* Lumora Nav Pills for Classes & Desk */
+.lumora-nav-pills .nav-link {
+    color: #4B5563;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 10px;
+    padding: 10px 18px;
+    margin-right: 10px;
+    margin-bottom: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    transition: all 0.2s ease-in-out;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.lumora-nav-pills .nav-link:hover {
+    color: #10223D;
+    background: #F9FAFB;
+    border-color: #D1D5DB;
+    transform: translateY(-1px);
+}
+
+.lumora-nav-pills .nav-link.active {
+    background: #10223D !important;
+    color: #FAF6F0 !important;
+    border-color: #D5AF62 !important;
+    box-shadow: 0 4px 12px rgba(16, 34, 61, 0.18) !important;
+}
+
+.lumora-nav-pills .nav-link.active i {
+    color: #D5AF62 !important;
+}
+
+/* Attendance Radio Status Pills */
+.attendance-radio-group .btn-attendance {
+    cursor: pointer;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border: 1.5px solid transparent;
+    transition: all 0.18s ease;
+}
+
+.attendance-radio-group input[type="radio"] {
+    display: none;
+}
+
+.attendance-radio-group input[type="radio"]:checked + .btn-present {
+    background-color: #10B981 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+}
+
+.attendance-radio-group input[type="radio"]:checked + .btn-late {
+    background-color: #F59E0B !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
+}
+
+.attendance-radio-group input[type="radio"]:checked + .btn-absent {
+    background-color: #EF4444 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+}
+
+.attendance-radio-group input[type="radio"]:checked + .btn-excused {
+    background-color: #3B82F6 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+}
+
+/* Bulk Marksheet Viewer Styling */
+.marksheet-screen-sheet {
+    background: #ffffff;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    padding: 36px 40px;
+    max-width: 900px;
+    margin: 0 auto;
+    position: relative;
+}
+
+.marksheet-grade-tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.grade-tag-a-plus { background: rgba(16, 185, 129, 0.15); color: #047857; }
+.grade-tag-a { background: rgba(16, 185, 129, 0.1); color: #059669; }
+.grade-tag-b-plus { background: rgba(59, 130, 246, 0.15); color: #1D4ED8; }
+.grade-tag-b { background: rgba(59, 130, 246, 0.1); color: #2563EB; }
+.grade-tag-c { background: rgba(245, 158, 11, 0.15); color: #B45309; }
+
+/* ==========================================================================
+   LUMORA CHANCELLOR ULTRA-SEAMLESS BLENDED LUXURY STYLING
+   Awwwards / Framer / Apple Pro Grade: Buttons Without Rigid Boxes,
+   Seamless Floating Glass Plates, Ambient Light Blooms & Command Palette
+   ========================================================================== */
+
+.school-owner-seamless-canvas {
+    position: relative;
+    background: transparent;
+    padding: 6px 4px;
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #10223D;
+}
+
+/* Seamless Institutional Card Surface (Matches Teacher & Student Cards Exactly) */
+.blended-glass-card {
+    background: #FFFFFF !important;
+    border: 1px solid #ECE4D8 !important;
+    box-shadow: 0 4px 16px rgba(16, 34, 61, 0.04) !important;
+    border-radius: 18px !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+}
+
+.blended-glass-card:hover {
+    border-color: rgba(213, 175, 98, 0.45) !important;
+    box-shadow: 0 8px 24px rgba(16, 34, 61, 0.08) !important;
+}
+
+/* Executive Hero Card (Matches Student & Teacher Portal Accent Card) */
+.blended-hero-plate {
+    background: #10223D !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(213, 175, 98, 0.25) !important;
+    box-shadow: 0 2px 8px rgba(16, 34, 61, 0.08) !important;
+    overflow: hidden;
+    position: relative;
+}
+
+/* Standardized Action Buttons (Matches Teacher & Student Portal Button System) */
+.ghost-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    padding: 7px 16px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.1px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-decoration: none !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    outline: none !important;
+}
+
+.ghost-pill-btn:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.ghost-pill-gold {
+    background: #D5AF62 !important;
+    color: #10223D !important;
+    border: 1px solid #D5AF62 !important;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(182, 141, 64, 0.2);
+}
+
+.ghost-pill-gold:hover {
+    background: #C79E50 !important;
+    border-color: #C79E50 !important;
+    color: #10223D !important;
+    box-shadow: 0 3px 8px rgba(182, 141, 64, 0.25);
+}
+
+.ghost-pill-burgundy {
+    background: #4E0D1B !important;
+    color: #FFFFFF !important;
+    border: 1px solid #4E0D1B !important;
+}
+
+.ghost-pill-burgundy:hover {
+    background: #6A1426 !important;
+    color: #FFFFFF !important;
+}
+
+.ghost-pill-light {
+    background: #FFFFFF !important;
+    color: #10223D !important;
+    border: 1.5px solid #ECE4D8 !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+}
+
+.ghost-pill-light:hover {
+    background: #FAF6F0 !important;
+    border-color: #D5AF62 !important;
+    color: #10223D !important;
+}
+
+.ghost-pill-danger {
+    background: #FEE2E2 !important;
+    color: #DC2626 !important;
+    border: 1px solid #FECACA !important;
+    font-weight: 700;
+}
+
+.ghost-pill-danger:hover {
+    background: #FCA5A5 !important;
+    color: #991B1B !important;
+}
+
+.ghost-pill-emerald {
+    background: #E8F5E9 !important;
+    color: #2E7D32 !important;
+    border: 1px solid #A7F3D0 !important;
+    font-weight: 700;
+}
+
+.ghost-pill-emerald:hover {
+    background: #C8E6C9 !important;
+    color: #1B5E20 !important;
+}
+
+.ghost-pill-dark {
+    background: #10223D !important;
+    color: #FAF6F0 !important;
+    border: 1px solid #D5AF62 !important;
+}
+
+.ghost-pill-dark:hover {
+    background: #1B355A !important;
+    color: #FFFFFF !important;
+    border-color: #F3C623 !important;
+}
+
+.instant-filter-pill {
+    background: #FAF6F0;
+    color: #10223D;
+    border: 1.5px solid #ECE4D8;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 12px;
+    padding: 6px 14px;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.instant-filter-pill:hover {
+    border-color: #D5AF62;
+    background: #FFFFFF;
+}
+
+.instant-filter-pill.active {
+    background: #10223D !important;
+    color: #FAF6F0 !important;
+    border-color: #D5AF62 !important;
+    box-shadow: 0 2px 8px rgba(16, 34, 61, 0.18) !important;
+}
+
+.ghost-pill-teal {
+    background: rgba(20, 184, 166, 0.1);
+    color: #0D9488 !important;
+    border: 1px solid rgba(20, 184, 166, 0.2);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.ghost-pill-teal:hover {
+    background: rgba(20, 184, 166, 0.18);
+    color: #0F766E !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    border-color: rgba(20, 184, 166, 0.35);
+}
+
+.ghost-pill-primary {
+    background: rgba(16, 34, 61, 0.08);
+    color: #10223D !important;
+    border: 1px solid rgba(16, 34, 61, 0.15);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.ghost-pill-primary:hover {
+    background: rgba(16, 34, 61, 0.14);
+    color: #10223D !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    border-color: rgba(16, 34, 61, 0.25);
+}
+
+.ghost-pill-white {
+    background: rgba(255, 255, 255, 0.88);
+    color: #10223D !important;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 4px 16px rgba(16, 34, 61, 0.08);
+}
+
+.ghost-pill-white:hover {
+    background: #FFFFFF;
+    color: #0A1628 !important;
+    box-shadow: 0 8px 24px rgba(16, 34, 61, 0.14);
+}
+
+/* Unboxed Buttons: Ultra-smooth Frameless Interactive Elements */
+.unboxed-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    padding: 8px 22px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    border: none !important;
+    outline: none !important;
+    text-decoration: none !important;
+    cursor: pointer;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.unboxed-btn:hover {
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+.unboxed-btn:active {
+    transform: scale(0.99);
+}
+
+/* Seamless Blended Surface Plates & Hairline Dividers */
+.blended-surface-plate {
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 20px;
+    box-shadow: 0 20px 45px -15px rgba(16, 34, 61, 0.04), 0 1px 2px rgba(16, 34, 61, 0.02);
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.blended-surface-plate:hover {
+    border-color: rgba(213, 175, 98, 0.35);
+    box-shadow: 0 28px 60px -15px rgba(16, 34, 61, 0.08);
+}
+
+.blended-divider {
+    border: none;
+    height: 1px;
+    background: rgba(16, 34, 61, 0.08);
+    margin: 18px 0;
+}
+
+.blended-row-item {
+    transition: all 0.2s ease;
+    border-radius: 12px;
+}
+
+.blended-row-item:hover {
+    background: rgba(213, 175, 98, 0.06);
+}
+
+/* Blended Segmented Pill Tab Group */
+.blended-tab-group {
+    background: rgba(16, 34, 61, 0.05);
+    border-radius: 999px;
+    padding: 3px;
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgba(213, 175, 98, 0.18);
+    position: relative;
+}
+
+.blended-tab-btn {
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    padding: 6px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748B;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    outline: none !important;
+}
+
+.blended-tab-btn:hover {
+    color: #10223D;
+    background: rgba(255, 255, 255, 0.5);
+}
+
+.blended-tab-btn.active {
+    background: #10223D;
+    color: #F8E7C8 !important;
+    box-shadow: 0 4px 14px rgba(16, 34, 61, 0.2);
+}
+
+/* Executive Command Palette Modal (Cmd + K) */
+.command-palette-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(10, 22, 40, 0.65);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    z-index: 9999;
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 12vh;
+    animation: fadeInPalette 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.command-palette-modal {
+    width: 100%;
+    max-width: 640px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+    border-radius: 20px;
+    border: 1px solid rgba(213, 175, 98, 0.35);
+    box-shadow: 0 30px 80px -15px rgba(10, 22, 40, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+    overflow: hidden;
+    animation: slideDownPalette 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes fadeInPalette {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideDownPalette {
+    from { transform: translateY(-16px) scale(0.98); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.palette-input-wrap {
+    display: flex;
+    align-items: center;
+    padding: 18px 22px;
+    border-bottom: 1px solid rgba(16, 34, 61, 0.08);
+    background: rgba(250, 247, 242, 0.5);
+}
+
+.palette-input {
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 17px;
+    font-weight: 500;
+    color: #10223D;
+    width: 100%;
+    margin-left: 12px;
+}
+
+.palette-input::placeholder {
+    color: #94A3B8;
+}
+
+.palette-results {
+    max-height: 380px;
+    overflow-y: auto;
+    padding: 10px 12px;
+}
+
+.palette-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 16px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-decoration: none !important;
+    color: inherit !important;
+}
+
+.palette-item:hover, .palette-item.selected {
+    background: #10223D;
+    color: #FFFFFF !important;
+    transform: translateX(4px);
+}
+
+.palette-item:hover .palette-sub, .palette-item.selected .palette-sub {
+    color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.palette-item:hover .palette-badge, .palette-item.selected .palette-badge {
+    background: rgba(213, 175, 98, 0.25) !important;
+    color: #D5AF62 !important;
+}
+
+/* Solvency Radial Gauge */
+.runway-radial-gauge {
+    position: relative;
+    width: 130px;
+    height: 130px;
+    margin: 0 auto;
+}
+
+.runway-radial-gauge svg {
+    transform: rotate(-90deg);
+}
+
+.runway-radial-gauge .gauge-bg {
+    stroke: rgba(16, 34, 61, 0.08);
+}
+
+.runway-radial-gauge .gauge-val {
+    stroke: url(#runwayGrad);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.runway-radial-gauge .gauge-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+}
+
+/* ==========================================================================
+   REAL-LIFE WORKING EXECUTIVE UTILITIES (Pulsing Dots, Copy Toasts, Instant Pills)
+   ========================================================================== */
+
+/* Live Pulsing Status Dot */
+.live-pulse-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    position: relative;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+.live-pulse-dot.pulse-emerald {
+    background: #10B981;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+    animation: livePulseGreen 1.8s infinite;
+}
+
+.live-pulse-dot.pulse-amber {
+    background: #F59E0B;
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
+    animation: livePulseAmber 1.8s infinite;
+}
+
+.live-pulse-dot.pulse-crimson {
+    background: #EF4444;
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+    animation: livePulseRed 1.8s infinite;
+}
+
+.live-pulse-dot.pulse-gold {
+    background: #D5AF62;
+    box-shadow: 0 0 0 0 rgba(213, 175, 98, 0.7);
+    animation: livePulseGold 1.8s infinite;
+}
+
+@keyframes livePulseGreen {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+@keyframes livePulseAmber {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+@keyframes livePulseRed {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+@keyframes livePulseGold {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(213, 175, 98, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(213, 175, 98, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(213, 175, 98, 0); }
+}
+
+/* Floating Executive Toast Notification */
+.lumora-toast-container {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    z-index: 999999;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+}
+
+.lumora-toast {
+    pointer-events: auto;
+    background: #10223D;
+    color: #F8E7C8;
+    border: 1px solid rgba(213, 175, 98, 0.5);
+    border-radius: 999px;
+    padding: 10px 22px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 15px 35px -5px rgba(10, 22, 40, 0.4), 0 0 1px 1px rgba(255, 255, 255, 0.1) inset;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    animation: toastSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+@keyframes toastSlideUp {
+    from { opacity: 0; transform: translateY(20px) scale(0.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Instant Role / State Filter Tabs (Strict Teacher/Student Portal 8px Radius) */
+.instant-filter-bar {
+    display: inline-flex;
+    align-items: center;
+    background: #FAF6F0;
+    border: 1.5px solid #ECE4D8;
+    border-radius: 10px;
+    padding: 3px;
+    gap: 4px;
+}
+
+.instant-filter-pill {
+    border: 1.5px solid #ECE4D8;
+    background: #FFFFFF;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #4B5563;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    outline: none !important;
+}
+
+.instant-filter-pill:hover {
+    color: #10223D;
+    border-color: #D5AF62;
+    background: #FFFDF8;
+    transform: translateY(-1px);
+}
+
+.instant-filter-pill.active {
+    background: #10223D !important;
+    color: #FAF6F0 !important;
+    border-color: #D5AF62 !important;
+    box-shadow: 0 2px 8px rgba(16, 34, 61, 0.18) !important;
+}
+
+/* 1-Click Copy Interaction with Butter-Smooth Feedback */
+.copy-hover-badge {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.copy-hover-badge:hover {
+    background: #FAF6F0;
+    color: #4E0D1B !important;
+    transform: translateY(-1px);
+}
+
+.copy-hover-badge:active {
+    transform: scale(0.97);
+}
+
+/* Fast Search Input in Teacher Cards */
+.glass-search-input {
+    background: #FFFFFF !important;
+    border: 1.5px solid #ECE4D8 !important;
+    border-radius: 10px !important;
+    padding: 8px 14px !important;
+    font-size: 13px !important;
+    color: #10223D !important;
+    outline: none !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.glass-search-input:focus {
+    border-color: #4E0D1B !important;
+    box-shadow: 0 0 0 3px rgba(78, 13, 27, 0.12) !important;
+}
+
+/* Butter-Smooth Custom Modal Keyframes */
+@keyframes lumoraModalPop {
+    0% {
+        opacity: 0;
+        transform: scale(0.95) translateY(12px);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.lumora-modal-animated {
+    animation: lumoraModalPop 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Non-Tech User Helpful Guide Ribbons */
+.lumora-user-guide-ribbon {
+    background: #FAF6F0;
+    border: 1px solid #ECE4D8;
+    border-radius: 12px;
+    padding: 14px 18px;
+    transition: border-color 0.15s ease;
+}
+
+.lumora-user-guide-ribbon:hover {
+    border-color: #D5AF62;
+    box-shadow: 0 4px 16px rgba(16, 34, 61, 0.04);
+}
+
+.lumora-guide-step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #10223D;
+    color: #FAF6F0;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 8px;
+    flex-shrink: 0;
+}
+

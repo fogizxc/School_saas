@@ -37,6 +37,7 @@ class Kernel extends HttpKernel
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\EnsurePasswordChanged::class,
         ],
 
         'api' => [
@@ -69,5 +70,12 @@ class Kernel extends HttpKernel
         'teamAccount' => \App\Http\Middleware\Custom\TeamAccount::class,
         'examIsLocked' => \App\Http\Middleware\Custom\ExamIsLocked::class,
         'my_parent' => \App\Http\Middleware\Custom\MyParent::class,
+        'student' => \App\Http\Middleware\Custom\Student::class,
+        'teacher' => \App\Http\Middleware\Custom\Teacher::class,
+        'principal'        => \App\Http\Middleware\Custom\Principal::class,
+        'school_owner'     => \App\Http\Middleware\Custom\SchoolOwner::class,
+        'software_owner'   => \App\Http\Middleware\Custom\SoftwareOwner::class,
+        'account_manager'  => \App\Http\Middleware\Custom\AccountManager::class,
+        'school_sub_active' => \App\Http\Middleware\EnsureSchoolSubscriptionActive::class,
     ];
 }

@@ -43,7 +43,21 @@ class MarkController extends Controller
 
     public function year_selector($student_id)
     {
-       return $this->verifyStudentExamYear($student_id);
+        $decoded = is_numeric($student_id) ? $student_id : Qs::decodeHash($student_id);
+        $st_id = $decoded ?: $student_id;
+
+        $sr = $this->student->findByUserId($st_id)->first() 
+            ?? $this->student->getRecord(['id' => $st_id])->first()
+            ?? \App\Models\StudentRecord::find($st_id);
+
+        if($sr && Auth::check() && Auth::user()->user_type == 'parent'){
+            return redirect()->route('parent.grades', ['child' => $sr->id]);
+        }
+        if($sr && Auth::check() && Auth::user()->user_type == 'student'){
+            return redirect()->route('student.grades');
+        }
+
+        return $this->verifyStudentExamYear($st_id);
     }
 
     public function year_selected(Request $req, $student_id)
@@ -58,6 +72,17 @@ class MarkController extends Controller
 
     public function show($student_id, $year)
     {
+        $decoded = is_numeric($student_id) ? $student_id : Qs::decodeHash($student_id);
+        $st_id = $decoded ?: $student_id;
+
+        $sr = $this->student->findByUserId($st_id)->first() 
+            ?? $this->student->getRecord(['id' => $st_id])->first()
+            ?? \App\Models\StudentRecord::find($st_id);
+
+        if($sr && Auth::check() && Auth::user()->user_type == 'parent'){
+            return redirect()->route('parent.grades', ['child' => $sr->id]);
+        }
+
         /* Prevent Other Students/Parents from viewing Result of others */
         if(Auth::user()->id != $student_id && !Qs::userIsTeamSAT() && !Qs::userIsMyChild($student_id, Auth::user()->id)){
             return redirect(route('dashboard'))->with('pop_error', __('msg.denied'));
@@ -94,6 +119,17 @@ class MarkController extends Controller
 
     public function print_view($student_id, $exam_id, $year)
     {
+        $decoded = is_numeric($student_id) ? $student_id : Qs::decodeHash($student_id);
+        $st_id = $decoded ?: $student_id;
+
+        $sr = $this->student->findByUserId($st_id)->first() 
+            ?? $this->student->getRecord(['id' => $st_id])->first()
+            ?? \App\Models\StudentRecord::find($st_id);
+
+        if($sr && Auth::check() && Auth::user()->user_type == 'parent'){
+            return redirect()->route('parent.grades', ['child' => $sr->id, 'print' => 1]);
+        }
+
         /* Prevent Other Students/Parents from viewing Result of others */
         if(Auth::user()->id != $student_id && !Qs::userIsTeamSA() && !Qs::userIsMyChild($student_id, Auth::user()->id)){
             return redirect(route('dashboard'))->with('pop_error', __('msg.denied'));
@@ -188,6 +224,12 @@ class MarkController extends Controller
         $d = $d3 = $all_st_ids = [];
 
         $exam = $this->exam->find($exam_id);
+
+        // Anti-Fraud Academic Lock: Check if exam is locked by leadership
+        if (Mk::examIsLocked() && !Qs::userIsTeamSA()) {
+            return back()->with('flash_danger', 'EXAMINATION SECURITY LOCK: Official examination marks for this term have been locked by leadership. Post-publication grade alterations are strictly prohibited without Board authorization.');
+        }
+
         $marks = $this->exam->getMark($p);
         $class_type = $this->my_class->findTypeByClass($class_id);
 
@@ -444,15 +486,33 @@ class MarkController extends Controller
 
     protected function verifyStudentExamYear($student_id, $year = null)
     {
-        $years = $this->exam->getExamYears($student_id);
-        $student_exists = $this->student->exists($student_id);
+        $decoded = is_numeric($student_id) ? $student_id : Qs::decodeHash($student_id);
+        $st_id = $decoded ?: $student_id;
+
+        $sr = $this->student->findByUserId($st_id)->first() 
+            ?? $this->student->getRecord(['id' => $st_id])->first()
+            ?? \App\Models\StudentRecord::find($st_id);
+
+        $userId = $sr ? $sr->user_id : $st_id;
+        $years = $this->exam->getExamYears($userId);
+        $student_exists = $sr ? true : $this->student->exists($userId);
 
         if(!$year){
             if($student_exists && $years->count() > 0)
             {
-                $d =['years' => $years, 'student_id' => Qs::hash($student_id)];
+                $d =['years' => $years, 'student_id' => Qs::hash($userId)];
 
                 return view('pages.support_team.marks.select_year', $d);
+            }
+
+            if($student_exists) {
+                if(Auth::check() && Auth::user()->user_type == 'parent'){
+                    return redirect()->route('parent.grades', ['child' => $sr ? $sr->id : $userId]);
+                }
+                if(Auth::check() && Auth::user()->user_type == 'student'){
+                    return redirect()->route('student.grades');
+                }
+                return redirect()->route('dashboard')->with('flash_info', 'Examination records for this student have not been published yet.');
             }
 
             return $this->noStudentRecord();

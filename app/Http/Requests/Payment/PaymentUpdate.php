@@ -21,6 +21,11 @@ class PaymentUpdate extends FormRequest
     {
         return [
             'title' => 'required|string|min:3',
+            'amount' => 'required|numeric|min:0',
+            'fee_head' => 'nullable|string',
+            'due_date' => 'nullable|date',
+            'late_fee' => 'nullable|numeric|min:0',
+            'concession_allowed' => 'nullable|boolean',
         ];
     }
 

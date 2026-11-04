@@ -3,12 +3,21 @@
 namespace App\Models;
 
 use Eloquent;
+use App\Traits\BelongsToSchool;
+use App\Traits\SuperAdminDeleteOnly;
 
 class MyClass extends Eloquent
 {
-    protected $fillable = ['name', 'class_type_id'];
+    use BelongsToSchool, SuperAdminDeleteOnly;
+
+    protected $fillable = ['name', 'class_type_id', 'school_id'];
 
     public function section()
+    {
+        return $this->hasMany(Section::class);
+    }
+
+    public function sections()
     {
         return $this->hasMany(Section::class);
     }
@@ -19,6 +28,11 @@ class MyClass extends Eloquent
     }
 
     public function student_record()
+    {
+        return $this->hasMany(StudentRecord::class);
+    }
+
+    public function student_records()
     {
         return $this->hasMany(StudentRecord::class);
     }

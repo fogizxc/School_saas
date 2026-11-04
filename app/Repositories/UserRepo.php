@@ -28,7 +28,11 @@ class UserRepo {
 
     public function getUserByType($type)
     {
-        return User::where(['user_type' => $type])->orderBy('name', 'asc')->get();
+        $q = User::where(['user_type' => $type]);
+        if (\App\Services\TenantContext::hasActiveTenant()) {
+            $q->where('school_id', \App\Services\TenantContext::getSchoolId());
+        }
+        return $q->orderBy('name', 'asc')->get();
     }
 
     public function getAllTypes()
@@ -48,12 +52,20 @@ class UserRepo {
 
     public function getAll()
     {
-        return User::orderBy('name', 'asc')->get();
+        $q = User::orderBy('name', 'asc');
+        if (\App\Services\TenantContext::hasActiveTenant()) {
+            $q->where('school_id', \App\Services\TenantContext::getSchoolId());
+        }
+        return $q->get();
     }
 
     public function getPTAUsers()
     {
-        return User::where('user_type', '<>', 'student')->orderBy('name', 'asc')->get();
+        $q = User::where('user_type', '<>', 'student');
+        if (\App\Services\TenantContext::hasActiveTenant()) {
+            $q->where('school_id', \App\Services\TenantContext::getSchoolId());
+        }
+        return $q->orderBy('name', 'asc')->get();
     }
 
     /********** STAFF RECORD ********/

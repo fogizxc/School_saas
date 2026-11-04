@@ -20,11 +20,30 @@ class SettingController extends Controller
 
     public function index()
     {
-         $s = $this->setting->all();
-         $d['class_types'] = $this->my_class->getTypes();
-         $d['s'] = $s->flatMap(function($s){
-            return [$s->type => $s->description];
+        $defaults = collect([
+            'system_name' => 'Lumora Academy',
+            'current_session' => '2026-2027',
+            'system_title' => 'LUMORA',
+            'phone' => '',
+            'system_email' => '',
+            'address' => '',
+            'term_ends' => '',
+            'term_begins' => '',
+            'lock_exam' => 0,
+            'logo' => '',
+            'next_term_fees_j' => '',
+            'next_term_fees_pn' => '',
+            'next_term_fees_p' => '',
+            'next_term_fees_n' => '',
+            'next_term_fees_s' => '',
+            'next_term_fees_c' => '',
+        ]);
+        $s = $this->setting->all();
+        $d['class_types'] = $this->my_class->getTypes();
+        $dbSettings = $s->flatMap(function($item){
+            return [$item->type => $item->description];
         });
+        $d['s'] = $defaults->merge($dbSettings);
         return view('pages.super_admin.settings', $d);
     }
 

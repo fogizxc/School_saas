@@ -2,9 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BelongsToSchool;
+use App\Traits\SuperAdminDeleteOnly;
 use Eloquent;
 
 class Exam extends Eloquent
 {
-    protected $fillable = ['name', 'term', 'year'];
+    use BelongsToSchool, SuperAdminDeleteOnly;
+
+    protected $fillable = ['name', 'term', 'year', 'school_id'];
 }

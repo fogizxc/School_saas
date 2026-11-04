@@ -16,14 +16,14 @@ class SettingsTableSeeder extends Seeder
         DB::table('settings')->delete();
 
         $data = [
-            ['type' => 'current_session', 'description' => '2018-2019'],
-            ['type' => 'system_title', 'description' => 'CJIA'],
-            ['type' => 'system_name', 'description' => 'CJ INSPIRED ACADEMY'],
-            ['type' => 'term_ends', 'description' => '7/10/2018'],
-            ['type' => 'term_begins', 'description' => '7/10/2018'],
-            ['type' => 'phone', 'description' => '0123456789'],
-            ['type' => 'address', 'description' => '18B North Central Park, Behind Central Square Tourist Center'],
-            ['type' => 'system_email', 'description' => 'cjacademy@cj.com'],
+            ['type' => 'current_session', 'description' => '2025-2026'],
+            ['type' => 'system_title', 'description' => 'LCA'],
+            ['type' => 'system_name', 'description' => 'LUMORA CLUSTER ACADEMY'],
+            ['type' => 'term_ends', 'description' => '7/10/2026'],
+            ['type' => 'term_begins', 'description' => '7/10/2025'],
+            ['type' => 'phone', 'description' => '+91 98765 43210'],
+            ['type' => 'address', 'description' => 'Knowledge Boulevard, New Delhi, India'],
+            ['type' => 'system_email', 'description' => 'contact@lumoracluster.com'],
             ['type' => 'alt_email', 'description' => ''],
             ['type' => 'email_host', 'description' => ''],
             ['type' => 'email_pass', 'description' => ''],

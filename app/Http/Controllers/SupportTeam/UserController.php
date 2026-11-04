@@ -43,8 +43,11 @@ class UserController extends Controller
 
     public function edit($id)
     {
-        $id = Qs::decodeHash($id);
-        $d['user'] = $this->user->find($id);
+        $id = Qs::decodeHash($id) ?: (is_numeric($id) ? $id : null);
+        $user = $this->user->find($id);
+        $this->authorizeUserTenant($user);
+
+        $d['user'] = $user;
         $d['states'] = $this->loc->getStates();
         $d['users'] = $this->user->getPTAUsers();
         $d['blood_groups'] = $this->user->getBloodGroups();
@@ -58,6 +61,9 @@ class UserController extends Controller
         if(Qs::headSA($id)){
             return back()->with('flash_danger', __('msg.denied'));
         }
+
+        $user = $this->user->find($id);
+        $this->authorizeUserTenant($user);
 
         $data['password'] = Hash::make('user');
         $this->user->update($id, $data);
@@ -111,7 +117,7 @@ class UserController extends Controller
 
     public function update(UserRequest $req, $id)
     {
-        $id = Qs::decodeHash($id);
+        $id = Qs::decodeHash($id) ?: (is_numeric($id) ? $id : null);
 
         // Redirect if Making Changes to Head of Super Admins
         if(Qs::headSA($id)){
@@ -119,6 +125,7 @@ class UserController extends Controller
         }
 
         $user = $this->user->find($id);
+        $this->authorizeUserTenant($user);
 
         $user_type = $user->user_type;
         $user_is_staff = in_array($user_type, Qs::getStaff());
@@ -157,10 +164,12 @@ class UserController extends Controller
 
     public function show($user_id)
     {
-        $user_id = Qs::decodeHash($user_id);
+        $user_id = Qs::decodeHash($user_id) ?: (is_numeric($user_id) ? $user_id : null);
         if(!$user_id){return back();}
 
-        $data['user'] = $this->user->find($user_id);
+        $user = $this->user->find($user_id);
+        $this->authorizeUserTenant($user);
+        $data['user'] = $user;
 
         /* Prevent Other Students from viewing Profile of others*/
         if(Auth::user()->id != $user_id && !Qs::userIsTeamSAT() && !Qs::userIsMyChild(Auth::user()->id, $user_id)){
@@ -172,7 +181,7 @@ class UserController extends Controller
 
     public function destroy($id)
     {
-        $id = Qs::decodeHash($id);
+        $id = Qs::decodeHash($id) ?: (is_numeric($id) ? $id : null);
 
         // Redirect if Making Changes to Head of Super Admins
         if(Qs::headSA($id)){
@@ -180,6 +189,7 @@ class UserController extends Controller
         }
 
         $user = $this->user->find($id);
+        $this->authorizeUserTenant($user);
 
         if($user->user_type == 'teacher' && $this->userTeachesSubject($user)) {
             return back()->with('pop_error', __('msg.del_teacher'));
@@ -190,6 +200,18 @@ class UserController extends Controller
         $this->user->delete($user->id);
 
         return back()->with('flash_success', __('msg.del_ok'));
+    }
+
+    protected function authorizeUserTenant($user)
+    {
+        if (!$user) {
+            abort(404, 'User not found.');
+        }
+
+        $activeSchoolId = \App\Services\TenantContext::getSchoolId() ?: (Auth::check() ? Auth::user()->school_id : null);
+        if ($user->school_id && $activeSchoolId && $user->school_id != $activeSchoolId && !Qs::userIsSuperAdmin()) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to user from another institution.');
+        }
     }
 
     protected function userTeachesSubject($user)

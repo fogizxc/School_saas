@@ -2,9 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BelongsToSchool;
+use App\Traits\SuperAdminDeleteOnly;
 use Eloquent;
 
 class Skill extends Eloquent
 {
-    //protected  $fillable = ['name', 'skill_type', 'class_type'];
+    use BelongsToSchool, SuperAdminDeleteOnly;
+
+    //protected $fillable = ['name', 'skill_type', 'class_type', 'school_id'];
 }

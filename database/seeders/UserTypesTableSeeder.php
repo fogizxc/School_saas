@@ -14,12 +14,18 @@ class UserTypesTableSeeder extends Seeder
     public function run()
     {
         $data = [
+            ['title' => 'software_owner', 'name' => 'Software Owner', 'level' => 1],
+            ['title' => 'account_manager', 'name' => 'Account Manager', 'level' => 2],
+            ['title' => 'school_owner', 'name' => 'School Owner', 'level' => 2],
+            ['title' => 'principal', 'name' => 'Principal', 'level' => 3],
+            ['title' => 'teacher', 'name' => 'Teacher', 'level' => 4],
             ['title' => 'accountant', 'name' => 'Accountant', 'level' => 5],
-            ['title' => 'parent', 'name' => 'Parent', 'level' => 4],
-            ['title' => 'teacher', 'name' => 'Teacher', 'level' => 3],
-            ['title' => 'admin', 'name' => 'Admin', 'level' => 2],
-            ['title' => 'super_admin', 'name' => 'Super Admin', 'level' => 1],
-           // ['title' => 'librarian', 'name' => 'librarian', 'level' => 6],
+            ['title' => 'librarian', 'name' => 'Librarian', 'level' => 6],
+            ['title' => 'parent', 'name' => 'Parent', 'level' => 7],
+            ['title' => 'student', 'name' => 'Student', 'level' => 8],
+            // Legacy backward-compatibility aliases:
+            ['title' => 'super_admin', 'name' => 'Super Admin (Merged to Software Owner)', 'level' => 1],
+            ['title' => 'admin', 'name' => 'Admin (Merged to School Owner)', 'level' => 2],
         ];
         DB::table('user_types')->insert($data);
     }

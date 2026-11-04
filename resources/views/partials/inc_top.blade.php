@@ -1,4 +1,15 @@
-<link rel="icon" href="{{ asset('global_assets/images/favicon.png') }}">
+@php
+    $schoolFavicon = Qs::getSchoolFaviconUrl();
+    $schoolThemeColor = Qs::getSchoolThemeColor();
+@endphp
+<link rel="icon" type="image/x-icon" href="{{ $schoolFavicon }}">
+<link rel="shortcut icon" href="{{ $schoolFavicon }}">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ $schoolFavicon }}">
+<style>
+    :root {
+        --school-brand-color: {{ $schoolThemeColor }};
+    }
+</style>
 
 {{--<!-- Global stylesheets -->--}}
     <link href="https://fonts.googleapis.com/css?family=Roboto:400,300,100,500,700,900" rel="stylesheet" type="text/css">
@@ -14,7 +25,8 @@
 <link rel="stylesheet" href="{{ asset('assets/css/bootstrap-datepicker.min.css') }}" type="text/css">
 
 {{-- Custom App CSS--}}
-<link href=" {{ asset('assets/css/qs.css') }}" rel="stylesheet" type="text/css">
+<link href="{{ asset('assets/css/qs.css') }}" rel="stylesheet" type="text/css">
+<link href="{{ asset('assets/css/lumora-theme.css') }}?v={{ filemtime(public_path('assets/css/lumora-theme.css')) }}" rel="stylesheet" type="text/css">
 
 {{--   Core JS files --}}
     <script src="{{ asset('global_assets/js/main/jquery.min.js') }} "></script>

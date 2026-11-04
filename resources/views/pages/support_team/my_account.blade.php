@@ -9,6 +9,18 @@
         </div>
 
         <div class="card-body">
+            @if(Auth::user()->must_change_password)
+                <div class="alert alert-warning border-0 p-3 mb-3" style="background: #FFF3CD; border-left: 5px solid #E5C378 !important; border-radius: 8px;">
+                    <div class="d-flex align-items-center">
+                        <i class="icon-shield-notice icon-2x mr-3 text-warning"></i>
+                        <div>
+                            <h6 class="font-weight-bold mb-0 text-dark">Action Required: Change Your Initial Temporary Password</h6>
+                            <p class="mb-0 text-muted font-size-sm">Your account was assigned a temporary password upon initial admission or bulk onboarding. For your security and to unlock all Lumora school portals, please set a strong personal password below.</p>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             <ul class="nav nav-tabs nav-tabs-highlight">
                 <li class="nav-item"><a href="#change-pass" class="nav-link active" data-toggle="tab">Change Password</a></li>
                 @if(Qs::userIsPTA())
@@ -45,7 +57,9 @@
                                 </div>
 
                                 <div class="text-right">
-                                    <button type="submit" class="btn btn-danger">Submit form <i class="icon-paperplane ml-2"></i></button>
+                                    <button type="submit" class="btn btn-primary font-weight-bold px-4">
+                                        <i class="icon-key mr-2"></i> Update Password
+                                    </button>
                                 </div>
                             </form>
                         </div>
@@ -119,7 +133,9 @@
                                     </div>
 
                                     <div class="text-right">
-                                        <button type="submit" class="btn btn-danger">Submit form <i class="icon-paperplane ml-2"></i></button>
+                                        <button type="submit" class="btn btn-primary font-weight-bold px-4">
+                                            <i class="icon-floppy-disk mr-2"></i> Save Profile Changes
+                                        </button>
                                     </div>
                                 </form>
                             </div>

@@ -1,3 +1,10 @@
+{{--Manage Schools & Tenancy--}}
+<li class="nav-item">
+    <a href="{{ route('super_admin.schools.index') }}" class="nav-link {{ in_array(Route::currentRouteName(), ['super_admin.schools.index', 'super_admin.schools.create', 'super_admin.schools.edit']) ? 'active' : '' }}">
+        <i class="icon-office"></i> <span>Manage Schools</span>
+    </a>
+</li>
+
 {{--Manage Settings--}}
 <li class="nav-item">
     <a href="{{ route('settings') }}" class="nav-link {{ in_array(Route::currentRouteName(), ['settings',]) ? 'active' : '' }}"><i class="icon-gear"></i> <span>Settings</span></a>

@@ -10,6 +10,18 @@ class UserRequest extends FormRequest
 
     public function authorize()
     {
+        if ($this->isMethod('put') || $this->isMethod('patch')) {
+            $userId = $this->route('user');
+            $id = Qs::decodeHash($userId) ?: (is_numeric($userId) ? $userId : null);
+            if ($id) {
+                $targetUser = \App\User::find($id);
+                $activeSchoolId = \App\Services\TenantContext::getSchoolId() ?: (\Illuminate\Support\Facades\Auth::check() ? \Illuminate\Support\Facades\Auth::user()->school_id : null);
+                if ($targetUser && $targetUser->school_id && $activeSchoolId && $targetUser->school_id != $activeSchoolId && !Qs::userIsSuperAdmin()) {
+                    return false;
+                }
+            }
+        }
+
         return true;
     }
 

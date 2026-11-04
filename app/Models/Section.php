@@ -4,10 +4,14 @@ namespace App\Models;
 
 use App\User;
 use Eloquent;
+use App\Traits\BelongsToSchool;
+use App\Traits\SuperAdminDeleteOnly;
 
 class Section extends Eloquent
 {
-    protected $fillable = ['name', 'my_class_id', 'active', 'teacher_id'];
+    use BelongsToSchool, SuperAdminDeleteOnly;
+
+    protected $fillable = ['name', 'my_class_id', 'active', 'teacher_id', 'school_id'];
 
     public function my_class()
     {
