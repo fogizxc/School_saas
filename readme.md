@@ -11,6 +11,46 @@
 
 ---
 
+## 📸 Platform Visual Showcase & Operational Screens
+
+### 1. Sovereign Institutional Login Portal
+> *Bespoke twilight campus visual architecture, feathered lighting blur, and high-security credential gate with zero cross-tenant leakage.*
+![Lumora Cluster Institutional Login Portal](docs/screenshots/01_login_portal.png)
+
+### 2. Panel 1: Software Owner — Platform Command Centre
+> *Global SaaS multi-tenancy telemetry, active organization quotas, MRR/ARR financial velocity, and institution lifecycle control.*
+![Software Owner Platform Command Centre](docs/screenshots/02_software_owner_dashboard.png)
+
+### 3. Panel 3: School Owner — Chancellor Governance Cockpit
+> *Inter-panel command nexus, institutional solvency health score, chancellor decrees, merit scholarships, and executive dossiers.*
+![School Owner Chancellor Cockpit](docs/screenshots/03_school_owner_cockpit.png)
+
+### 4. Panel 4: Principal & Head of School — Pedagogy Cockpit
+> *Morning faculty roll calls, student discipline registries, emergency broadcasts, and scholar bell-curve intelligence radar.*
+![Principal & Head of School Cockpit](docs/screenshots/04_principal_cockpit.png)
+
+### 5. Panel 5: Teacher — Continuous Assessment (CA) Gradebook
+> *Real-time evaluation ledger for CA1 (20 pts), CA2 (20 pts), and Terminal Exams (60 pts) with instant transcript syncing.*
+![Teacher Continuous Assessment Gradebook](docs/screenshots/05_teacher_gradebook.png)
+
+### 6. Panel 6: Student — Scholar Academic Hub
+> *Personalized daily schedule, active homeroom thought, digital coursework submissions, and library reservations.*
+![Student Scholar Academic Hub](docs/screenshots/06_student_academic_hub.png)
+
+### 7. Panel 7: Parent — Multi-Ward Family Portal
+> *Interactive 1-click child switcher pill, attendance tracking with doctor excuse upload, fee schedules, and calendar sync.*
+![Parent Multi-Ward Family Portal](docs/screenshots/07_parent_family_portal.png)
+
+### 8. Panel 8: Accountant — Bursary Command & Cashier Desk
+> *Live fee realization tracking, sub-200ms rapid student search, and bank slip verification queue with anti-replay protection.*
+![Accountant Bursary Financial Command](docs/screenshots/08_accountant_bursary.png)
+
+### 9. Tamper-Proof Digital Certificates Sign-Off
+> *Cryptographically verified Transfer, Character, and Bonafide Certificates with public university verification routes.*
+![Digital Certificate Verification Desk](docs/screenshots/09_digital_certificates.png)
+
+---
+
 ## 🏛️ Executive Architecture & Core Principles
 
 ### 1. The Streamlined 9-Panel Cadre
