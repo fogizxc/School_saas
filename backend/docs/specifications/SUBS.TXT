@@ -1,0 +1,19 @@
+
+Software Subscription Packages
+
+
+Plan Name	               Student Capacity	                                 Monthly Subscription (GST Included)
+Starter 	               Tier	Up to 599 Students	                         ₹2,499
+Growth 	                   Tier	Up to 999 Students	                         ₹4,999
+Premium 	               Tier	Up to 1,499 Students	                     ₹6,699
+Mega 	                   Tier	Up to 2,499 Students	                     ₹8,999
+Ultimate 	               Tier	Up to 4,999 Students	                     ₹16,999
+Enterprise 	               Tier	5,000 + Students	                         ₹16,999 + ₹3 / additional student
+
+
+
+(Security-testing-tools)
+Strix 
+ClaudeFlare-Security-audit
+Xalgorix
+
