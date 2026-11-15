@@ -8,7 +8,8 @@ use App\User;
 class SubscriptionInvoice extends Model
 {
     protected $fillable = [
-        'school_id', 'invoice_number', 'plan', 'amount', 'currency',
+        'school_id', 'invoice_number', 'invoice_type', 'plan', 'amount', 'currency',
+        'offline_fee_collected', 'offline_commission_amount',
         'status', 'payment_method', 'transaction_ref',
         'billing_period_start', 'billing_period_end',
         'paid_at', 'renewed_by', 'notes',

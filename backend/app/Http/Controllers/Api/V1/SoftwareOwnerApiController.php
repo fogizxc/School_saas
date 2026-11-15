@@ -9,6 +9,7 @@ use App\Models\SubscriptionInvoice;
 use App\Services\GatewayPaymentService;
 use App\Services\SchoolGovernanceService;
 use App\Services\SubscriptionService;
+use App\Services\Fees\OfflineFeeBillingService;
 use App\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -195,6 +196,83 @@ class SoftwareOwnerApiController extends Controller
         return response()->json([
             'ok'   => true,
             'data' => $logs,
+        ]);
+    }
+
+    /**
+     * GET /api/v1/platform/offline-commissions
+     * GET /api/v1/software-owner/offline-commissions
+     */
+    public function offlineCommissions(Request $request, OfflineFeeBillingService $billingService): JsonResponse
+    {
+        $month = $request->query('month', now()->format('Y-m'));
+        $overview = $billingService->getAllSchoolsMonthlyOverview($month);
+
+        $invoices = SubscriptionInvoice::withoutGlobalScopes()
+            ->whereIn('invoice_type', ['offline_commission', 'hybrid'])
+            ->with('school:id,name,code')
+            ->latest()
+            ->paginate(20);
+
+        return response()->json([
+            'ok'   => true,
+            'data' => [
+                'overview' => $overview,
+                'invoices' => $invoices,
+            ],
+        ]);
+    }
+
+    /**
+     * POST /api/v1/platform/offline-commissions/generate/{school_id}
+     * POST /api/v1/software-owner/offline-commissions/generate/{school_id}
+     */
+    public function generateSchoolOfflineInvoice(Request $request, $school_id, OfflineFeeBillingService $billingService): JsonResponse
+    {
+        $school = School::withoutGlobalScopes()->findOrFail($school_id);
+        $month = $request->input('month', now()->format('Y-m'));
+
+        $invoice = $billingService->generateMonthlyInvoice($school->id, $month);
+
+        return response()->json([
+            'ok'      => true,
+            'message' => "Offline commission invoice generated successfully for {$school->name}.",
+            'data'    => $invoice,
+        ]);
+    }
+
+    /**
+     * POST /api/v1/platform/offline-commissions/{invoice_id}/reconcile
+     * POST /api/v1/software-owner/offline-commissions/{invoice_id}/reconcile
+     */
+    public function reconcileOfflineInvoice(Request $request, $invoice_id, OfflineFeeBillingService $billingService): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'payment_method'  => 'required|string|in:upi,card,netbanking,bank_transfer,cash',
+            'transaction_ref' => 'nullable|string|max:100',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $invoice = SubscriptionInvoice::withoutGlobalScopes()->findOrFail($invoice_id);
+
+        $settled = $billingService->settleCommissionInvoice(
+            $invoice,
+            $request->payment_method,
+            $request->transaction_ref,
+            $request->user()->id
+        );
+
+        return response()->json([
+            'ok'      => true,
+            'message' => "Invoice #{$settled->invoice_number} reconciled and marked as paid.",
+            'data'    => $settled,
         ]);
     }
 }

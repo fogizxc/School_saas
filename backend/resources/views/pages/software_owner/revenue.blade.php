@@ -42,9 +42,14 @@
                     <div class="font-size-xs text-muted">Audited financial collections, billing settlements, overdue balances, and subscription tier contribution across all academies for fiscal year {{ $year }}.</div>
                 </div>
             </div>
-            <a href="{{ route('software_owner.subscriptions') }}" class="btn btn-sm btn-navy-teacher font-weight-bold shadow-sm" style="border-radius: 8px; font-size: 12px;">
-                <i class="icon-file-text2 mr-1 text-warning"></i> View Invoices &rarr;
-            </a>
+            <div class="d-flex align-items-center" style="gap: 8px;">
+                <a href="{{ route('software_owner.offline_commissions') }}" class="btn btn-sm btn-outline-dark font-weight-bold shadow-sm" style="border-radius: 8px; font-size: 12px; background: #FFFFFF; border-color: #ECE4D8;">
+                    <i class="icon-coins mr-1 text-warning"></i> 1% Offline Fees &rarr;
+                </a>
+                <a href="{{ route('software_owner.subscriptions') }}" class="btn btn-sm btn-navy-teacher font-weight-bold shadow-sm" style="border-radius: 8px; font-size: 12px;">
+                    <i class="icon-file-text2 mr-1 text-warning"></i> View Invoices &rarr;
+                </a>
+            </div>
         </div>
     </div>
 

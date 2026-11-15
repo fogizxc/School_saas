@@ -35,6 +35,9 @@
             </p>
         </div>
         <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+            <a href="{{ route('owner.offline_commission') }}" class="btn btn-outline-dark font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px; background: #FFFFFF; border: 1.5px solid #ECE4D8; color: #10223D;">
+                <i class="icon-coins mr-1 text-warning"></i> 1% Offline Fees
+            </a>
             <button type="button" class="btn btn-navy-teacher font-weight-bold px-3 py-2 shadow-sm" data-toggle="modal" data-target="#renewSubscriptionModal" style="border-radius: 10px; font-size: 13px;">
                 <i class="icon-rotate-cw3 mr-1 text-warning"></i> Renew / Upgrade Plan
             </button>

@@ -66,6 +66,9 @@ Route::prefix('v1')->group(function () {
             Route::get('organizations', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'organizations']);
             Route::get('audit-log', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'auditLog']);
             Route::get('audit-logs', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'auditLog']);
+            Route::get('offline-commissions', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'offlineCommissions']);
+            Route::post('offline-commissions/generate/{school_id}', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'generateSchoolOfflineInvoice']);
+            Route::post('offline-commissions/{invoice_id}/reconcile', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'reconcileOfflineInvoice']);
         });
 
         // Software Owner direct route alias (matching frontend SDK api.js & OPENAPI.yaml)
@@ -77,6 +80,9 @@ Route::prefix('v1')->group(function () {
             Route::get('organizations', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'organizations']);
             Route::get('audit-log', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'auditLog']);
             Route::get('audit-logs', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'auditLog']);
+            Route::get('offline-commissions', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'offlineCommissions']);
+            Route::post('offline-commissions/generate/{school_id}', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'generateSchoolOfflineInvoice']);
+            Route::post('offline-commissions/{invoice_id}/reconcile', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'reconcileOfflineInvoice']);
         });
 
         // ─────────────────────────────────────────────────────────────────────
@@ -121,6 +127,10 @@ Route::prefix('v1')->group(function () {
             Route::post('fee-structures/draft', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'saveDraftFeeStructure']);
             Route::post('fee-structures/publish', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'publishFeeStructure']);
             Route::post('fee-structures/clone', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'cloneFeeStructure']);
+
+            // 1% Offline Fee Commission Platform Ledger
+            Route::get('offline-commission', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'offlineCommissionLedger']);
+            Route::post('offline-commission/{id}/settle', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'settleOfflineCommissionInvoice']);
         });
 
         // ─────────────────────────────────────────────────────────────────────

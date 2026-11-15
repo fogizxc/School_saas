@@ -306,6 +306,10 @@ Route::group(['namespace' => 'SchoolOwner', 'middleware' => 'school_owner', 'pre
     Route::get('/subscription', 'SchoolOwnerDashboardController@subscription')->name('subscription');
     Route::post('/subscription/renew', 'SchoolOwnerDashboardController@renewSubscription')->name('subscription.renew');
 
+    // 1% Offline Fee Commission Platform Billing
+    Route::get('/offline-commission', 'SchoolOwnerDashboardController@offlineCommissionLedger')->name('offline_commission');
+    Route::post('/offline-commission/{id}/settle', 'SchoolOwnerDashboardController@settleOfflineCommissionInvoice')->name('offline_commission.settle');
+
     // Institutional Identity & Branding (Managed Exclusively by School Owner)
     Route::get('/settings', '\App\Http\Controllers\School\SchoolSettingController@index')->name('settings');
     Route::put('/settings', '\App\Http\Controllers\School\SchoolSettingController@update')->name('settings.update');
@@ -525,6 +529,11 @@ Route::group(['namespace' => 'SoftwareOwner', 'middleware' => ['auth', 'software
     Route::put('/settings',                                     '\App\Http\Controllers\SuperAdmin\SettingController@update')->name('settings.update');
     Route::get('/payment-gateway',                              'SoftwareOwnerController@paymentGatewaySettings')->name('payment_gateway');
     Route::post('/payment-gateway',                             'SoftwareOwnerController@updatePaymentGatewaySettings')->name('payment_gateway.update');
+
+    // 1% Offline Fee Commission Platform Reconciliation
+    Route::get('/offline-commissions',                          'SoftwareOwnerController@offlineCommissions')     ->name('offline_commissions');
+    Route::post('/offline-commissions/generate/{school}',       'SoftwareOwnerController@generateSchoolOfflineInvoice')->name('offline_commissions.generate');
+    Route::post('/offline-commissions/{invoice}/reconcile',     'SoftwareOwnerController@reconcileOfflineInvoice')->name('offline_commissions.reconcile');
 });
 
 /************************ ACCOUNT MANAGER ****************************/

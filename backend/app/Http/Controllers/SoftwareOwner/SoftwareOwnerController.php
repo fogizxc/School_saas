@@ -11,6 +11,7 @@ use App\User;
 use App\Services\SubscriptionService;
 use App\Services\CredentialManagementService;
 use App\Services\SchoolGovernanceService;
+use App\Services\Fees\OfflineFeeBillingService;
 use App\Services\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -425,5 +426,57 @@ class SoftwareOwnerController extends Controller
             : 'Solo Owner active: Full 1.0% platform commission will be routed to Software Owner.';
 
         return back()->with('flash_success', 'Master Razorpay credentials updated successfully! ' . $splitMessage);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 9. OFFLINE FEE COMMISSION AUDITING & MONTHLY RECONCILIATION
+    // ─────────────────────────────────────────────────────────────────────────
+    public function offlineCommissions(Request $request, OfflineFeeBillingService $billingService)
+    {
+        $month = $request->query('month', Carbon::now()->format('Y-m'));
+        $overview = $billingService->getAllSchoolsMonthlyOverview($month);
+
+        $invoices = SubscriptionInvoice::withoutGlobalScopes()
+            ->whereIn('invoice_type', ['offline_commission', 'hybrid'])
+            ->with('school:id,name,code')
+            ->latest()
+            ->paginate(20);
+
+        $availableMonths = [];
+        for ($i = 0; $i < 12; $i++) {
+            $availableMonths[] = Carbon::now()->subMonths($i)->format('Y-m');
+        }
+
+        return view('pages.software_owner.offline_commissions', compact(
+            'overview',
+            'month',
+            'availableMonths',
+            'invoices'
+        ));
+    }
+
+    public function generateSchoolOfflineInvoice(Request $request, School $school, OfflineFeeBillingService $billingService)
+    {
+        $month = $request->input('month', Carbon::now()->format('Y-m'));
+        $invoice = $billingService->generateMonthlyInvoice($school->id, $month);
+
+        return redirect()->back()->with('flash_success', "Offline commission invoice #{$invoice->invoice_number} generated for {$school->name} for {$month}. Amount: ₹" . number_format($invoice->amount, 2));
+    }
+
+    public function reconcileOfflineInvoice(Request $request, SubscriptionInvoice $invoice, OfflineFeeBillingService $billingService)
+    {
+        $request->validate([
+            'payment_method'  => 'required|string|in:upi,card,netbanking,bank_transfer,cash',
+            'transaction_ref' => 'nullable|string|max:100',
+        ]);
+
+        $billingService->settleCommissionInvoice(
+            $invoice,
+            $request->payment_method,
+            $request->transaction_ref,
+            Auth::id()
+        );
+
+        return redirect()->back()->with('flash_success', "Invoice #{$invoice->invoice_number} successfully reconciled and marked as paid.");
     }
 }

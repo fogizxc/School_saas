@@ -15,7 +15,10 @@ use App\Models\PaymentRecord;
 use App\Models\School;
 use App\Models\Section;
 use App\Models\StudentRecord;
+use App\Models\SubscriptionInvoice;
+use App\Models\OfflineFeeCommission;
 use App\Services\Fees\FeeCalculationEngineService;
+use App\Services\Fees\OfflineFeeBillingService;
 use App\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -772,5 +775,74 @@ class SchoolOwnerApiController extends Controller
             'message' => "Fee structure cloned successfully to {$targetClass->name} as an independent draft.",
             'data'    => $draft,
         ], 201);
+    }
+
+    /**
+     * GET /api/v1/school-owner/offline-commission
+     */
+    public function offlineCommissionLedger(Request $request, OfflineFeeBillingService $billingService): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+        $month = $request->query('month', now()->format('Y-m'));
+
+        $accrual = $billingService->getSchoolMonthlyAccrual($school->id, $month);
+        $invoices = SubscriptionInvoice::where('school_id', $school->id)
+            ->whereIn('invoice_type', ['offline_commission', 'hybrid'])
+            ->latest()
+            ->take(12)
+            ->get();
+
+        $commissions = OfflineFeeCommission::where('school_id', $school->id)
+            ->with(['receipt:id,receipt_no,amt_paid,payment_method,created_at'])
+            ->latest()
+            ->paginate(25);
+
+        return response()->json([
+            'ok'   => true,
+            'data' => [
+                'month'       => $month,
+                'accrual'     => $accrual,
+                'invoices'    => $invoices,
+                'commissions' => $commissions,
+            ],
+        ]);
+    }
+
+    /**
+     * POST /api/v1/school-owner/offline-commission/{id}/settle
+     */
+    public function settleOfflineCommissionInvoice(Request $request, $id, OfflineFeeBillingService $billingService): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+
+        $validator = Validator::make($request->all(), [
+            'payment_method'  => 'required|string|in:upi,card,netbanking,bank_transfer',
+            'transaction_ref' => 'nullable|string|max:100',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $invoice = SubscriptionInvoice::where('school_id', $school->id)
+            ->where('id', $id)
+            ->firstOrFail();
+
+        $settled = $billingService->settleCommissionInvoice(
+            $invoice,
+            $request->payment_method,
+            $request->transaction_ref,
+            $request->user()->id
+        );
+
+        return response()->json([
+            'ok'      => true,
+            'message' => "Offline commission invoice #{$settled->invoice_number} settled successfully.",
+            'data'    => $settled,
+        ]);
     }
 }

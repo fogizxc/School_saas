@@ -22,7 +22,9 @@ use App\Models\FeeStructureInstalment;
 use App\Models\TermResultRelease;
 use App\Models\SubscriptionInvoice;
 use App\Models\CredentialAuditLog;
+use App\Models\OfflineFeeCommission;
 use App\Services\Fees\FeeCalculationEngineService;
+use App\Services\Fees\OfflineFeeBillingService;
 use App\Services\SubscriptionService;
 use App\Services\TenantContext;
 use App\User;
@@ -1364,5 +1366,74 @@ class SchoolOwnerDashboardController extends Controller
         ]);
 
         return back()->with('flash_success', "Custom fee component '{$request->name}' added successfully.");
+    }
+
+    /**
+     * 1% Offline Processing Fee Commission Ledger
+     */
+    public function offlineCommissionLedger(Request $request, OfflineFeeBillingService $billingService)
+    {
+        [$user, $school] = $this->getOwnerContext();
+        $school = $school ?: ($user->school_id ? \App\Models\School::find($user->school_id) : \App\Models\School::first());
+
+        $month = $request->query('month', Carbon::now()->format('Y-m'));
+        $accrual = $billingService->getSchoolMonthlyAccrual($school->id, $month);
+
+        $invoices = SubscriptionInvoice::where('school_id', $school->id)
+            ->whereIn('invoice_type', ['offline_commission', 'hybrid'])
+            ->latest()
+            ->get();
+
+        $recentCommissions = OfflineFeeCommission::where('school_id', $school->id)
+            ->with(['receipt', 'paymentRecord'])
+            ->latest()
+            ->paginate(20);
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'ok' => true,
+                'data' => [
+                    'accrual' => $accrual,
+                    'invoices' => $invoices,
+                    'commissions' => $recentCommissions,
+                ]
+            ]);
+        }
+
+        return view('pages.school_owner.offline_commission', compact(
+            'user',
+            'school',
+            'month',
+            'accrual',
+            'invoices',
+            'recentCommissions'
+        ));
+    }
+
+    /**
+     * Settle / Pay Offline Fee Commission Monthly Invoice
+     */
+    public function settleOfflineCommissionInvoice(Request $request, $id, OfflineFeeBillingService $billingService)
+    {
+        $request->validate([
+            'payment_method'  => 'required|string|in:upi,card,netbanking,bank_transfer',
+            'transaction_ref' => 'nullable|string|max:100',
+        ]);
+
+        [$user, $school] = $this->getOwnerContext();
+        $school = $school ?: ($user->school_id ? \App\Models\School::find($user->school_id) : \App\Models\School::first());
+
+        $invoice = SubscriptionInvoice::where('school_id', $school->id)
+            ->where('id', $id)
+            ->firstOrFail();
+
+        $billingService->settleCommissionInvoice(
+            $invoice,
+            $request->payment_method,
+            $request->transaction_ref,
+            $user->id
+        );
+
+        return redirect()->back()->with('flash_success', "Offline fee commission invoice #{$invoice->invoice_number} settled successfully. Platform receipt recorded.");
     }
 }

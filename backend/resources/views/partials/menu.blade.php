@@ -56,6 +56,17 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="{{ route('software_owner.offline_commissions') }}" class="nav-link {{ Route::is('software_owner.offline_commissions*') ? 'active' : '' }}" data-title="Offline Fee Commissions (1%)">
+                            <i class="icon-coins"></i><span>Offline Fees (1%)</span>
+                            @php
+                                $accruedCount = \App\Models\OfflineFeeCommission::withoutGlobalScopes()->where('status', 'accrued')->count();
+                            @endphp
+                            @if($accruedCount > 0)
+                                <span class="badge ml-auto px-2 font-weight-bold" style="font-size:10px; background:#D5AF62; color:#10223D; border-radius:999px;">{{ $accruedCount }}</span>
+                            @endif
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="{{ route('software_owner.audit_log') }}" class="nav-link {{ Route::is('software_owner.audit_log') ? 'active' : '' }}" data-title="Platform Audit Log">
                             <i class="icon-history"></i><span>Platform Audit Log</span>
                         </a>
@@ -261,6 +272,12 @@
                             @else
                                 <span class="badge ml-auto px-1 font-weight-bold" style="font-size:10px; background: rgba(213,175,98,0.25); color:#F5D78E;">Active</span>
                             @endif
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('owner.offline_commission') }}" class="nav-link {{ Route::is('owner.offline_commission*') ? 'active' : '' }}" data-title="1% Offline Processing Fee">
+                            <i class="icon-coins"></i>
+                            <span>1% Offline Fee Ledger</span>
                         </a>
                     </li>
                     <li class="nav-item">

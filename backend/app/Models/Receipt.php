@@ -70,6 +70,17 @@ class Receipt extends Eloquent
                 $receipt->canonical_reference = static::canonicalizeReference($receipt->transaction_reference);
             }
         });
+
+        static::created(function ($receipt) {
+            if (\App\Services\Fees\OfflineFeeBillingService::isOfflinePayment($receipt->payment_method)) {
+                app(\App\Services\Fees\OfflineFeeBillingService::class)->recordOfflineCommission($receipt);
+            }
+        });
+    }
+
+    public function offline_commission()
+    {
+        return $this->hasOne(OfflineFeeCommission::class, 'receipt_id');
     }
 
     protected $casts = [
