@@ -8,6 +8,9 @@
 [![Tests](https://img.shields.io/badge/Tests-57%20Passed%20(100%25)-059669?style=for-the-badge&logo=checkmarx&logoColor=white)](backend/tests/)
 [![Security](https://img.shields.io/badge/Multi--Tenancy-Fail--Closed-6E1426?style=for-the-badge)](backend/app/Scopes/SchoolScope.php)
 [![License](https://img.shields.io/badge/License-MIT-D5AF62?style=for-the-badge)](LICENSE)
+[![Master Docs](https://img.shields.io/badge/Master%20Docs-Canonical%20Knowledge%20Base-10223D?style=for-the-badge&logo=gitbook&logoColor=D5AF62)](PROJECT_MASTER_DOCUMENTATION.md)
+
+> 📖 **Complete System Documentation:** For the full enterprise architecture, financial money flows (Point A to Z), business logic, role authority matrices, and developer onboarding, see [PROJECT_MASTER_DOCUMENTATION.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/PROJECT_MASTER_DOCUMENTATION.md).
 
 ---
 
