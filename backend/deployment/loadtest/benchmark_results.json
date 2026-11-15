@@ -1,20 +1,30 @@
 {
+    "benchmark_type": "authenticated_multi_school_business_operations",
     "total_requests": 500,
-    "duration_seconds": 0.159,
-    "rps": 3146.89,
+    "successful_business_requests": 80,
+    "unauthorized_requests_401": 1,
+    "rate_limited_requests_429": 19,
+    "server_errors_5xx": 0,
+    "duration_seconds": 0.693,
+    "successful_business_rps": 115.4,
+    "total_aggregate_rps": 721.22,
     "status_codes": {
-        "429": 375,
-        "401": 125
+        "401": 1,
+        "200": 80,
+        "403": 400,
+        "429": 19
     },
-    "errors": 0,
-    "p50_ms": 0.19,
-    "p90_ms": 0.2,
-    "p95_ms": 0.21,
-    "p99_ms": 0.4,
-    "min_ms": 0.1,
-    "max_ms": 47.72,
-    "avg_ms": 0.27,
+    "business_latencies_ms": {
+        "p50": 2.81,
+        "p90": 3.02,
+        "p95": 3.09,
+        "p99": 50.87,
+        "min": 2.33,
+        "max": 50.87,
+        "avg": 3.41
+    },
+    "schools_tested": 5,
     "php_version": "8.5.12",
     "laravel_version": "13.42.0",
-    "timestamp": "2026-11-15T17:37:43Z"
+    "timestamp": "2026-11-15T18:09:45Z"
 }
