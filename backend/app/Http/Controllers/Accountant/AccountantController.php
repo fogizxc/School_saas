@@ -384,29 +384,10 @@ class AccountantController extends Controller
     protected function lockAndNotifyReceipt(Receipt $receipt, PaymentRecord $pr, $receiptNo, $newBalance)
     {
         try {
-            $student = $pr->student;
-            $parent = $student->student_record->my_parent ?? null;
-            $recipientPhone = $parent->phone ?? ($student->phone ?? '1234567890');
-            $recipientName = $parent->name ?? ($student->name ?? 'Parent / Guardian');
-            $schoolName = Qs::getSetting('system_name') ?? 'Lumora Demonstration Academy';
-
-            \App\Models\WhatsAppNotification::create([
-                'school_id' => $receipt->school_id ?: 1,
-                'user_id' => $parent ? $parent->id : $student->id,
-                'recipient_phone' => $recipientPhone,
-                'recipient_name' => $recipientName,
-                'template_name' => 'payment_receipt_issued',
-                'message_body' => "Dear {$recipientName},\n\nOfficial Fee Receipt Confirmation from {$schoolName}.\n\nReceipt No: {$receiptNo}\nStudent: {$student->name}\nAmount Paid: $" . number_format($receipt->amt_paid, 2) . "\nPayment Method: " . strtoupper($receipt->payment_method) . "\nRemaining Balance: $" . number_format($newBalance, 2) . "\nStatus: Confirmed & Digitally Locked in Institutional Ledger\nTimestamp: " . now()->format('M d, Y h:i A') . "\n\nThis payment has been posted and locked against cashier alteration. View official slip anytime in Parent Portal.",
-                'status' => 'sent',
-                'attempts' => 1,
-            ]);
-
-            $receipt->update([
-                'whatsapp_dispatched' => 1,
-                'whatsapp_sent_at' => now(),
-                'is_locked' => 1,
-                'locked_reason' => 'Digitally confirmed and WhatsApp slip transmitted to guardian.',
-            ]);
+            if (empty($receipt->receipt_no)) {
+                $receipt->update(['receipt_no' => $receiptNo]);
+            }
+            \App\Services\WhatsAppNotificationService::queueReceiptNotification($receipt, 'payment_receipt_issued');
         } catch (\Exception $e) {
             $receipt->update([
                 'is_locked' => 1,
@@ -855,27 +836,45 @@ class AccountantController extends Controller
             $students = $this->student->getRecord(['my_class_id' => $class_id])->with(['user', 'my_parent', 'my_class'])->get();
         }
 
+        $school = \App\Services\WhatsAppNotificationService::resolveSchool(\App\Services\TenantContext::getSchoolId());
+        $schoolName = $school ? $school->name : 'Lumora Institution';
+
         $count = 0;
         foreach ($students as $st) {
             $studentPrs = PaymentRecord::where('student_id', $st->user_id)->where('year', $this->year)->get();
             $balance = $studentPrs->sum('balance');
 
             if ($balance > 0) {
-                $recipientPhone = $st->my_parent->phone ?? ($st->user->phone ?? '1234567890');
-                $recipientName = $st->my_parent->name ?? ($st->user->name ?? 'Parent');
-                $schoolName = Qs::getSetting('system_name') ?? 'Lumora Demonstration Academy';
+                $recipientPhone = $st->my_parent->phone ?? ($st->user->phone ?? '919876543210');
+                $recipientName = $st->my_parent->name ?? ($st->user->name ?? 'Parent / Guardian');
                 $stClass = $st->my_class->name ?? $className;
 
-                \App\Models\WhatsAppNotification::create([
-                    'school_id' => \App\Services\TenantContext::getSchoolId() ?: 1,
+                $body = "🏛️ *{$schoolName}*\n"
+                      . "*OFFICIAL FEE PAYMENT NOTICE*\n"
+                      . "──────────────────────────────\n"
+                      . "Dear *{$recipientName}*,\n\n"
+                      . "Official statement regarding outstanding tuition fee balance for your ward:\n\n"
+                      . "• *Student:* {$st->user->name} ({$stClass})\n"
+                      . "• *Outstanding Balance:* ₹" . number_format($balance, 2) . "\n"
+                      . "• *Academic Session:* {$this->year}\n\n"
+                      . "*Payment Channel:*\n"
+                      . "Please log in to your *Lumora Parent Application* to clear this balance securely or visit the campus Bursar Desk.\n"
+                      . "──────────────────────────────\n"
+                      . "*Office of Finance & Accounts*\n"
+                      . "*{$schoolName}*";
+
+                $notif = \App\Models\WhatsAppNotification::create([
+                    'school_id' => $school?->id ?: 1,
                     'user_id' => $st->my_parent_id ?? $st->user_id,
-                    'recipient_phone' => $recipientPhone,
+                    'recipient_phone' => \App\Services\WhatsAppNotificationService::normalizePhoneNumber($recipientPhone),
                     'recipient_name' => $recipientName,
                     'template_name' => 'fee_due_reminder',
-                    'message_body' => "Dear {$recipientName},\n\nThis is an official fee reminder from {$schoolName}.\n\nYour ward: {$st->user->name} ({$stClass})\nOutstanding Balance: $" . number_format($balance, 2) . "\nSession: {$this->year}\n\nPlease settle online via the Parent Portal or visit the Bursar Desk at your earliest convenience.\n\nThank you for your prompt cooperation.",
+                    'message_body' => $body,
                     'status' => 'queued',
-                    'attempts' => 1,
+                    'attempts' => 0,
                 ]);
+
+                \App\Services\WhatsAppNotificationService::dispatch($notif);
 
                 $count++;
             }
@@ -907,26 +906,12 @@ class AccountantController extends Controller
             abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to records belonging to another institution.');
         }
 
+        $notif = \App\Services\WhatsAppNotificationService::queueDunningNotification($pr, 0);
+
         $student = $pr->student;
         $parent = $student ? ($student->student_record->my_parent ?? null) : null;
-        $class = $student ? ($student->student_record->my_class ?? null) : null;
-
-        $recipientPhone = $parent->phone ?? ($student->phone ?? '1234567890');
-        $recipientName = $parent->name ?? ($student->name ?? 'Parent');
-        $studentName = $student->name ?? 'Scholar';
-        $schoolName = Qs::getSetting('system_name') ?? 'Lumora Demonstration Academy';
-
-        $notif = \App\Models\WhatsAppNotification::create([
-            'school_id' => \App\Services\TenantContext::getSchoolId() ?: 1,
-            'user_id' => $parent ? $parent->id : ($student ? $student->id : 1),
-            'recipient_phone' => $recipientPhone,
-            'recipient_name' => $recipientName,
-            'template_name' => 'fee_due_reminder',
-            'message_body' => "Dear {$recipientName},\n\nThis is an official fee reminder from {$schoolName}.\n\nStudent: {$studentName} (" . ($class->name ?? 'General') . ")\nFee: " . ($pr->payment->title ?? 'Tuition Fee') . "\nOutstanding Due: $" . number_format($pr->balance, 2) . "\nSession: {$this->year}\n\nPlease settle online via the Parent Portal or visit the Bursar Desk.\n\nThank you for your prompt cooperation.",
-            'status' => 'sent',
-            'attempts' => 1,
-            'sent_at' => now(),
-        ]);
+        $recipientPhone = $parent->phone ?? ($student->phone ?? '919876543210');
+        $recipientName = $parent->name ?? ($student->name ?? 'Parent / Guardian');
 
         FeeAuditLog::create([
             'school_id' => $pr->school_id ?: 1,
@@ -934,8 +919,8 @@ class AccountantController extends Controller
             'payment_record_id' => $pr->id,
             'action' => 'whatsapp_reminder_sent',
             'amount' => $pr->balance,
-            'reference' => 'WA-' . $notif->id,
-            'details' => 'WhatsApp fee reminder sent to ' . $recipientName . ' (' . $recipientPhone . ') for $' . number_format($pr->balance, 2),
+            'reference' => 'WA-' . ($notif ? $notif->id : 'N/A'),
+            'details' => 'WhatsApp fee reminder sent to ' . $recipientName . ' (' . $recipientPhone . ') for ₹' . number_format($pr->balance, 2),
             'ip_address' => $request->ip(),
         ]);
 
@@ -1057,26 +1042,9 @@ class AccountantController extends Controller
                 'ip_address' => $request->ip(),
             ]);
 
-            // Transmit automated WhatsApp confirmation slip to guardian
+            // Transmit automated WhatsApp confirmation slip to guardian with dedicated school branding
             try {
-                $guardianUser = $fine->student->my_parent ?? ($fine->student->user ?? null);
-                \App\Models\WhatsAppNotification::create([
-                    'school_id' => $fine->school_id ?: 1,
-                    'user_id' => $guardianUser ? $guardianUser->id : null,
-                    'recipient_phone' => $guardianUser->phone ?? '1234567890',
-                    'recipient_name' => $guardianUser->name ?? 'Parent / Guardian',
-                    'template_name' => 'disciplinary_fine_cleared',
-                    'receipt_id' => $rc->id,
-                    'payload' => json_encode([
-                        'receipt_no' => $receipt_no,
-                        'amount' => $fine->fine_amount,
-                        'student_name' => $fine->student->user->name ?? 'Scholar',
-                        'offense' => $fine->offense_title,
-                    ]),
-                    'message_body' => "Official Bursary Slip: Disciplinary sanction fine of \${$fine->fine_amount} for scholar " . ($fine->student->user->name ?? 'Scholar') . " has been paid and cleared. Receipt #{$receipt_no}.",
-                    'status' => 'sent',
-                    'sent_at' => now(),
-                ]);
+                \App\Services\WhatsAppNotificationService::queueDisciplinaryFineNotification($rc, $fine);
             } catch (\Exception $e) {}
         });
 

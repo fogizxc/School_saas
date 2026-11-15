@@ -587,13 +587,14 @@ class TenantIsolationPenetrationTest extends TestCase
 
         // 2. Direct database insertion of duplicate canonical reference in School A triggers QueryException
         $duplicateThrown = false;
+        \Illuminate\Support\Facades\DB::statement('SAVEPOINT dup_check');
         try {
             \Illuminate\Support\Facades\DB::table('receipts')->insert([
                 'school_id' => $this->schoolA->id,
                 'pr_id' => 1,
                 'receipt_no' => 'REC-A-002',
                 'year' => '2026-2027',
-                'amt_paid' => 150.00,
+                'amt_paid' => 150,
                 'balance' => 0,
                 'status' => 'verified',
                 'transaction_reference' => 'bank-utr-889922-xyz',
@@ -601,7 +602,9 @@ class TenantIsolationPenetrationTest extends TestCase
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            \Illuminate\Support\Facades\DB::statement('RELEASE SAVEPOINT dup_check');
         } catch (\Illuminate\Database\QueryException $e) {
+            \Illuminate\Support\Facades\DB::statement('ROLLBACK TO SAVEPOINT dup_check');
             $duplicateThrown = true;
         }
         $this->assertTrue($duplicateThrown, 'Database unique constraint must reject duplicate canonical_reference in the same school');

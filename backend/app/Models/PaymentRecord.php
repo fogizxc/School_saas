@@ -29,6 +29,23 @@ class PaymentRecord extends Eloquent
         'concession_status',
         'concession_reason',
         'concession_approved_by',
+        'reminder_stage_0_sent_at',
+        'reminder_stage_3_sent_at',
+        'reminder_stage_7_sent_at',
+        'reminder_stage_9_sent_at',
+    ];
+
+    protected $casts = [
+        'due_date' => 'date',
+        'reminder_stage_0_sent_at' => 'datetime',
+        'reminder_stage_3_sent_at' => 'datetime',
+        'reminder_stage_7_sent_at' => 'datetime',
+        'reminder_stage_9_sent_at' => 'datetime',
+        'amt_paid' => 'decimal:2',
+        'balance' => 'decimal:2',
+        'concession_amount' => 'decimal:2',
+        'late_fee_amount' => 'decimal:2',
+        'paid' => 'boolean',
     ];
 
     public function payment()
@@ -55,5 +72,17 @@ class PaymentRecord extends Eloquent
     {
         $base = $this->payment ? (float) $this->payment->amount : 0;
         return max(0, $base - (float) $this->concession_amount + (float) $this->late_fee_amount);
+    }
+
+    /**
+     * Recalculate remaining balance and payment status dynamically based on base fee, concessions, and late fines.
+     */
+    public function recalculateBalance(): float
+    {
+        $payable = $this->total_payable;
+        $this->balance = max(0, $payable - (float) $this->amt_paid);
+        $this->paid = $this->balance <= 0.0001;
+        $this->status = $this->paid ? 'paid' : (($this->amt_paid > 0) ? 'partial' : 'unpaid');
+        return (float) $this->balance;
     }
 }

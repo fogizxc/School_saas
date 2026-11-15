@@ -37,16 +37,16 @@ class CloudflareSecurityAuditVerificationTest extends TestCase
 
         $this->schoolA = School::create([
             'name' => 'School Alpha',
-            'slug' => 'school-alpha',
-            'code' => 'SCH-A',
+            'slug' => 'school-alpha-' . \Illuminate\Support\Str::random(6),
+            'code' => 'SCH-A-' . \Illuminate\Support\Str::random(4),
             'status' => 'active',
             'subscription_plan' => 'growth',
         ]);
 
         $this->schoolB = School::create([
             'name' => 'School Beta',
-            'slug' => 'school-beta',
-            'code' => 'SCH-B',
+            'slug' => 'school-beta-' . \Illuminate\Support\Str::random(6),
+            'code' => 'SCH-B-' . \Illuminate\Support\Str::random(4),
             'status' => 'active',
             'subscription_plan' => 'growth',
         ]);

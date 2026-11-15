@@ -48,35 +48,19 @@ class SendMonthlyFeeDunning extends Command
         $totalOverdueSum = 0;
 
         foreach ($overdueRecords as $pr) {
-            $studentId = $pr->student_id;
             $student = $pr->student;
             $studentName = $student ? $student->name : 'Scholar';
-            $studentRecord = StudentRecord::where('user_id', $studentId)->with('my_parent')->first();
+            $studentRecord = StudentRecord::where('user_id', $pr->student_id)->with('my_parent')->first();
             $admNo = $studentRecord ? $studentRecord->adm_no : 'ADM-UNKNOWN';
             $parent = $studentRecord ? $studentRecord->my_parent : null;
             $parentName = ($parent && !empty($parent->name)) ? $parent->name : 'Parent/Guardian';
-            $parentPhone = ($parent && !empty($parent->phone)) ? $parent->phone : '+919876543210';
-            $schoolId = $pr->school_id ?: ($studentRecord ? $studentRecord->school_id : 1);
             $balance = number_format($pr->balance, 2);
-            $feeTitle = $pr->payment->title ?? 'Tuition Fee';
 
             $totalOverdueSum += (float) $pr->balance;
 
-            $messageBody = "LUMORA ACADEMY Bursar: Dear {$parentName}, fee statement for ward {$studentName} ({$admNo}) indicates an outstanding balance of \${$balance} for '{$feeTitle}'. Please settle via Instant UPI or Card in the Parent Portal: " . url('/fees') . " to avoid examination withholding.";
+            \App\Services\WhatsAppNotificationService::queueDunningNotification($pr, 0);
 
-            WhatsAppNotification::create([
-                'school_id' => $schoolId,
-                'user_id' => $parent ? $parent->id : $studentId,
-                'recipient_phone' => $parentPhone,
-                'recipient_name' => $parentName,
-                'template_name' => 'monthly_fee_dunning',
-                'message_body' => $messageBody,
-                'status' => 'sent',
-                'attempts' => 1,
-                'sent_at' => Carbon::now(),
-            ]);
-
-            $this->info("  [FEE REMINDER SENT] -> Parent: {$parentName} | Ward: {$studentName} ({$admNo}) | Due: \${$balance}");
+            $this->info("  [FEE REMINDER SENT] -> Parent: {$parentName} | Ward: {$studentName} ({$admNo}) | Due: ₹{$balance}");
             $dispatched++;
         }
 

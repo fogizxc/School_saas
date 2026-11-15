@@ -116,6 +116,24 @@ class ApiClient {
         return this.request('/school-owner/dashboard');
     }
 
+    async getSchoolOwnerWhatsAppSettings() {
+        return this.request('/school-owner/whatsapp-settings');
+    }
+
+    async updateSchoolOwnerWhatsAppSettings(data) {
+        return this.request('/school-owner/whatsapp-settings', {
+            method: 'POST',
+            body: JSON.stringify(data),
+        });
+    }
+
+    async testSchoolOwnerWhatsAppPing(recipientPhone) {
+        return this.request('/school-owner/whatsapp-test', {
+            method: 'POST',
+            body: JSON.stringify({ recipient_phone: recipientPhone }),
+        });
+    }
+
     async getSoftwareOwnerDashboard() {
         return this.request('/software-owner/dashboard');
     }

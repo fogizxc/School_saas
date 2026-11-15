@@ -11,6 +11,17 @@ class School extends Model
 {
     use HasFactory;
 
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($school) {
+            if (empty($school->slug) && !empty($school->name)) {
+                $school->slug = \Illuminate\Support\Str::slug($school->name) . '-' . \Illuminate\Support\Str::random(6);
+            }
+        });
+    }
+
     protected $fillable = [
         'name',
         'motto',
@@ -43,6 +54,14 @@ class School extends Model
         'bank_ifsc_code',
         'bank_account_name',
         'payment_payout_enabled',
+        'whatsapp_enabled',
+        'whatsapp_phone_number_id',
+        'whatsapp_waba_id',
+        'whatsapp_access_token',
+        'whatsapp_sender_phone',
+        'daily_late_fine',
+        'late_fine_enabled',
+        'max_late_fine_cap',
         'settings',
     ];
 
@@ -51,7 +70,45 @@ class School extends Model
         'subscription_expires_at' => 'datetime',
         'watermark_opacity' => 'integer',
         'payment_payout_enabled' => 'boolean',
+        'whatsapp_enabled' => 'boolean',
+        'late_fine_enabled' => 'boolean',
+        'daily_late_fine' => 'decimal:2',
+        'max_late_fine_cap' => 'decimal:2',
     ];
+
+    /**
+     * Mutator to automatically encrypt Meta WhatsApp permanent access token at rest.
+     */
+    public function setWhatsappAccessTokenAttribute($value): void
+    {
+        $this->attributes['whatsapp_access_token'] = !empty($value) 
+            ? \Illuminate\Support\Facades\Crypt::encryptString($value) 
+            : null;
+    }
+
+    /**
+     * Accessor to securely decrypt Meta WhatsApp permanent access token on demand.
+     */
+    public function getWhatsappAccessTokenAttribute($value): ?string
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        try {
+            return \Illuminate\Support\Facades\Crypt::decryptString($value);
+        } catch (\Throwable $e) {
+            return $value; // Fallback in case a raw token was directly seeded
+        }
+    }
+
+    /**
+     * Determine if this school has fully configured active Meta WhatsApp Cloud credentials.
+     */
+    public function isMetaWhatsAppConfigured(): bool
+    {
+        return (bool) ($this->whatsapp_enabled && !empty($this->whatsapp_phone_number_id) && !empty($this->whatsapp_access_token));
+    }
 
     public function users()
     {

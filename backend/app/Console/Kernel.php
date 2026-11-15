@@ -15,6 +15,7 @@ class Kernel extends ConsoleKernel
     protected $commands = [
         \App\Console\Commands\SendMorningAbsenceAlerts::class,
         \App\Console\Commands\SendMonthlyFeeDunning::class,
+        \App\Console\Commands\ProcessDailyPenaltiesAndDunning::class,
     ];
 
     /**
@@ -27,6 +28,7 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('attendance:morning-absence-alerts')->dailyAt('09:15');
         $schedule->command('fees:monthly-dunning')->monthlyOn(1, '09:00');
+        $schedule->command('fees:process-daily-penalties-and-dunning')->dailyAt('00:05');
     }
 
     /**

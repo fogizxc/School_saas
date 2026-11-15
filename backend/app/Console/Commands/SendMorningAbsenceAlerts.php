@@ -70,20 +70,8 @@ class SendMorningAbsenceAlerts extends Command
                 continue;
             }
 
-            // Create notification record
-            $messageBody = "Dear {$parentName}, your ward {$studentName} ({$admNo}) was marked ABSENT during morning roll call on {$scanDate}. If this absence is unexpected, please contact the campus immediately.";
-
-            WhatsAppNotification::create([
-                'school_id' => $schoolId,
-                'user_id' => $parent ? $parent->id : $studentId,
-                'recipient_phone' => $parentPhone,
-                'recipient_name' => $parentName,
-                'template_name' => 'morning_absence_alert',
-                'message_body' => $messageBody,
-                'status' => 'sent',
-                'attempts' => 1,
-                'sent_at' => Carbon::now(),
-            ]);
+            // Create and dispatch notification record with dedicated school branding via Meta WhatsApp BYOK
+            \App\Services\WhatsAppNotificationService::queueAbsenceNotification($attendance);
 
             $this->info("  [ALERT DISPATCHED] -> To: {$parentName} ({$parentPhone}) | Student: {$studentName} ({$admNo})");
             $dispatchedCount++;

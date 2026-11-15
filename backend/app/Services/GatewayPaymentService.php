@@ -283,8 +283,8 @@ class GatewayPaymentService
                 // 2. Generate Official Receipt
                 $receiptNo = 'LUM-' . date('Y') . '-REC-' . mt_rand(10000, 99999);
                 $canonicalRef = $paymentId ?: ('LUM-CANONICAL-' . $pr->school_id . '-' . time() . '-' . mt_rand(1000, 9999));
-                $splitNote = "Razorpay Route Transfer: ₹{$order->school_amount} to School ({$order->school_razorpay_account_id}) [Fee Bearer: School]. "
-                           . "Platform Fee (1%): ₹{$order->platform_fee} [Owner: ₹{$order->software_owner_fee}, Co-Founder: ₹{$order->cofounder_fee}].";
+                $splitNote = "Razorpay Route Transfer: ₹" . (float)$order->school_amount . " to School ({$order->school_razorpay_account_id}) [Fee Bearer: School]. "
+                           . "Platform Fee (1%): ₹" . (float)$order->platform_fee . " [Owner: ₹" . (float)$order->software_owner_fee . ", Co-Founder: ₹" . (float)$order->cofounder_fee . "].";
 
                 $receipt = Receipt::create([
                     'receipt_no' => $receiptNo,

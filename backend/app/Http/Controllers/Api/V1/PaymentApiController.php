@@ -132,15 +132,24 @@ class PaymentApiController extends Controller
                 'paid'     => $paid,
             ]);
 
-            $receipt = Receipt::firstOrCreate(
-                ['pr_id' => $pr->id],
-                [
-                    'amt_paid'            => $order->amount,
-                    'year'                => $pr->year,
-                    'balance'             => $balance,
-                    'canonical_reference' => 'RCP-' . Str::upper(Str::random(10)),
-                ]
-            );
+            $receiptNo = 'LUM-' . date('Y') . '-REC-' . mt_rand(10000, 99999);
+            $canonicalRef = 'RCP-' . Str::upper(Str::random(10));
+
+            $receipt = Receipt::create([
+                'pr_id'               => $pr->id,
+                'school_id'           => $pr->school_id,
+                'receipt_no'          => $receiptNo,
+                'amt_paid'            => (int) round((float) $order->amount),
+                'year'                => $pr->year,
+                'balance'             => (int) round((float) $balance),
+                'payment_method'      => 'gateway',
+                'transaction_reference'=> $request->payment_id,
+                'status'              => 'issued',
+                'canonical_reference' => $canonicalRef,
+            ]);
+
+            // Dispatch official school-branded WhatsApp confirmation slip & lock receipt
+            \App\Services\WhatsAppNotificationService::queueReceiptNotification($receipt);
 
             DB::commit();
 

@@ -98,13 +98,25 @@ class AccountantApiController extends Controller
                 'paid'     => $paid,
             ]);
 
+            $method = $request->input('method');
+            $ref = $request->input('reference') ?: ('OFFLINE-' . time());
+            $receiptNo = 'REC-' . strtoupper(Str::random(8));
+
             $receipt = Receipt::create([
                 'pr_id'               => $pr->id,
+                'school_id'           => $pr->school_id,
+                'receipt_no'          => $receiptNo,
                 'amt_paid'            => $amount,
                 'year'                => Qs::getCurrentSession(),
                 'balance'             => $balance,
+                'payment_method'      => $method,
+                'transaction_reference'=> $ref,
+                'status'              => 'issued',
                 'canonical_reference' => 'RCP-' . Str::upper(Str::random(10)),
             ]);
+
+            // Dispatch formal school-branded WhatsApp confirmation slip & lock receipt
+            \App\Services\WhatsAppNotificationService::queueReceiptNotification($receipt);
 
             DB::commit();
 

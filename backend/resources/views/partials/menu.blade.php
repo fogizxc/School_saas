@@ -263,6 +263,12 @@
                             <span>Bank Account &amp; Payouts</span>
                         </a>
                     </li>
+                    <li class="nav-item">
+                        <a href="{{ route('owner.whatsapp_settings') }}" class="nav-link {{ Route::is('owner.whatsapp_settings*') ? 'active' : '' }}" data-title="Meta WhatsApp Cloud API & Automated Dunning">
+                            <i class="icon-bubbles4"></i>
+                            <span>WhatsApp API &amp; Dunning</span>
+                        </a>
+                    </li>
                     <!-- Absorbed School Admin Operations Suite -->
                     <li class="nav-item-divider my-2" style="border-top: 1px solid rgba(255,255,255,0.1);"></li>
                     <li class="nav-item-header text-uppercase" style="letter-spacing: 0.8px; color: #D5AF62 !important; padding: 6px 15px; font-weight: 800; font-size: 10px;">

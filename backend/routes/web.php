@@ -311,6 +311,11 @@ Route::group(['namespace' => 'SchoolOwner', 'middleware' => 'school_owner', 'pre
     Route::get('/payment-settings', 'SchoolOwnerDashboardController@paymentSettings')->name('payment_settings');
     Route::post('/payment-settings', 'SchoolOwnerDashboardController@updatePaymentSettings')->name('payment_settings.update');
 
+    // Meta WhatsApp Cloud API BYOK & Automated Dunning Policies (Configured Exclusively by School Owner)
+    Route::get('/whatsapp-settings', 'SchoolOwnerDashboardController@whatsappSettings')->name('whatsapp_settings');
+    Route::post('/whatsapp-settings', 'SchoolOwnerDashboardController@updateWhatsappSettings')->name('whatsapp_settings.update');
+    Route::post('/whatsapp-test', 'SchoolOwnerDashboardController@testWhatsappPing')->name('whatsapp_test');
+
     // ID Cards Studio
     Route::get('/id-cards', '\App\Http\Controllers\School\SchoolSettingController@idCards')->name('id_cards');
     Route::get('/id-cards/student/{id}', '\App\Http\Controllers\School\SchoolSettingController@printStudentIdCard')->name('id_cards.student');

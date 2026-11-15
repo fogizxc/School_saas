@@ -98,6 +98,9 @@ Route::prefix('v1')->group(function () {
             Route::get('dashboard', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'dashboard']);
             Route::get('payment-settings', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'paymentSettings']);
             Route::post('payment-settings', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'updatePaymentSettings']);
+            Route::get('whatsapp-settings', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'whatsappSettings']);
+            Route::post('whatsapp-settings', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'updateWhatsappSettings']);
+            Route::post('whatsapp-test', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'testWhatsappPing']);
             Route::get('subscription', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'subscription']);
             Route::get('audit-ledger', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'auditLedger']);
         });

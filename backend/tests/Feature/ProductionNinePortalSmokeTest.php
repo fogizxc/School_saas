@@ -30,15 +30,13 @@ class ProductionNinePortalSmokeTest extends TestCase
         parent::setUp();
 
         // 1. Establish Sovereign Institutions
-        $this->schoolA = School::firstOrCreate(
-            ['id' => 1],
-            ['name' => 'Lumora Academy Alpha', 'code' => 'LUM-A', 'is_active' => true]
-        );
+        $this->schoolA = School::where('code', 'LUM-A')->first() ?: School::create([
+            'name' => 'Lumora Academy Alpha', 'code' => 'LUM-A', 'status' => 'active'
+        ]);
 
-        $this->schoolB = School::firstOrCreate(
-            ['id' => 2],
-            ['name' => 'Lumora Academy Beta', 'code' => 'LUM-B', 'is_active' => true]
-        );
+        $this->schoolB = School::where('code', 'LUM-B')->first() ?: School::create([
+            'name' => 'Lumora Academy Beta', 'code' => 'LUM-B', 'status' => 'active'
+        ]);
 
         $defaultPassword = Hash::make('password123');
 

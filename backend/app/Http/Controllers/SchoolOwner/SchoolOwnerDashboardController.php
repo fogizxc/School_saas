@@ -1057,4 +1057,101 @@ class SchoolOwnerDashboardController extends Controller
 
         return back()->with('flash_success', "Institutional bank settlement credentials updated successfully! 99% of all online fee payments will settle directly to {$school->bank_name} ({$school->razorpay_account_id}).");
     }
+
+    /**
+     * Show Meta WhatsApp Cloud API BYOK & Dunning Settings
+     */
+    public function whatsappSettings(Request $request)
+    {
+        $user = \Illuminate\Support\Facades\Auth::user();
+        if (!$user->school_id && !\App\Helpers\Qs::userIsSuperAdmin()) {
+            abort(403, 'TENANT SECURITY VIOLATION: User is not linked to any academic institution.');
+        }
+
+        $schoolId = $user->school_id ?: 1;
+        $school = \App\Models\School::findOrFail($schoolId);
+
+        return view('pages.school_owner.whatsapp_settings', compact('school', 'user'));
+    }
+
+    /**
+     * Update Meta WhatsApp Cloud API credentials & automated penalty rules
+     */
+    public function updateWhatsappSettings(Request $request)
+    {
+        $request->validate([
+            'whatsapp_phone_number_id' => 'nullable|string|max:50',
+            'whatsapp_waba_id'         => 'nullable|string|max:50',
+            'whatsapp_access_token'    => 'nullable|string',
+            'whatsapp_sender_phone'    => 'nullable|string|max:30',
+            'daily_late_fine'          => 'required|numeric|min:0',
+            'max_late_fine_cap'        => 'nullable|numeric|min:0',
+        ]);
+
+        $user = \Illuminate\Support\Facades\Auth::user();
+        if (!$user->school_id && !\App\Helpers\Qs::userIsSuperAdmin()) {
+            abort(403, 'TENANT SECURITY VIOLATION: User is not linked to any academic institution.');
+        }
+
+        $schoolId = $user->school_id ?: 1;
+        $school = \App\Models\School::findOrFail($schoolId);
+
+        if ($user->school_id && $school->id !== $user->school_id && !\App\Helpers\Qs::userIsSuperAdmin()) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized attempt to alter credentials of another institution.');
+        }
+
+        $payload = [
+            'whatsapp_enabled'         => $request->has('whatsapp_enabled'),
+            'whatsapp_phone_number_id' => trim($request->whatsapp_phone_number_id),
+            'whatsapp_waba_id'         => trim($request->whatsapp_waba_id),
+            'whatsapp_sender_phone'    => trim($request->whatsapp_sender_phone),
+            'daily_late_fine'          => (float) $request->daily_late_fine,
+            'late_fine_enabled'        => $request->has('late_fine_enabled'),
+            'max_late_fine_cap'        => (float) ($request->max_late_fine_cap ?? 0.00),
+        ];
+
+        if ($request->filled('whatsapp_access_token')) {
+            $payload['whatsapp_access_token'] = trim($request->whatsapp_access_token);
+        }
+
+        $school->update($payload);
+
+        return back()->with('flash_success', "Meta WhatsApp Cloud API credentials and automated daily penalty policies updated successfully for {$school->name}.");
+    }
+
+    /**
+     * Send test WhatsApp ping to verify Meta Cloud API connectivity
+     */
+    public function testWhatsappPing(Request $request)
+    {
+        $request->validate([
+            'test_recipient_phone' => 'required|string|min:10',
+        ]);
+
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $schoolId = $user->school_id ?: 1;
+        $school = \App\Models\School::findOrFail($schoolId);
+
+        $testPhone = $request->test_recipient_phone;
+        $testBody = "🏛️ *{$school->name}*\n"
+                  . "*META WHATSAPP CLOUD API CONNECTIVITY TEST*\n"
+                  . "──────────────────────────────\n"
+                  . "Official test transmission: Your Meta WhatsApp credentials are successfully verified for *{$school->name}*.\n\n"
+                  . "• Daily Late Penalty Rate: ₹" . number_format($school->daily_late_fine ?? 100.00, 2) . "/day\n"
+                  . "• Automated Dunning: Day 0, Day 3, Day 7, Day 9\n"
+                  . "• Transmission Mode: Direct Dedicated School Identity\n\n"
+                  . "Timestamp: " . now()->format('d M Y, h:i A') . "\n"
+                  . "──────────────────────────────\n"
+                  . "*Office of the School Chancellor*";
+
+        $notif = \App\Services\WhatsAppNotificationService::sendDirectMessage($school, $testPhone, $testBody, 'meta_test_ping');
+
+        if ($notif->status === 'sent') {
+            return back()->with('flash_success', "Test WhatsApp message sent successfully to {$notif->recipient_phone}!");
+        } elseif ($notif->status === 'pending_credentials') {
+            return back()->with('flash_danger', "Delivery queued but held: Please provide your Meta Phone Number ID and Permanent Access Token above.");
+        } else {
+            return back()->with('flash_danger', "Meta WhatsApp API delivery failed: " . ($notif->error_message ?: 'Unknown provider error.'));
+        }
+    }
 }
