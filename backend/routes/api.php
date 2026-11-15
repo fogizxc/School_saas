@@ -26,9 +26,10 @@ Route::prefix('v1')->group(function () {
     Route::get('subscriptions/catalog', [App\Http\Controllers\Api\V1\SubscriptionApiController::class, 'catalog']);
     Route::post('subscriptions/calculate', [App\Http\Controllers\Api\V1\SubscriptionApiController::class, 'calculate']);
 
-    // Mobile APK Client Sync & Status
+    // Mobile APK Client Sync & Status (with root alias for frontend SDK / OpenAPI)
     Route::get('mobile/status', [App\Http\Controllers\Api\V1\MobileSyncApiController::class, 'status']);
     Route::get('mobile/sync', [App\Http\Controllers\Api\V1\MobileSyncApiController::class, 'sync']);
+    Route::get('sync', [App\Http\Controllers\Api\V1\MobileSyncApiController::class, 'sync']);
 
     // Payment Webhook (HMAC verified)
     Route::post('payments/webhook/{gateway}', [App\Http\Controllers\Api\V1\PaymentApiController::class, 'webhook']);
@@ -64,6 +65,18 @@ Route::prefix('v1')->group(function () {
             Route::post('payment-settings', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'updatePaymentSettings']);
             Route::get('organizations', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'organizations']);
             Route::get('audit-log', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'auditLog']);
+            Route::get('audit-logs', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'auditLog']);
+        });
+
+        // Software Owner direct route alias (matching frontend SDK api.js & OPENAPI.yaml)
+        Route::middleware(['software_owner'])->prefix('software-owner')->group(function () {
+            Route::get('dashboard', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'dashboard']);
+            Route::get('revenue', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'revenue']);
+            Route::get('payment-settings', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'paymentSettings']);
+            Route::post('payment-settings', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'updatePaymentSettings']);
+            Route::get('organizations', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'organizations']);
+            Route::get('audit-log', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'auditLog']);
+            Route::get('audit-logs', [App\Http\Controllers\Api\V1\SoftwareOwnerApiController::class, 'auditLog']);
         });
 
         // ─────────────────────────────────────────────────────────────────────
@@ -73,6 +86,8 @@ Route::prefix('v1')->group(function () {
             Route::get('dashboard', [App\Http\Controllers\Api\V1\AccountManagerApiController::class, 'dashboard']);
             Route::get('nursery-intake', [App\Http\Controllers\Api\V1\AccountManagerApiController::class, 'nurseryIntake']);
             Route::post('nursery-intake', [App\Http\Controllers\Api\V1\AccountManagerApiController::class, 'storeNurseryIntake']);
+            Route::get('intake', [App\Http\Controllers\Api\V1\AccountManagerApiController::class, 'nurseryIntake']);
+            Route::post('intake', [App\Http\Controllers\Api\V1\AccountManagerApiController::class, 'storeNurseryIntake']);
             Route::get('audit-log', [App\Http\Controllers\Api\V1\AccountManagerApiController::class, 'auditLog']);
         });
 
@@ -145,6 +160,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware(['student'])->prefix('student')->group(function () {
             Route::get('dashboard', [App\Http\Controllers\Api\V1\StudentApiController::class, 'dashboard']);
             Route::get('grades', [App\Http\Controllers\Api\V1\StudentApiController::class, 'grades']);
+            Route::get('report-card', [App\Http\Controllers\Api\V1\StudentApiController::class, 'grades']);
             Route::get('timetable', [App\Http\Controllers\Api\V1\StudentApiController::class, 'timetable']);
             Route::get('fees', [App\Http\Controllers\Api\V1\StudentApiController::class, 'fees']);
             Route::get('assignments', [App\Http\Controllers\Api\V1\StudentApiController::class, 'assignments']);
