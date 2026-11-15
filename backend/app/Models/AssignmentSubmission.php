@@ -24,9 +24,9 @@ class AssignmentSubmission extends Model
         'graded_at',
     ];
 
-    protected $dates = [
-        'submitted_at',
-        'graded_at',
+    protected $casts = [
+        'submitted_at' => 'datetime',
+        'graded_at' => 'datetime',
     ];
 
     public function assignment()

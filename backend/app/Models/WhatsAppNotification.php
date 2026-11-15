@@ -27,8 +27,8 @@ class WhatsAppNotification extends Eloquent
         'sent_at'
     ];
 
-    protected $dates = [
-        'sent_at'
+    protected $casts = [
+        'sent_at' => 'datetime',
     ];
 
     public function school()

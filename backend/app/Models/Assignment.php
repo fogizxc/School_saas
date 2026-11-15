@@ -25,8 +25,8 @@ class Assignment extends Model
         'status',
     ];
 
-    protected $dates = [
-        'due_date',
+    protected $casts = [
+        'due_date' => 'datetime',
     ];
 
     public function teacher()

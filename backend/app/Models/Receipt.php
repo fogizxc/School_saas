@@ -72,8 +72,8 @@ class Receipt extends Eloquent
         });
     }
 
-    protected $dates = [
-        'verified_at',
+    protected $casts = [
+        'verified_at' => 'datetime',
     ];
 
     public function pr()

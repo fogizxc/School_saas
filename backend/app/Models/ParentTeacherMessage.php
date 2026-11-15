@@ -22,8 +22,8 @@ class ParentTeacherMessage extends Model
         'replied_at',
     ];
 
-    protected $dates = [
-        'replied_at',
+    protected $casts = [
+        'replied_at' => 'datetime',
     ];
 
     public function parent()

@@ -22,9 +22,9 @@ class AttendanceExcuse extends Model
         'reviewed_at',
     ];
 
-    protected $dates = [
-        'excuse_date',
-        'reviewed_at',
+    protected $casts = [
+        'excuse_date' => 'datetime',
+        'reviewed_at' => 'datetime',
     ];
 
     public function student()

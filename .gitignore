@@ -6,6 +6,8 @@
 /backend/storage/*.key
 /backend/.env
 /backend/.phpunit.result.cache
+/backend/.phpunit.cache
+/.phpunit.cache
 /backend/_ide_helper.php
 /backend/.phpstorm.meta.php
 /.idea

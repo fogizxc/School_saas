@@ -15,9 +15,9 @@ class ApiDeviceToken extends Model
         'expires_at',
     ];
 
-    protected $dates = [
-        'last_used_at',
-        'expires_at',
+    protected $casts = [
+        'last_used_at' => 'datetime',
+        'expires_at'   => 'datetime',
     ];
 
     public function user()

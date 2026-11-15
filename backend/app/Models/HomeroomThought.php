@@ -24,8 +24,8 @@ class HomeroomThought extends Model
         'is_active',
     ];
 
-    protected $dates = [
-        'date_for',
+    protected $casts = [
+        'date_for' => 'datetime',
     ];
 
     public function teacher()
