@@ -1,0 +1,20 @@
+{
+    "total_requests": 500,
+    "duration_seconds": 0.159,
+    "rps": 3146.89,
+    "status_codes": {
+        "429": 375,
+        "401": 125
+    },
+    "errors": 0,
+    "p50_ms": 0.19,
+    "p90_ms": 0.2,
+    "p95_ms": 0.21,
+    "p99_ms": 0.4,
+    "min_ms": 0.1,
+    "max_ms": 47.72,
+    "avg_ms": 0.27,
+    "php_version": "8.5.12",
+    "laravel_version": "13.42.0",
+    "timestamp": "2026-11-15T17:37:43Z"
+}
