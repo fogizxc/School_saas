@@ -1,72 +1,103 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Inspired Academy (Lumora Multi-School SaaS) — Automated Disaster Recovery Restore Drill
-# Section 10.4 & 10.5 — Decrypt, Verify SHA-256 Checksum, Restore into Target DB
+# Section 4 (Phase 19.1) — Authenticated Restore (AES-256-GCM Verification & Replay)
 # ==============================================================================
 
 set -euo pipefail
 
-ENCRYPTED_BACKUP="${1:-}"
+ENCRYPTED_BACKUP=""
+ALLOW_LEGACY_V1=false
 TARGET_DB="${TARGET_DB:-lumora_dr_recovery_test}"
 DB_USER="${DB_USER:-$(whoami)}"
 DB_HOST="${DB_HOST:-127.0.0.1}"
 DB_PORT="${DB_PORT:-5432}"
 ENCRYPTION_KEY="${BACKUP_ENCRYPTION_KEY:-LumoraSecretBackupKey2026!Protected}"
+PHP_BIN="${PHP_BIN:-/opt/homebrew/opt/php@8.5/bin/php}"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CRYPTO_HELPER="$SCRIPT_DIR/lumora_backup_crypto.php"
+
+# Parse arguments
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --allow-legacy-v1)
+            ALLOW_LEGACY_V1=true
+            shift
+            ;;
+        *)
+            if [ -z "$ENCRYPTED_BACKUP" ]; then
+                ENCRYPTED_BACKUP="$1"
+            fi
+            shift
+            ;;
+    esac
+done
 
 if [ -z "$ENCRYPTED_BACKUP" ] || [ ! -f "$ENCRYPTED_BACKUP" ]; then
     echo "ERROR: Encrypted backup file not provided or does not exist."
-    echo "Usage: $0 <path_to_encrypted_backup.enc>"
+    echo "Usage: $0 [--allow-legacy-v1] <path_to_encrypted_backup.enc>"
     exit 1
 fi
 
 MANIFEST_FILE="${ENCRYPTED_BACKUP%.enc}.manifest.json"
 RESTORE_TMP="/tmp/lumora_restore_$(date +%s).sql.gz"
+trap 'rm -f "$RESTORE_TMP"' EXIT INT TERM
 
-echo "[$(date -u)] INFO: Starting recovery drill into target database: $TARGET_DB..."
+echo "[$(date -u)] INFO: Inspecting backup format for: $ENCRYPTED_BACKUP..."
 
-# 1. Verify Encrypted File SHA-256 Checksum against Manifest
-if [ -f "$MANIFEST_FILE" ]; then
-    EXPECTED_ENC_SHA=$(grep '"encrypted_sha256"' "$MANIFEST_FILE" | awk -F'"' '{print $4}')
-    ACTUAL_ENC_SHA=$(shasum -a 256 "$ENCRYPTED_BACKUP" | awk '{print $1}')
-    if [ "$EXPECTED_ENC_SHA" != "$ACTUAL_ENC_SHA" ]; then
-        echo "CRITICAL ERROR: Encrypted file checksum mismatch! Tampering detected."
-        exit 2
-    fi
-    echo "[$(date -u)] INFO: Encrypted backup SHA-256 checksum verified."
+# Detect format: check for LUMORA_V2_ENC magic header
+MAGIC_HEADER=$(head -c 14 "$ENCRYPTED_BACKUP" 2>/dev/null || true)
+IS_V2=false
+if [[ "$MAGIC_HEADER" == *"LUMORA_V2_ENC"* ]]; then
+    IS_V2=true
 fi
 
-# 2. Decrypt Backup using AES-256-CBC
-echo "[$(date -u)] INFO: Decrypting backup payload..."
-openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
-    -in "$ENCRYPTED_BACKUP" \
-    -out "$RESTORE_TMP" \
-    -pass pass:"$ENCRYPTION_KEY"
+if [ "$IS_V2" = true ]; then
+    echo "[$(date -u)] INFO: Detected V2 Authenticated Backup format (AES-256-GCM AEAD)."
+    echo "[$(date -u)] INFO: Verifying cryptographic authentication tag (128-bit) and AAD metadata..."
 
-# 3. Verify Decrypted Payload SHA-256 Checksum
-if [ -f "$MANIFEST_FILE" ]; then
-    EXPECTED_RAW_SHA=$(grep '"raw_sha256"' "$MANIFEST_FILE" | awk -F'"' '{print $4}')
-    ACTUAL_RAW_SHA=$(shasum -a 256 "$RESTORE_TMP" | awk '{print $1}')
-    if [ "$EXPECTED_RAW_SHA" != "$ACTUAL_RAW_SHA" ]; then
-        echo "CRITICAL ERROR: Decrypted raw checksum mismatch! Data corrupt."
-        rm -f "$RESTORE_TMP"
-        exit 3
+    # Perform authenticated decryption (fails immediately if tampered, wrong key, or bad tag)
+    # The AAD check verifies target database identity matches backup identity or staging source.
+    # We inspect the manifest for the source database name
+    SOURCE_DB=$(grep '"database"' "$MANIFEST_FILE" | head -n 1 | awk -F'"' '{print $4}')
+    if [ -z "$SOURCE_DB" ]; then
+        SOURCE_DB="lumora_staging"
     fi
-    echo "[$(date -u)] INFO: Decrypted payload SHA-256 verified."
+
+    if ! "$PHP_BIN" "$CRYPTO_HELPER" decrypt "$ENCRYPTED_BACKUP" "$RESTORE_TMP" "$ENCRYPTION_KEY" "$SOURCE_DB"; then
+        echo "CRITICAL SECURITY ERROR: Backup integrity authentication failed! Tampered backup or wrong key."
+        exit 4
+    fi
+
+    echo "[$(date -u)] SUCCESS: Cryptographic authentication tag and payload integrity verified!"
+else
+    echo "[$(date -u)] WARNING: Legacy V1 format detected (AES-256-CBC)."
+    if [ "$ALLOW_LEGACY_V1" != true ]; then
+        echo "CRITICAL SECURITY ERROR: Legacy V1 backups are NOT CRYPTOGRAPHICALLY AUTHENTICATED."
+        echo "Refusing to restore unauthenticated legacy backup without explicit --allow-legacy-v1 flag."
+        exit 10
+    fi
+
+    echo "[$(date -u)] NOTICE: Legacy restore authorized with --allow-legacy-v1 flag."
+    RAW_SHA=""
+    if [ -f "$MANIFEST_FILE" ]; then
+        RAW_SHA=$(grep '"raw_sha256"' "$MANIFEST_FILE" | awk -F'"' '{print $4}')
+    fi
+
+    "$PHP_BIN" "$CRYPTO_HELPER" decrypt-v1 "$ENCRYPTED_BACKUP" "$RESTORE_TMP" "$ENCRYPTION_KEY" "$RAW_SHA"
 fi
 
-# 4. Prepare Target Recovery Database (Disposable / Test Isolation)
-echo "[$(date -u)] INFO: Resetting schema on target recovery database: $TARGET_DB..."
+# Prepare Target Recovery Database
+echo "[$(date -u)] INFO: Preparing target recovery database: $TARGET_DB..."
 psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$TARGET_DB" \
     -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" > /dev/null
 
-# 5. Restore Payload into Target Database
-echo "[$(date -u)] INFO: Replaying database dump..."
+# Replay Database Dump
+echo "[$(date -u)] INFO: Replaying verified database dump into $TARGET_DB..."
 gunzip -c "$RESTORE_TMP" | psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$TARGET_DB" --quiet
 
-# 6. Cleanup Temporary Decrypted File
-rm -f "$RESTORE_TMP"
-
-# 7. Post-Restore Verification Checks
+# Post-Restore Verification
 TABLE_COUNT=$(psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$TARGET_DB" -t -A -c \
     "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';")
 
