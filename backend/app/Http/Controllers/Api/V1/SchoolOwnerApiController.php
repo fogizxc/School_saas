@@ -5,11 +5,17 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Helpers\Qs;
 use App\Models\FeeAuditLog;
+use App\Models\FeeComponent;
+use App\Models\ClassFeeStructure;
+use App\Models\ClassFeeStructureItem;
+use App\Models\FeeStructureInstalment;
 use App\Models\MyClass;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\School;
+use App\Models\Section;
 use App\Models\StudentRecord;
+use App\Services\Fees\FeeCalculationEngineService;
 use App\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -322,5 +328,449 @@ class SchoolOwnerApiController extends Controller
                 'error_message'   => $notif->error_message,
             ],
         ]);
+    }
+
+    /**
+     * POST /api/v1/school-owner/classes
+     * School Owner creates a new class hierarchy and default Section A.
+     */
+    public function storeClass(Request $request): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+
+        $validator = Validator::make($request->all(), [
+            'name'          => 'required|string|max:100',
+            'class_type_id' => 'required|exists:class_types,id',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $class = MyClass::create([
+            'school_id'     => $school->id,
+            'name'          => trim($request->name),
+            'class_type_id' => $request->class_type_id,
+        ]);
+
+        // Auto-initialize default Section A
+        $section = Section::create([
+            'school_id'   => $school->id,
+            'my_class_id' => $class->id,
+            'name'        => 'A',
+            'active'      => 1,
+            'teacher_id'  => null,
+        ]);
+
+        return response()->json([
+            'ok'      => true,
+            'message' => 'Class created successfully with default Section A.',
+            'data'    => [
+                'class'   => $class,
+                'section' => $section,
+            ],
+        ], 201);
+    }
+
+    /**
+     * POST /api/v1/school-owner/sections
+     * School Owner adds a section to an institutional class.
+     */
+    public function storeSection(Request $request): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+
+        $validator = Validator::make($request->all(), [
+            'name'        => 'required|string|max:50',
+            'my_class_id' => 'required|exists:my_classes,id',
+            'teacher_id'  => 'nullable|exists:users,id',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        // Verify class belongs to this school
+        $class = MyClass::where('school_id', $school->id)->where('id', $request->my_class_id)->firstOrFail();
+
+        $section = Section::create([
+            'school_id'   => $school->id,
+            'my_class_id' => $class->id,
+            'name'        => trim($request->name),
+            'active'      => 1,
+            'teacher_id'  => $request->teacher_id,
+        ]);
+
+        return response()->json([
+            'ok'      => true,
+            'message' => "Section {$section->name} created successfully for class {$class->name}.",
+            'data'    => $section,
+        ], 201);
+    }
+
+    /**
+     * GET /api/v1/school-owner/fee-components
+     * Fetch all fee components for the school (auto-seeds master catalogue if empty).
+     */
+    public function getFeeComponents(Request $request): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+
+        $count = FeeComponent::where('school_id', $school->id)->count();
+        if ($count === 0) {
+            FeeComponent::seedSchoolCatalogue($school->id);
+        }
+
+        $components = FeeComponent::where('school_id', $school->id)
+            ->where('is_active', true)
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get();
+
+        return response()->json([
+            'ok'   => true,
+            'data' => $components,
+        ]);
+    }
+
+    /**
+     * POST /api/v1/school-owner/fee-components
+     * Define a custom fee component for the school.
+     */
+    public function storeFeeComponent(Request $request): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+
+        $validator = Validator::make($request->all(), [
+            'name'             => 'required|string|max:100',
+            'code'             => 'required|string|max:20',
+            'category'         => 'required|string|max:50',
+            'requirement_type' => 'required|in:mandatory,conditional,optional',
+            'billing_type'     => 'required|in:recurring,annual_one_time,admission_only',
+            'default_amount'   => 'required|numeric|min:0',
+            'description'      => 'nullable|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $code = strtoupper(trim($request->code));
+        $existing = FeeComponent::where('school_id', $school->id)->where('code', $code)->first();
+        if ($existing) {
+            return response()->json([
+                'ok'      => false,
+                'message' => "A fee component with code '{$code}' already exists for this school.",
+            ], 422);
+        }
+
+        $component = FeeComponent::create([
+            'school_id'        => $school->id,
+            'name'             => trim($request->name),
+            'code'             => $code,
+            'category'         => trim($request->category),
+            'requirement_type' => $request->requirement_type,
+            'billing_type'     => $request->billing_type,
+            'default_amount'   => (float) $request->default_amount,
+            'is_active'        => true,
+            'description'      => $request->description,
+        ]);
+
+        return response()->json([
+            'ok'      => true,
+            'message' => "Fee component '{$component->name}' created successfully.",
+            'data'    => $component,
+        ], 201);
+    }
+
+    /**
+     * PUT /api/v1/school-owner/fee-components/{id}
+     */
+    public function updateFeeComponent(Request $request, $id): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+        $component = FeeComponent::where('school_id', $school->id)->findOrFail($id);
+
+        $validator = Validator::make($request->all(), [
+            'name'             => 'sometimes|required|string|max:100',
+            'category'         => 'sometimes|required|string|max:50',
+            'requirement_type' => 'sometimes|required|in:mandatory,conditional,optional',
+            'billing_type'     => 'sometimes|required|in:recurring,annual_one_time,admission_only',
+            'default_amount'   => 'sometimes|required|numeric|min:0',
+            'description'      => 'nullable|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $component->update($request->only([
+            'name', 'category', 'requirement_type', 'billing_type', 'default_amount', 'description'
+        ]));
+
+        return response()->json([
+            'ok'      => true,
+            'message' => "Fee component '{$component->name}' updated successfully.",
+            'data'    => $component,
+        ]);
+    }
+
+    /**
+     * DELETE /api/v1/school-owner/fee-components/{id}
+     */
+    public function deleteFeeComponent(Request $request, $id): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+        $component = FeeComponent::where('school_id', $school->id)->findOrFail($id);
+        $component->update(['is_active' => false]);
+
+        return response()->json([
+            'ok'      => true,
+            'message' => "Fee component '{$component->name}' deactivated successfully.",
+        ]);
+    }
+
+    /**
+     * GET /api/v1/school-owner/fee-structures
+     */
+    public function getFeeStructures(Request $request): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+        $year = $request->query('year', '2026-2027');
+
+        $structures = ClassFeeStructure::where('school_id', $school->id)
+            ->where('year', $year)
+            ->with(['my_class', 'instalments', 'publisher'])
+            ->get();
+
+        return response()->json([
+            'ok'   => true,
+            'data' => $structures,
+        ]);
+    }
+
+    /**
+     * GET /api/v1/school-owner/fee-structures/{class_id}
+     */
+    public function getFeeStructure(Request $request, $classId, FeeCalculationEngineService $engine): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+        $year = $request->query('year', '2026-2027');
+
+        // Verify class belongs to school
+        $class = MyClass::where('school_id', $school->id)->findOrFail($classId);
+
+        // Fetch draft or latest published structure
+        $structure = ClassFeeStructure::where('school_id', $school->id)
+            ->where('my_class_id', $classId)
+            ->where('year', $year)
+            ->orderByRaw("CASE WHEN status = 'draft' THEN 1 WHEN status = 'published' THEN 2 ELSE 3 END")
+            ->with(['items.component', 'instalments', 'publisher'])
+            ->first();
+
+        // If no structure exists, return available components as template
+        if (!$structure) {
+            $count = FeeComponent::where('school_id', $school->id)->count();
+            if ($count === 0) {
+                FeeComponent::seedSchoolCatalogue($school->id);
+            }
+
+            $components = FeeComponent::where('school_id', $school->id)->where('is_active', true)->get();
+            $templateItems = $components->map(function ($c) {
+                return [
+                    'fee_component_id' => $c->id,
+                    'component' => $c,
+                    'term_1_amount' => $c->default_amount,
+                    'requirement_type' => $c->requirement_type,
+                    'billing_type' => $c->billing_type,
+                    'is_included' => true,
+                    'applicable_condition' => null,
+                ];
+            });
+
+            $preview = $engine->generateSchedulePreview($templateItems, 4);
+
+            return response()->json([
+                'ok'   => true,
+                'data' => [
+                    'exists' => false,
+                    'class' => $class,
+                    'year' => $year,
+                    'instalment_count' => 4,
+                    'items' => $templateItems,
+                    'preview' => $preview,
+                ],
+            ]);
+        }
+
+        $preview = $engine->generateSchedulePreview($structure->items, $structure->instalment_count);
+
+        return response()->json([
+            'ok'   => true,
+            'data' => [
+                'exists' => true,
+                'class' => $class,
+                'structure' => $structure,
+                'preview' => $preview,
+            ],
+        ]);
+    }
+
+    /**
+     * POST /api/v1/school-owner/fee-structures/preview
+     */
+    public function previewFeeCalculation(Request $request, FeeCalculationEngineService $engine): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'instalment_count' => 'required|integer|min:1|max:12',
+            'items'            => 'required|array|min:1',
+            'items.*.term_1_amount'    => 'required|numeric|min:0',
+            'items.*.requirement_type' => 'required|in:mandatory,conditional,optional',
+            'items.*.billing_type'     => 'required|in:recurring,annual_one_time,admission_only',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $count = (int) $request->instalment_count;
+        $items = $request->items;
+        $preview = $engine->generateSchedulePreview($items, $count);
+
+        return response()->json([
+            'ok'   => true,
+            'data' => $preview,
+        ]);
+    }
+
+    /**
+     * POST /api/v1/school-owner/fee-structures/draft
+     */
+    public function saveDraftFeeStructure(Request $request, FeeCalculationEngineService $engine): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+
+        $validator = Validator::make($request->all(), [
+            'my_class_id'      => 'required|exists:my_classes,id',
+            'year'             => 'required|string|max:20',
+            'instalment_count' => 'required|integer|min:1|max:12',
+            'items'            => 'required|array|min:1',
+            'items.*.fee_component_id' => 'required|exists:fee_components,id',
+            'items.*.term_1_amount'    => 'required|numeric|min:0',
+            'notes'            => 'nullable|string|max:500',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        // Verify class belongs to school
+        $class = MyClass::where('school_id', $school->id)->findOrFail($request->my_class_id);
+
+        $draft = $engine->saveDraft(
+            $school->id,
+            $class->id,
+            trim($request->year),
+            $request->items,
+            (int) $request->instalment_count,
+            $request->notes
+        );
+
+        $preview = $engine->generateSchedulePreview($draft->items, $draft->instalment_count);
+
+        return response()->json([
+            'ok'      => true,
+            'message' => "Draft fee structure for class {$class->name} saved successfully.",
+            'data'    => [
+                'structure' => $draft,
+                'preview'   => $preview,
+            ],
+        ]);
+    }
+
+    /**
+     * POST /api/v1/school-owner/fee-structures/publish
+     */
+    public function publishFeeStructure(Request $request, FeeCalculationEngineService $engine): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+
+        $validator = Validator::make($request->all(), [
+            'structure_id' => 'required|exists:class_fee_structures,id',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $structure = ClassFeeStructure::where('school_id', $school->id)->findOrFail($request->structure_id);
+
+        $published = $engine->publishStructure($structure, $request->user()->id);
+
+        return response()->json([
+            'ok'      => true,
+            'message' => "Fee structure for class {$published->my_class->name} published successfully as Version {$published->version}. It is now available to the Bursar for term payment publishing.",
+            'data'    => $published,
+        ]);
+    }
+
+    /**
+     * POST /api/v1/school-owner/fee-structures/clone
+     */
+    public function cloneFeeStructure(Request $request, FeeCalculationEngineService $engine): JsonResponse
+    {
+        $school = $this->getAuthorizedSchool($request);
+
+        $validator = Validator::make($request->all(), [
+            'source_structure_id' => 'required|exists:class_fee_structures,id',
+            'target_class_id'     => 'required|exists:my_classes,id',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $source = ClassFeeStructure::where('school_id', $school->id)->findOrFail($request->source_structure_id);
+        $targetClass = MyClass::where('school_id', $school->id)->findOrFail($request->target_class_id);
+
+        $draft = $engine->cloneToClass($source, $targetClass->id, $school->id);
+
+        return response()->json([
+            'ok'      => true,
+            'message' => "Fee structure cloned successfully to {$targetClass->name} as an independent draft.",
+            'data'    => $draft,
+        ], 201);
     }
 }

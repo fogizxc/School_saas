@@ -19,11 +19,19 @@ class AcademicApiController extends Controller
         $this->middleware('auth:api');
         $this->middleware(function ($request, $next) {
             $user = $request->user();
+            if (!$user || !in_array($user->user_type, ['school_owner', 'super_admin'])) {
+                return response()->json(['ok' => false, 'message' => 'Unauthorized action. Only the School Owner is authorized to create classes.'], 403);
+            }
+            return $next($request);
+        })->only(['storeClass']);
+
+        $this->middleware(function ($request, $next) {
+            $user = $request->user();
             if (!$user || !in_array($user->user_type, ['admin', 'school_owner', 'principal', 'super_admin'])) {
                 return response()->json(['ok' => false, 'message' => 'Unauthorized academic management access.'], 403);
             }
             return $next($request);
-        })->only(['storeClass', 'storeSubject']);
+        })->only(['storeSubject']);
     }
 
     /**

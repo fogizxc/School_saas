@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Accountant;
 use App\Helpers\Qs;
 use App\Http\Controllers\Controller;
 use App\Models\FeeAuditLog;
+use App\Models\FeeComponent;
+use App\Models\ClassFeeStructure;
+use App\Models\FeeStructureInstalment;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\Receipt;
 use App\Models\StudentRecord;
+use App\Services\Fees\BursarFeePublishingService;
 use App\Repositories\MyClassRepo;
 use App\Repositories\PaymentRepo;
 use App\Repositories\StudentRepo;
@@ -1173,5 +1177,69 @@ class AccountantController extends Controller
         ]);
 
         return back()->with('flash_success', "Annual Fee Schedule Rollover executed successfully for {$targetSession}! {$result['invoices_created']} new class-aligned fee invoices automatically generated.");
+    }
+
+    /**
+     * Bursar Fee Publishing Desk
+     */
+    public function feePublishing(Request $request)
+    {
+        $schoolId = Auth::user()->school_id;
+        $session = $this->year ?: '2026-2027';
+
+        $structures = ClassFeeStructure::where('school_id', $schoolId)
+            ->where('status', 'published')
+            ->where('year', $session)
+            ->with(['my_class', 'instalments.publisher'])
+            ->get();
+
+        return view('pages.accountant.fee_publishing.index', compact('structures', 'session'));
+    }
+
+    /**
+     * Publish an individual term instalment
+     */
+    public function publishInstalment(Request $request, $id, BursarFeePublishingService $service)
+    {
+        $schoolId = Auth::user()->school_id;
+        $instalment = FeeStructureInstalment::whereHas('structure', function ($q) use ($schoolId) {
+            $q->where('school_id', $schoolId);
+        })->findOrFail($id);
+
+        $request->validate([
+            'due_date'              => 'required|date',
+            'grace_period_days'     => 'nullable|integer|min:0|max:60',
+            'late_fee_daily_amount' => 'nullable|numeric|min:0',
+        ]);
+
+        try {
+            $result = $service->publishTerm(
+                $instalment,
+                Auth::id(),
+                $request->only(['due_date', 'grace_period_days', 'late_fee_daily_amount'])
+            );
+
+            return back()->with('flash_success', "{$instalment->title} for {$result['class_name']} successfully published! {$result['students_billed']} students billed, ₹" . number_format($result['total_billed_amount'], 2) . " total receivables created, {$result['notifications_sent']} WhatsApp notifications dispatched to fathers/guardians.");
+        } catch (\Exception $e) {
+            return back()->with('flash_danger', "Error publishing instalment: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Missing parent contact exception report
+     */
+    public function instalmentExceptions(Request $request, $id)
+    {
+        $schoolId = Auth::user()->school_id;
+        $instalment = FeeStructureInstalment::whereHas('structure', function ($q) use ($schoolId) {
+            $q->where('school_id', $schoolId);
+        })->with('structure.my_class')->findOrFail($id);
+
+        $exceptions = PaymentRecord::where('fee_structure_instalment_id', $instalment->id)
+            ->where('notification_status', 'skipped_no_contact')
+            ->with(['student'])
+            ->get();
+
+        return view('pages.accountant.fee_publishing.exceptions', compact('instalment', 'exceptions'));
     }
 }

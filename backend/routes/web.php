@@ -222,6 +222,11 @@ Route::group(['middleware' => 'auth'], function () {
         Route::post('/fees/sibling-concession', 'AccountantController@applySiblingConcession')->name('accountant.sibling_concession');
         Route::get('/fee-rollover', 'AccountantController@feeRolloverDesk')->name('accountant.fee_rollover');
         Route::post('/fee-rollover/execute', 'AccountantController@executeFeeRollover')->name('accountant.fee_rollover.execute');
+
+        // Bursar Independent Term-Wise Payment Publishing & Contact Verification
+        Route::get('/fee-publishing', 'AccountantController@feePublishing')->name('accountant.fee_publishing');
+        Route::post('/fee-instalments/{id}/publish', 'AccountantController@publishInstalment')->name('accountant.fee_instalments.publish');
+        Route::get('/fee-instalments/{id}/exceptions', 'AccountantController@instalmentExceptions')->name('accountant.fee_instalments.exceptions');
     });
 
     /*************** Receipt Vouchers (Accountant, Parent & Student Authorized) ***************/
@@ -315,6 +320,14 @@ Route::group(['namespace' => 'SchoolOwner', 'middleware' => 'school_owner', 'pre
     Route::get('/whatsapp-settings', 'SchoolOwnerDashboardController@whatsappSettings')->name('whatsapp_settings');
     Route::post('/whatsapp-settings', 'SchoolOwnerDashboardController@updateWhatsappSettings')->name('whatsapp_settings.update');
     Route::post('/whatsapp-test', 'SchoolOwnerDashboardController@testWhatsappPing')->name('whatsapp_test');
+
+    // Enterprise School Fee Management & Class Fee Structure Builder
+    Route::get('/fee-structures', 'SchoolOwnerDashboardController@feeStructures')->name('fee_structures');
+    Route::get('/fee-structures/{class_id}', 'SchoolOwnerDashboardController@manageClassFee')->name('fee_structures.manage');
+    Route::post('/fee-structures/draft', 'SchoolOwnerDashboardController@saveDraftFeeStructure')->name('fee_structures.draft');
+    Route::post('/fee-structures/publish', 'SchoolOwnerDashboardController@publishFeeStructure')->name('fee_structures.publish');
+    Route::post('/fee-structures/clone', 'SchoolOwnerDashboardController@cloneFeeStructure')->name('fee_structures.clone');
+    Route::post('/fee-components', 'SchoolOwnerDashboardController@storeFeeComponent')->name('fee_components.store');
 
     // ID Cards Studio
     Route::get('/id-cards', '\App\Http\Controllers\School\SchoolSettingController@idCards')->name('id_cards');

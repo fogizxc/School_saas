@@ -42,11 +42,13 @@
                     </div>
                 </li>
                 @endif
+                @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
                 <li class="nav-item">
                     <a href="#new-section" class="nav-link" data-toggle="tab">
                         <i class="icon-plus2 mr-1"></i> Create New Section
                     </a>
                 </li>
+                @endif
             </ul>
 
             <div class="tab-content">
@@ -98,12 +100,10 @@
                                     </td>
                                     <td class="text-right">
                                         <div class="d-inline-flex align-items-center">
-                                            @if(Qs::userIsTeamSA())
+                                            @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
                                                 <a href="{{ route('sections.edit', $s->id) }}" class="btn btn-xs btn-outline-lumora mr-1" title="Edit Section">
                                                     <i class="icon-pencil"></i>
                                                 </a>
-                                            @endif
-                                            @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
                                                 <a id="{{ $s->id }}" onclick="confirmDelete(this.id)" href="#" class="btn btn-xs btn-outline-danger" title="Delete Section">
                                                     <i class="icon-trash"></i>
                                                 </a>
@@ -120,6 +120,7 @@
                 </div>
 
                 <!-- Create New Section Tab -->
+                @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
                 <div class="tab-pane fade" id="new-section">
                     <div class="row">
                         <div class="col-md-8 col-lg-6">
@@ -164,6 +165,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
 
                 <!-- Per-Class Section Tabs -->
                 @foreach($my_classes as $d)
@@ -209,12 +211,10 @@
                                             </td>
                                             <td class="text-right">
                                                 <div class="d-inline-flex align-items-center">
-                                                    @if(Qs::userIsTeamSA())
+                                                    @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
                                                         <a href="{{ route('sections.edit', $s->id) }}" class="btn btn-xs btn-outline-lumora mr-1" title="Edit Section">
                                                             <i class="icon-pencil"></i>
                                                         </a>
-                                                    @endif
-                                                    @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
                                                         <a id="{{ $s->id }}" onclick="confirmDelete(this.id)" href="#" class="btn btn-xs btn-outline-danger" title="Delete Section">
                                                             <i class="icon-trash"></i>
                                                         </a>

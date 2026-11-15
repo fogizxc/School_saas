@@ -15,9 +15,14 @@ use App\Models\PrincipalHonor;
 use App\Models\PrincipalAnnouncement;
 use App\Models\StudentDisciplinaryRecord;
 use App\Models\FeeAuditLog;
+use App\Models\FeeComponent;
+use App\Models\ClassFeeStructure;
+use App\Models\ClassFeeStructureItem;
+use App\Models\FeeStructureInstalment;
 use App\Models\TermResultRelease;
 use App\Models\SubscriptionInvoice;
 use App\Models\CredentialAuditLog;
+use App\Services\Fees\FeeCalculationEngineService;
 use App\Services\SubscriptionService;
 use App\Services\TenantContext;
 use App\User;
@@ -1153,5 +1158,211 @@ class SchoolOwnerDashboardController extends Controller
         } else {
             return back()->with('flash_danger', "Meta WhatsApp API delivery failed: " . ($notif->error_message ?: 'Unknown provider error.'));
         }
+    }
+
+    /**
+     * Fee Structure & Components Management Hub
+     */
+    public function feeStructures(Request $request)
+    {
+        [$user, $school] = $this->getOwnerContext();
+        $schoolId = $school ? $school->id : 1;
+        $session = Qs::getCurrentSession() ?: '2026-2027';
+
+        // Auto-seed catalogue if empty
+        if (FeeComponent::where('school_id', $schoolId)->count() === 0) {
+            FeeComponent::seedSchoolCatalogue($schoolId);
+        }
+
+        $classes = MyClass::where('school_id', $schoolId)->with('sections')->get();
+        $components = FeeComponent::where('school_id', $schoolId)->where('is_active', true)->orderBy('category')->get();
+
+        $structures = ClassFeeStructure::where('school_id', $schoolId)
+            ->where('year', $session)
+            ->with(['my_class', 'instalments', 'publisher'])
+            ->get()
+            ->keyBy('my_class_id');
+
+        return view('pages.school_owner.fee_structures.index', compact('classes', 'components', 'structures', 'session', 'school'));
+    }
+
+    /**
+     * Term 1 Master Fee Builder & Calculator for a specific class
+     */
+    public function manageClassFee(Request $request, $classId, FeeCalculationEngineService $engine)
+    {
+        [$user, $school] = $this->getOwnerContext();
+        $schoolId = $school ? $school->id : 1;
+        $session = Qs::getCurrentSession() ?: '2026-2027';
+
+        $class = MyClass::where('school_id', $schoolId)->findOrFail($classId);
+
+        // Auto-seed catalogue if empty
+        if (FeeComponent::where('school_id', $schoolId)->count() === 0) {
+            FeeComponent::seedSchoolCatalogue($schoolId);
+        }
+
+        $allComponents = FeeComponent::where('school_id', $schoolId)->where('is_active', true)->get();
+        $otherClasses = MyClass::where('school_id', $schoolId)->where('id', '!=', $classId)->get();
+
+        $structure = ClassFeeStructure::where('school_id', $schoolId)
+            ->where('my_class_id', $classId)
+            ->where('year', $session)
+            ->orderByRaw("CASE WHEN status = 'draft' THEN 1 WHEN status = 'published' THEN 2 ELSE 3 END")
+            ->with(['items.component', 'instalments', 'publisher'])
+            ->first();
+
+        // Calculate preview
+        $instalmentCount = $structure ? $structure->instalment_count : 4;
+        $itemsData = [];
+
+        if ($structure) {
+            $itemsData = $structure->items;
+        } else {
+            $itemsData = $allComponents->map(function ($c) {
+                return (object) [
+                    'fee_component_id' => $c->id,
+                    'component' => $c,
+                    'term_1_amount' => $c->default_amount,
+                    'requirement_type' => $c->requirement_type,
+                    'billing_type' => $c->billing_type,
+                    'is_included' => true,
+                    'applicable_condition' => null,
+                ];
+            });
+        }
+
+        $preview = $engine->generateSchedulePreview($itemsData, $instalmentCount);
+
+        return view('pages.school_owner.fee_structures.manage', compact(
+            'class',
+            'structure',
+            'allComponents',
+            'otherClasses',
+            'session',
+            'preview',
+            'instalmentCount',
+            'school'
+        ));
+    }
+
+    /**
+     * Save Draft Fee Structure
+     */
+    public function saveDraftFeeStructure(Request $request, FeeCalculationEngineService $engine)
+    {
+        [$user, $school] = $this->getOwnerContext();
+        $schoolId = $school ? $school->id : 1;
+
+        $request->validate([
+            'my_class_id'      => 'required|exists:my_classes,id',
+            'year'             => 'required|string',
+            'instalment_count' => 'required|integer|min:1|max:12',
+            'components'       => 'required|array',
+        ]);
+
+        $items = [];
+        foreach ($request->components as $cId => $cData) {
+            $items[] = [
+                'fee_component_id'     => $cId,
+                'term_1_amount'        => (float) ($cData['amount'] ?? 0),
+                'requirement_type'     => $cData['requirement_type'] ?? 'mandatory',
+                'billing_type'         => $cData['billing_type'] ?? 'recurring',
+                'is_included'          => isset($cData['included']) && $cData['included'] == '1',
+                'applicable_condition' => $cData['condition'] ?? null,
+            ];
+        }
+
+        $draft = $engine->saveDraft(
+            $schoolId,
+            (int) $request->my_class_id,
+            trim($request->year),
+            $items,
+            (int) $request->instalment_count,
+            $request->notes
+        );
+
+        return redirect()->route('owner.fee_structures.manage', $request->my_class_id)
+            ->with('flash_success', 'Draft fee structure saved successfully. You can preview calculations and publish when finalized.');
+    }
+
+    /**
+     * Publish Fee Structure (sets immutable snapshot and makes it available to Bursar)
+     */
+    public function publishFeeStructure(Request $request, FeeCalculationEngineService $engine)
+    {
+        [$user, $school] = $this->getOwnerContext();
+        $schoolId = $school ? $school->id : 1;
+
+        $request->validate([
+            'structure_id' => 'required|exists:class_fee_structures,id',
+        ]);
+
+        $structure = ClassFeeStructure::where('school_id', $schoolId)->findOrFail($request->structure_id);
+        $published = $engine->publishStructure($structure, $user->id);
+
+        return redirect()->route('owner.fee_structures.manage', $published->my_class_id)
+            ->with('flash_success', "Class fee structure published successfully as Version {$published->version}. The Bursar can now publish individual term instalments for payment.");
+    }
+
+    /**
+     * Clone Fee Structure to another class
+     */
+    public function cloneFeeStructure(Request $request, FeeCalculationEngineService $engine)
+    {
+        [$user, $school] = $this->getOwnerContext();
+        $schoolId = $school ? $school->id : 1;
+
+        $request->validate([
+            'source_structure_id' => 'required|exists:class_fee_structures,id',
+            'target_class_id'     => 'required|exists:my_classes,id',
+        ]);
+
+        $source = ClassFeeStructure::where('school_id', $schoolId)->findOrFail($request->source_structure_id);
+        $targetClass = MyClass::where('school_id', $schoolId)->findOrFail($request->target_class_id);
+
+        $engine->cloneToClass($source, $targetClass->id, $schoolId);
+
+        return redirect()->route('owner.fee_structures.manage', $targetClass->id)
+            ->with('flash_success', "Fee structure cloned to {$targetClass->name} as an independent draft. Modify amounts and save or publish.");
+    }
+
+    /**
+     * Define custom fee component
+     */
+    public function storeFeeComponent(Request $request)
+    {
+        [$user, $school] = $this->getOwnerContext();
+        $schoolId = $school ? $school->id : 1;
+
+        $request->validate([
+            'name'             => 'required|string|max:100',
+            'code'             => 'required|string|max:20',
+            'category'         => 'required|string',
+            'requirement_type' => 'required|in:mandatory,conditional,optional',
+            'billing_type'     => 'required|in:recurring,annual_one_time,admission_only',
+            'default_amount'   => 'required|numeric|min:0',
+            'description'      => 'nullable|string|max:255',
+        ]);
+
+        $code = strtoupper(trim($request->code));
+        $existing = FeeComponent::where('school_id', $schoolId)->where('code', $code)->first();
+        if ($existing) {
+            return back()->with('flash_danger', "A component with code '{$code}' already exists.");
+        }
+
+        FeeComponent::create([
+            'school_id'        => $schoolId,
+            'name'             => trim($request->name),
+            'code'             => $code,
+            'category'         => trim($request->category),
+            'requirement_type' => $request->requirement_type,
+            'billing_type'     => $request->billing_type,
+            'default_amount'   => (float) $request->default_amount,
+            'is_active'        => true,
+            'description'      => $request->description,
+        ]);
+
+        return back()->with('flash_success', "Custom fee component '{$request->name}' added successfully.");
     }
 }

@@ -106,9 +106,10 @@ class WhatsAppMetaByokAndDunningTest extends TestCase
             'code' => 'STU-' . Str::random(6),
         ]);
 
+        $classType = \App\Models\ClassType::firstOrCreate(['code' => 'SEC'], ['name' => 'Secondary']);
         $classA = MyClass::create([
             'name' => 'Grade 10-A',
-            'class_type_id' => 1,
+            'class_type_id' => $classType->id,
             'school_id' => $this->schoolA->id,
         ]);
 
@@ -436,9 +437,10 @@ class WhatsAppMetaByokAndDunningTest extends TestCase
     public function test_strict_multi_tenant_isolation_on_whatsapp_dispatch()
     {
         // Student in School B
+        $classType = \App\Models\ClassType::firstOrCreate(['code' => 'SEC'], ['name' => 'Secondary']);
         $classB = MyClass::create([
             'name' => 'Class 8-B',
-            'class_type_id' => 1,
+            'class_type_id' => $classType->id,
             'school_id' => $this->schoolB->id,
         ]);
 

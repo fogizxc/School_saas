@@ -33,10 +33,16 @@ class PaymentRecord extends Eloquent
         'reminder_stage_3_sent_at',
         'reminder_stage_7_sent_at',
         'reminder_stage_9_sent_at',
+        'fee_structure_instalment_id',
+        'contact_routed_to',
+        'contact_recipient_phone',
+        'notification_status',
+        'notification_sent_at',
     ];
 
     protected $casts = [
         'due_date' => 'date',
+        'notification_sent_at' => 'datetime',
         'reminder_stage_0_sent_at' => 'datetime',
         'reminder_stage_3_sent_at' => 'datetime',
         'reminder_stage_7_sent_at' => 'datetime',
@@ -72,6 +78,11 @@ class PaymentRecord extends Eloquent
     {
         $base = $this->payment ? (float) $this->payment->amount : 0;
         return max(0, $base - (float) $this->concession_amount + (float) $this->late_fee_amount);
+    }
+
+    public function fee_structure_instalment()
+    {
+        return $this->belongsTo(FeeStructureInstalment::class, 'fee_structure_instalment_id');
     }
 
     /**

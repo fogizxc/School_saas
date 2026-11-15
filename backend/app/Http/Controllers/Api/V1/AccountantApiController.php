@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Helpers\Qs;
+use App\Models\ClassFeeStructure;
+use App\Models\FeeStructureInstalment;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\Receipt;
 use App\Models\StudentRecord;
+use App\Services\Fees\BursarFeePublishingService;
 use App\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -174,6 +177,120 @@ class AccountantApiController extends Controller
         return response()->json([
             'ok'      => true,
             'message' => "Fee obligations successfully rolled over from {$request->from_session} to {$request->to_session}.",
+        ]);
+    }
+
+    /**
+     * GET /api/v1/accountant/fee-structures
+     * Bursar views published class fee structures ready for term payment publishing.
+     */
+    public function getPublishedFeeStructures(Request $request): JsonResponse
+    {
+        $schoolId = $request->user()->school_id;
+        $year = $request->query('year', '2026-2027');
+
+        $structures = ClassFeeStructure::where('school_id', $schoolId)
+            ->where('status', 'published')
+            ->where('year', $year)
+            ->with(['my_class', 'instalments', 'publisher:id,name'])
+            ->get();
+
+        return response()->json([
+            'ok'   => true,
+            'data' => $structures,
+        ]);
+    }
+
+    /**
+     * GET /api/v1/accountant/fee-structures/{id}/instalments
+     */
+    public function getInstalments(Request $request, $structureId): JsonResponse
+    {
+        $schoolId = $request->user()->school_id;
+        $structure = ClassFeeStructure::where('school_id', $schoolId)->findOrFail($structureId);
+
+        $instalments = $structure->instalments()->with(['publisher:id,name', 'payment'])->get();
+
+        return response()->json([
+            'ok'   => true,
+            'data' => [
+                'structure'   => $structure,
+                'instalments' => $instalments,
+            ],
+        ]);
+    }
+
+    /**
+     * POST /api/v1/accountant/fee-instalments/{id}/publish
+     * Bursar publishes an individual term instalment for payment:
+     * - Generates student payables.
+     * - Applies Father-First contact routing.
+     * - Dispatches automated notifications.
+     */
+    public function publishInstalment(Request $request, $instalmentId, BursarFeePublishingService $publishingService): JsonResponse
+    {
+        $schoolId = $request->user()->school_id;
+        $instalment = FeeStructureInstalment::whereHas('structure', function ($q) use ($schoolId) {
+            $q->where('school_id', $schoolId);
+        })->findOrFail($instalmentId);
+
+        $validator = Validator::make($request->all(), [
+            'due_date'              => 'required|date|after_or_equal:today',
+            'grace_period_days'     => 'nullable|integer|min:0|max:60',
+            'late_fee_daily_amount' => 'nullable|numeric|min:0',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        try {
+            $result = $publishingService->publishTerm(
+                $instalment,
+                $request->user()->id,
+                $request->only(['due_date', 'grace_period_days', 'late_fee_daily_amount'])
+            );
+
+            return response()->json([
+                'ok'      => true,
+                'message' => "{$instalment->title} for {$result['class_name']} successfully published for payment. {$result['students_billed']} students billed, {$result['notifications_sent']} WhatsApp notifications dispatched.",
+                'data'    => $result,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Failed to publish fee instalment: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * GET /api/v1/accountant/fee-instalments/{id}/exceptions
+     * Missing parent contact exception report for Bursar audit.
+     */
+    public function getInstalmentExceptions(Request $request, $instalmentId): JsonResponse
+    {
+        $schoolId = $request->user()->school_id;
+        $instalment = FeeStructureInstalment::whereHas('structure', function ($q) use ($schoolId) {
+            $q->where('school_id', $schoolId);
+        })->findOrFail($instalmentId);
+
+        $exceptions = PaymentRecord::where('fee_structure_instalment_id', $instalment->id)
+            ->where('notification_status', 'skipped_no_contact')
+            ->with(['student:id,name,phone,email'])
+            ->get();
+
+        return response()->json([
+            'ok'   => true,
+            'data' => [
+                'instalment' => $instalment,
+                'count'      => $exceptions->count(),
+                'records'    => $exceptions,
+            ],
         ]);
     }
 }

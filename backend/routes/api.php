@@ -103,6 +103,24 @@ Route::prefix('v1')->group(function () {
             Route::post('whatsapp-test', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'testWhatsappPing']);
             Route::get('subscription', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'subscription']);
             Route::get('audit-ledger', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'auditLedger']);
+
+            // Classes & Sections (Strictly School Owner Authority)
+            Route::post('classes', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'storeClass']);
+            Route::post('sections', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'storeSection']);
+
+            // Fee Components Catalog & Custom Components
+            Route::get('fee-components', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'getFeeComponents']);
+            Route::post('fee-components', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'storeFeeComponent']);
+            Route::put('fee-components/{id}', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'updateFeeComponent']);
+            Route::delete('fee-components/{id}', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'deleteFeeComponent']);
+
+            // Class Fee Structure Builder & Dynamic Instalment Engine
+            Route::get('fee-structures', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'getFeeStructures']);
+            Route::get('fee-structures/{class_id}', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'getFeeStructure']);
+            Route::post('fee-structures/preview', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'previewFeeCalculation']);
+            Route::post('fee-structures/draft', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'saveDraftFeeStructure']);
+            Route::post('fee-structures/publish', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'publishFeeStructure']);
+            Route::post('fee-structures/clone', [App\Http\Controllers\Api\V1\SchoolOwnerApiController::class, 'cloneFeeStructure']);
         });
 
         // ─────────────────────────────────────────────────────────────────────
@@ -141,6 +159,12 @@ Route::prefix('v1')->group(function () {
             Route::post('record-payment', [App\Http\Controllers\Api\V1\AccountantApiController::class, 'recordPayment']);
             Route::get('defaulters', [App\Http\Controllers\Api\V1\AccountantApiController::class, 'defaulters']);
             Route::post('rollover', [App\Http\Controllers\Api\V1\AccountantApiController::class, 'executeRollover']);
+
+            // Bursar Fee Publishing & Term Activation
+            Route::get('fee-structures', [App\Http\Controllers\Api\V1\AccountantApiController::class, 'getPublishedFeeStructures']);
+            Route::get('fee-structures/{id}/instalments', [App\Http\Controllers\Api\V1\AccountantApiController::class, 'getInstalments']);
+            Route::post('fee-instalments/{id}/publish', [App\Http\Controllers\Api\V1\AccountantApiController::class, 'publishInstalment']);
+            Route::get('fee-instalments/{id}/exceptions', [App\Http\Controllers\Api\V1\AccountantApiController::class, 'getInstalmentExceptions']);
         });
 
         // ─────────────────────────────────────────────────────────────────────
@@ -178,6 +202,7 @@ Route::prefix('v1')->group(function () {
             Route::get('children', [App\Http\Controllers\Api\V1\ParentApiController::class, 'children']);
             Route::get('children/{child_id}/grades', [App\Http\Controllers\Api\V1\ParentApiController::class, 'childGrades']);
             Route::get('children/{child_id}/fees', [App\Http\Controllers\Api\V1\ParentApiController::class, 'childFees']);
+            Route::get('children/{child_id}/fee-instalments', [App\Http\Controllers\Api\V1\ParentApiController::class, 'childFeeInstalments']);
         });
 
         // ─────────────────────────────────────────────────────────────────────
@@ -185,7 +210,7 @@ Route::prefix('v1')->group(function () {
         // ─────────────────────────────────────────────────────────────────────
         Route::prefix('academic')->group(function () {
             Route::get('classes', [App\Http\Controllers\Api\V1\AcademicApiController::class, 'classes']);
-            Route::post('classes', [App\Http\Controllers\Api\V1\AcademicApiController::class, 'storeClass'])->middleware('teamSA');
+            Route::post('classes', [App\Http\Controllers\Api\V1\AcademicApiController::class, 'storeClass'])->middleware('school_owner');
             Route::get('sections', [App\Http\Controllers\Api\V1\AcademicApiController::class, 'sections']);
             Route::get('subjects', [App\Http\Controllers\Api\V1\AcademicApiController::class, 'subjects']);
             Route::post('subjects', [App\Http\Controllers\Api\V1\AcademicApiController::class, 'storeSubject'])->middleware('teamSA');

@@ -30,11 +30,13 @@
                         <i class="icon-list mr-1"></i> Configured Classes ({{ $my_classes->count() }})
                     </a>
                 </li>
+                @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
                 <li class="nav-item">
                     <a href="#new-class" class="nav-link" data-toggle="tab">
                         <i class="icon-plus2 mr-1"></i> Create New Class
                     </a>
                 </li>
+                @endif
             </ul>
 
             <div class="tab-content">
@@ -78,12 +80,10 @@
                                     </td>
                                     <td class="text-right">
                                         <div class="d-inline-flex align-items-center">
-                                            @if(Qs::userIsTeamSA())
+                                            @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
                                                 <a href="{{ route('classes.edit', $c->id) }}" class="btn btn-xs btn-outline-lumora mr-1" title="Edit Class">
                                                     <i class="icon-pencil"></i>
                                                 </a>
-                                            @endif
-                                            @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
                                                 <a id="{{ $c->id }}" onclick="confirmDelete(this.id)" href="#" class="btn btn-xs btn-outline-danger" title="Delete Class">
                                                     <i class="icon-trash"></i>
                                                 </a>
@@ -99,6 +99,7 @@
                     @endif
                 </div>
 
+                @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
                 <div class="tab-pane fade" id="new-class">
                     <div class="row">
                         <div class="col-md-12">
@@ -143,6 +144,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
             </div>
         </div>
     </div>

@@ -136,6 +136,82 @@ class WhatsAppNotificationService
     }
 
     /**
+     * Dispatch automated WhatsApp notification when Bursar publishes a term instalment.
+     * Follows strict Father-First contact routing with Mother-fallback.
+     * Formats official school notice with component breakdown, due date, and instructions to pay in parent portal.
+     */
+    public static function queueFeeInstalmentPublishedNotification(
+        PaymentRecord $pr,
+        \App\Models\FeeStructureInstalment $instalment,
+        array $contactInfo,
+        float $totalPayable
+    ): ?WhatsAppNotification {
+        return TenantContext::runAsPlatform(function () use ($pr, $instalment, $contactInfo, $totalPayable) {
+            $school = self::resolveSchool($pr->school_id);
+            $schoolName = $school ? $school->name : 'Lumora Institution';
+
+            $student = $pr->student ?: \App\User::find($pr->student_id);
+            $studentRecord = StudentRecord::withoutGlobalScopes()
+                ->where('user_id', $pr->student_id)
+                ->with(['my_parent', 'my_class'])
+                ->first();
+
+            $recipientPhone = $contactInfo['phone'] ?? ($studentRecord?->father_phone ?: ($studentRecord?->mother_phone ?: '919876543210'));
+            $recipientName = $contactInfo['recipient_name'] ?? 'Parent / Guardian';
+
+            $studentName = $student?->name ?: 'Student';
+            $admNo = $studentRecord?->adm_no ?: 'N/A';
+            $className = $studentRecord?->my_class?->name ?: 'Class';
+            $termTitle = $instalment->title ?: 'Term Fee';
+            $dueDateFormatted = $instalment->due_date ? Carbon::parse($instalment->due_date)->format('d M Y') : 'As Scheduled';
+            $lateFeeDaily = number_format($instalment->late_fee_daily_amount ?: ($school->daily_late_fine ?? 100.00), 2);
+            $recurringAmt = number_format($instalment->recurring_amount, 2);
+            $annualAmt = number_format($instalment->annual_amount, 2);
+            $payableFormatted = number_format($totalPayable, 2);
+
+            $breakdown = "• Recurring Tuition & Levies: ₹{$recurringAmt}\n";
+            if ((float) $instalment->annual_amount > 0) {
+                $breakdown .= "• Annual Institutional & Facility Charges: ₹{$annualAmt}\n";
+            }
+            $breakdown .= "• Total Net Payable: ₹{$payableFormatted}\n";
+
+            $body = "🏛️ *{$schoolName}*\n"
+                  . "*OFFICIAL NOTICE — {$termTitle} FEE SCHEDULE PUBLISHED*\n"
+                  . "──────────────────────────────\n"
+                  . "Dear *{$recipientName}*,\n\n"
+                  . "The school bursary has published the fee schedule for your ward:\n\n"
+                  . "• *Student:* {$studentName} (Adm: {$admNo})\n"
+                  . "• *Class:* {$className}\n"
+                  . "• *Academic Term:* {$termTitle}\n"
+                  . "• *Due Date:* {$dueDateFormatted}\n\n"
+                  . "*Fee Breakdown:*\n"
+                  . $breakdown . "\n"
+                  . "*Payment Instructions:*\n"
+                  . "To complete payment securely, please log in to your *Lumora Parent Application*. Payment status and digital receipt will update immediately upon approval.\n\n"
+                  . "*Late Surcharge Notice:*\n"
+                  . "An automated late surcharge of ₹{$lateFeeDaily} per day applies to delayed submissions after the scheduled grace period.\n"
+                  . "──────────────────────────────\n"
+                  . "*Office of the Bursar*\n"
+                  . "*{$schoolName}*";
+
+            $notification = WhatsAppNotification::create([
+                'school_id' => $school?->id ?: $pr->school_id,
+                'user_id' => $studentRecord?->my_parent_id ?: ($student?->id),
+                'recipient_phone' => self::normalizePhoneNumber($recipientPhone),
+                'recipient_name' => $recipientName,
+                'template_name' => 'fee_instalment_published',
+                'message_body' => $body,
+                'status' => 'queued',
+                'attempts' => 0,
+            ]);
+
+            self::dispatch($notification);
+
+            return $notification;
+        });
+    }
+
+    /**
      * Dispatch an automated 4-Stage Dunning fee reminder notification.
      * Stage 0: Day 0 (Due Date)
      * Stage 3: Day +3

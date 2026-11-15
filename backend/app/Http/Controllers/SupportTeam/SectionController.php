@@ -15,8 +15,8 @@ class SectionController extends Controller
 
     public function __construct(MyClassRepo $my_class, UserRepo $user)
     {
-        $this->middleware('teamSA', ['except' => ['destroy',] ]);
-        $this->middleware('school_owner', ['only' => ['destroy',] ]);
+        $this->middleware('teamSA', ['only' => ['index', 'show']]);
+        $this->middleware('school_owner', ['except' => ['index', 'show']]);
 
         $this->my_class = $my_class;
         $this->user = $user;

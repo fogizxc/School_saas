@@ -211,6 +211,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="{{ route('owner.fee_structures') }}" class="nav-link {{ Route::is('owner.fee_structures*') ? 'active' : '' }}" data-title="Fee Structure Builder">
+                            <i class="icon-calculator2"></i>
+                            <span>Fee Structure Builder</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="{{ route('owner.audit_ledger') }}" class="nav-link {{ Route::is('owner.audit_ledger') ? 'active' : '' }}" data-title="Bursar Audit Ledger">
                             <i class="icon-shield-check"></i>
                             <span>Bursar Audit Ledger</span>
@@ -834,6 +840,12 @@
                             @if($pendingVerifCount > 0)
                                 <span class="badge badge-warning ml-auto px-1 font-weight-bold" style="font-size: 10px; background: #D5AF62; color: #10223D;">{{ $pendingVerifCount }}</span>
                             @endif
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('accountant.fee_publishing') }}" class="nav-link {{ Route::is('accountant.fee_publishing*') ? 'active' : '' }}" data-title="Term Fee Publishing">
+                            <i class="icon-paperplane"></i>
+                            <span>Term Fee Publishing</span>
                         </a>
                     </li>
                     <li class="nav-item">
