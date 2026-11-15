@@ -120,7 +120,7 @@ class PrincipalPanelTest extends TestCase
     }
 
     /** @test */
-    public function principal_cockpit_pages_are_accessible_by_leadership()
+    public function test_principal_cockpit_pages_are_accessible_by_leadership()
     {
         $this->actingAs($this->principal);
 
@@ -142,7 +142,7 @@ class PrincipalPanelTest extends TestCase
     }
 
     /** @test */
-    public function principal_announcement_broadcast_is_reflected_across_segmented_portals()
+    public function test_principal_announcement_broadcast_is_reflected_across_segmented_portals()
     {
         $this->actingAs($this->principal);
 
@@ -174,7 +174,7 @@ class PrincipalPanelTest extends TestCase
     }
 
     /** @test */
-    public function principal_can_toggle_term_result_release_gate()
+    public function test_principal_can_toggle_term_result_release_gate()
     {
         $this->actingAs($this->principal);
 
@@ -208,7 +208,7 @@ class PrincipalPanelTest extends TestCase
     }
 
     /** @test */
-    public function principal_can_award_golden_seal_honor_roll()
+    public function test_principal_can_award_golden_seal_honor_roll()
     {
         $this->actingAs($this->principal);
 
@@ -230,7 +230,7 @@ class PrincipalPanelTest extends TestCase
     }
 
     /** @test */
-    public function teacher_can_request_leave_and_principal_authorizes_with_substitute()
+    public function test_teacher_can_request_leave_and_principal_authorizes_with_substitute()
     {
         $this->actingAs($this->teacher);
 
@@ -266,7 +266,7 @@ class PrincipalPanelTest extends TestCase
     }
 
     /** @test */
-    public function principal_can_authorize_and_reject_fee_concessions_with_audit_trail()
+    public function test_principal_can_authorize_and_reject_fee_concessions_with_audit_trail()
     {
         // Set up payment & payment record with pending concession
         $payment = Payment::create([

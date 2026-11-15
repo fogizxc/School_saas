@@ -71,7 +71,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     }
 
     /** @test */
-    public function it_calculates_full_one_percent_to_software_owner_when_no_cofounder_is_present()
+    public function test_it_calculates_full_one_percent_to_software_owner_when_no_cofounder_is_present()
     {
         // Ensure no cofounder is active
         GatewayPaymentService::saveMasterConfig([
@@ -100,7 +100,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     }
 
     /** @test */
-    public function it_splits_platform_commission_fifty_fifty_when_cofounder_is_configured()
+    public function test_it_splits_platform_commission_fifty_fifty_when_cofounder_is_configured()
     {
         // Software Owner configures Co-Founder
         GatewayPaymentService::saveMasterConfig([
@@ -136,7 +136,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     }
 
     /** @test */
-    public function it_guarantees_strict_multi_school_routing_isolation()
+    public function test_it_guarantees_strict_multi_school_routing_isolation()
     {
         // Calculate for School A
         $splitsA = GatewayPaymentService::calculateSplits(5000.00, $this->schoolA);
@@ -153,7 +153,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     }
 
     /** @test */
-    public function it_creates_gateway_order_and_reconciles_with_split_accounting_records()
+    public function test_it_creates_gateway_order_and_reconciles_with_split_accounting_records()
     {
         // 1. Setup Payment and PaymentRecord
         $payment = Payment::create([
@@ -207,7 +207,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     }
 
     /** @test */
-    public function school_owner_can_update_their_own_banking_credentials_only()
+    public function test_school_owner_can_update_their_own_banking_credentials_only()
     {
         $this->actingAs($this->schoolOwnerA);
 
@@ -228,7 +228,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     }
 
     /** @test */
-    public function it_blocks_path_traversal_attempts_in_document_storage()
+    public function test_it_blocks_path_traversal_attempts_in_document_storage()
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Directory traversal detected');
@@ -237,7 +237,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     }
 
     /** @test */
-    public function it_sanitizes_crlf_header_injection_in_download_filename()
+    public function test_it_sanitizes_crlf_header_injection_in_download_filename()
     {
         \Illuminate\Support\Facades\Storage::fake('documents');
 
@@ -257,7 +257,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     }
 
     /** @test */
-    public function it_blocks_unassigned_user_from_updating_school_payment_settings()
+    public function test_it_blocks_unassigned_user_from_updating_school_payment_settings()
     {
         $unassignedUser = User::create([
             'name' => 'Rogue User',
@@ -281,7 +281,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     }
 
     /** @test */
-    public function it_rejects_invalid_indian_ifsc_code_formats()
+    public function test_it_rejects_invalid_indian_ifsc_code_formats()
     {
         $this->actingAs($this->schoolOwnerA);
 

@@ -17,7 +17,7 @@ class DocumentStorageServiceTest extends TestCase
     }
 
     /** @test */
-    public function it_stores_and_hashes_pdf_in_object_storage()
+    public function test_it_stores_and_hashes_pdf_in_object_storage()
     {
         $dummyPdfContent = "%PDF-1.4 ... binary test content ... %%EOF";
         $path = "schools/1/receipts/test_receipt_001.pdf";
@@ -31,7 +31,7 @@ class DocumentStorageServiceTest extends TestCase
     }
 
     /** @test */
-    public function it_serves_or_generates_with_caching_in_object_storage()
+    public function test_it_serves_or_generates_with_caching_in_object_storage()
     {
         $path = "schools/1/marksheets/student_42_annual.pdf";
         $downloadName = "Official_Marksheet_Test.pdf";
@@ -55,7 +55,7 @@ class DocumentStorageServiceTest extends TestCase
     }
 
     /** @test */
-    public function it_invalidates_cached_pdf_on_demand()
+    public function test_it_invalidates_cached_pdf_on_demand()
     {
         $path = "schools/1/marksheets/to_be_invalidated.pdf";
         DocumentStorageService::putPdf($path, "sample content");

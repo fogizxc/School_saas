@@ -98,7 +98,7 @@ class ProductionNinePortalSmokeTest extends TestCase
     }
 
     /** @test */
-    public function portal_1_software_owner_smoke_verification()
+    public function test_portal_1_software_owner_smoke_verification()
     {
         $response = $this->actingAs($this->softwareOwner)->get('/software-owner/dashboard');
         $response->assertStatus(200);
@@ -110,7 +110,7 @@ class ProductionNinePortalSmokeTest extends TestCase
     }
 
     /** @test */
-    public function portal_2_account_manager_smoke_verification()
+    public function test_portal_2_account_manager_smoke_verification()
     {
         $response = $this->actingAs($this->accountManager)->get('/account-manager/dashboard');
         $response->assertStatus(200);
@@ -118,7 +118,7 @@ class ProductionNinePortalSmokeTest extends TestCase
     }
 
     /** @test */
-    public function portal_3_school_owner_smoke_verification()
+    public function test_portal_3_school_owner_smoke_verification()
     {
         $response = $this->actingAs($this->schoolOwner)->get('/owner/dashboard');
         $response->assertStatus(200);
@@ -126,7 +126,7 @@ class ProductionNinePortalSmokeTest extends TestCase
     }
 
     /** @test */
-    public function portal_4_principal_smoke_verification()
+    public function test_portal_4_principal_smoke_verification()
     {
         $response = $this->actingAs($this->principal)->get('/principal/dashboard');
         $response->assertStatus(200);
@@ -134,7 +134,7 @@ class ProductionNinePortalSmokeTest extends TestCase
     }
 
     /** @test */
-    public function portal_5_teacher_smoke_verification()
+    public function test_portal_5_teacher_smoke_verification()
     {
         $response = $this->actingAs($this->teacher)->get('/teacher/dashboard');
         $response->assertStatus(200);
@@ -142,7 +142,7 @@ class ProductionNinePortalSmokeTest extends TestCase
     }
 
     /** @test */
-    public function portal_6_accountant_smoke_verification()
+    public function test_portal_6_accountant_smoke_verification()
     {
         $response = $this->actingAs($this->accountant)->get('/accountant/dashboard');
         $response->assertStatus(200);
@@ -150,7 +150,7 @@ class ProductionNinePortalSmokeTest extends TestCase
     }
 
     /** @test */
-    public function portal_7_librarian_smoke_verification()
+    public function test_portal_7_librarian_smoke_verification()
     {
         $response = $this->actingAs($this->librarian)->get('/librarian/dashboard');
         $response->assertStatus(200);
@@ -158,7 +158,7 @@ class ProductionNinePortalSmokeTest extends TestCase
     }
 
     /** @test */
-    public function portal_8_student_smoke_verification()
+    public function test_portal_8_student_smoke_verification()
     {
         $response = $this->actingAs($this->student)->get('/student/dashboard');
         $response->assertStatus(200);
@@ -166,7 +166,7 @@ class ProductionNinePortalSmokeTest extends TestCase
     }
 
     /** @test */
-    public function portal_9_parent_smoke_verification()
+    public function test_portal_9_parent_smoke_verification()
     {
         $response = $this->actingAs($this->parent)->get('/parent/dashboard');
         $response->assertStatus(200);
@@ -174,7 +174,7 @@ class ProductionNinePortalSmokeTest extends TestCase
     }
 
     /** @test */
-    public function authentication_and_logout_cycle_invalidates_session()
+    public function test_authentication_and_logout_cycle_invalidates_session()
     {
         $response = $this->actingAs($this->principal)->get('/logout');
         $response->assertRedirect('/');

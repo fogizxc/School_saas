@@ -7,7 +7,7 @@ use Tests\TestCase;
 class ProductionHealthAndObservabilityTest extends TestCase
 {
     /** @test */
-    public function liveness_probe_returns_http_200()
+    public function test_liveness_probe_returns_http_200()
     {
         $response = $this->get('/health/live');
 
@@ -20,7 +20,7 @@ class ProductionHealthAndObservabilityTest extends TestCase
     }
 
     /** @test */
-    public function readiness_probe_validates_dependencies()
+    public function test_readiness_probe_validates_dependencies()
     {
         $response = $this->get('/health/ready');
 
@@ -36,7 +36,7 @@ class ProductionHealthAndObservabilityTest extends TestCase
     }
 
     /** @test */
-    public function detailed_health_status_endpoint_returns_json()
+    public function test_detailed_health_status_endpoint_returns_json()
     {
         $response = $this->get('/health');
 
@@ -57,7 +57,7 @@ class ProductionHealthAndObservabilityTest extends TestCase
     }
 
     /** @test */
-    public function prometheus_metrics_endpoint_exports_telemetry()
+    public function test_prometheus_metrics_endpoint_exports_telemetry()
     {
         $response = $this->get('/health/metrics');
 
@@ -70,7 +70,7 @@ class ProductionHealthAndObservabilityTest extends TestCase
     }
 
     /** @test */
-    public function telemetry_endpoints_reject_unauthorized_external_ip_without_token()
+    public function test_telemetry_endpoints_reject_unauthorized_external_ip_without_token()
     {
         // Simulate untrusted external public IP
         $response = $this->withServerVariables([
@@ -94,7 +94,7 @@ class ProductionHealthAndObservabilityTest extends TestCase
     }
 
     /** @test */
-    public function request_correlation_id_propagates_incoming_header()
+    public function test_request_correlation_id_propagates_incoming_header()
     {
         $customId = 'req-trace-999-prod-audit';
         $response = $this->withHeaders([
@@ -106,7 +106,7 @@ class ProductionHealthAndObservabilityTest extends TestCase
     }
 
     /** @test */
-    public function cloudflare_cf_ray_header_used_as_correlation_id_when_x_request_id_missing()
+    public function test_cloudflare_cf_ray_header_used_as_correlation_id_when_x_request_id_missing()
     {
         $cfRay = '8e27c1a8bf901234-BOM';
         $response = $this->withHeaders([
