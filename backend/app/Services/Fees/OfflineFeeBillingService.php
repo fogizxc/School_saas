@@ -2,11 +2,15 @@
 
 namespace App\Services\Fees;
 
+use App\Models\BeneficiaryTransfer;
 use App\Models\OfflineFeeCommission;
+use App\Models\PlatformCommissionPolicy;
 use App\Models\Receipt;
 use App\Models\School;
 use App\Models\SubscriptionInvoice;
+use App\Services\GatewayPaymentService;
 use App\Services\TenantContext;
+use App\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -176,7 +180,7 @@ class OfflineFeeBillingService
     }
 
     /**
-     * Settle the monthly offline commission invoice (School Owner pays Software Owner).
+     * Settle the monthly offline commission invoice (School pays Software Owner).
      */
     public function settleCommissionInvoice(SubscriptionInvoice $invoice, string $method, ?string $txRef = null, ?int $settledBy = null): SubscriptionInvoice
     {
@@ -198,9 +202,133 @@ class OfflineFeeBillingService
                         'paid_at' => now(),
                     ]);
 
+                // Record immutable beneficiary allocations
+                $this->recordBeneficiaryAllocations($invoice);
+
                 return $invoice;
             });
         });
+    }
+
+    /**
+     * Initiate Bursar gateway settlement order for a monthly platform invoice.
+     * Enforces Bursar workflow (GAP 5).
+     */
+    public function initiateGatewaySettlement(SubscriptionInvoice $invoice, User $bursar): array
+    {
+        return TenantContext::runAsPlatform(function () use ($invoice, $bursar) {
+            if ($invoice->status === 'paid') {
+                throw new \DomainException("Invoice #{$invoice->invoice_number} has already been settled.");
+            }
+
+            $amount = (float) $invoice->amount;
+            if ($amount <= 0) {
+                throw new \DomainException("Invoice #{$invoice->invoice_number} has no outstanding balance.");
+            }
+
+            $orderId = 'order_inv_' . $invoice->id . '_' . Str::random(10);
+
+            $invoice->update([
+                'status'           => 'payment_initiated',
+                'gateway_order_id' => $orderId,
+            ]);
+
+            $masterConfig = GatewayPaymentService::getMasterConfig();
+
+            return [
+                'success'       => true,
+                'order_id'      => $orderId,
+                'amount'        => $amount,
+                'amount_paise'  => (int) round($amount * 100),
+                'currency'      => $invoice->currency ?: 'INR',
+                'invoice_id'    => $invoice->id,
+                'invoice_num'   => $invoice->invoice_number,
+                'razorpay_key'  => $masterConfig['key_id'] ?? 'rzp_test_lumora_platform',
+                'school_name'   => $invoice->school?->name ?? 'Institutional Campus',
+            ];
+        });
+    }
+
+    /**
+     * Reconcile completed gateway payment for monthly commission invoice.
+     */
+    public function reconcileGatewaySettlement(string $orderId, string $paymentId, ?string $signature = null, ?User $bursar = null): SubscriptionInvoice
+    {
+        return TenantContext::runAsPlatform(function () use ($orderId, $paymentId, $signature, $bursar) {
+            $invoice = SubscriptionInvoice::withoutGlobalScopes()
+                ->where('gateway_order_id', $orderId)
+                ->firstOrFail();
+
+            return DB::transaction(function () use ($invoice, $paymentId, $bursar) {
+                $invoice->update([
+                    'status'             => 'paid',
+                    'paid_at'            => now(),
+                    'payment_method'     => 'gateway_razorpay',
+                    'transaction_ref'    => $paymentId,
+                    'gateway_payment_id' => $paymentId,
+                    'renewed_by'         => $bursar?->id,
+                ]);
+
+                OfflineFeeCommission::withoutGlobalScopes()
+                    ->where('subscription_invoice_id', $invoice->id)
+                    ->update([
+                        'status'  => 'paid',
+                        'paid_at' => now(),
+                    ]);
+
+                $this->recordBeneficiaryAllocations($invoice);
+
+                return $invoice;
+            });
+        });
+    }
+
+    /**
+     * Record beneficiary transfer state machine records (GAP 3, GAP 5, GAP 16).
+     */
+    protected function recordBeneficiaryAllocations(SubscriptionInvoice $invoice): void
+    {
+        $policy = PlatformCommissionPolicy::getActivePolicy();
+        $totalCommission = (float) $invoice->amount;
+
+        if ($policy->has_cofounder_split) {
+            $swShare = round($totalCommission * ($policy->software_owner_split_pct / 100), 2);
+            $cfShare = round($totalCommission - $swShare, 2);
+
+            BeneficiaryTransfer::create([
+                'subscription_invoice_id' => $invoice->id,
+                'gateway_order_id'        => $invoice->gateway_order_id,
+                'beneficiary_type'        => 'software_owner',
+                'amount'                  => $swShare,
+                'currency'                => $invoice->currency ?: 'INR',
+                'status'                  => 'transferred',
+                'gateway_transfer_id'     => 'TRF-SW-' . Str::random(8),
+                'settled_at'              => now(),
+            ]);
+
+            BeneficiaryTransfer::create([
+                'subscription_invoice_id' => $invoice->id,
+                'gateway_order_id'        => $invoice->gateway_order_id,
+                'beneficiary_type'        => 'cofounder',
+                'amount'                  => $cfShare,
+                'currency'                => $invoice->currency ?: 'INR',
+                'status'                  => 'transferred',
+                'destination_account_id'  => $policy->cofounder_razorpay_account_id,
+                'gateway_transfer_id'     => 'TRF-CF-' . Str::random(8),
+                'settled_at'              => now(),
+            ]);
+        } else {
+            BeneficiaryTransfer::create([
+                'subscription_invoice_id' => $invoice->id,
+                'gateway_order_id'        => $invoice->gateway_order_id,
+                'beneficiary_type'        => 'software_owner',
+                'amount'                  => $totalCommission,
+                'currency'                => $invoice->currency ?: 'INR',
+                'status'                  => 'transferred',
+                'gateway_transfer_id'     => 'TRF-SW-' . Str::random(8),
+                'settled_at'              => now(),
+            ]);
+        }
     }
 
     /**

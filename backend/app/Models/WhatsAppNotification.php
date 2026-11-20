@@ -17,18 +17,28 @@ class WhatsAppNotification extends Eloquent
         'school_id',
         'receipt_id',
         'user_id',
+        'provider_message_id',
         'recipient_phone',
         'recipient_name',
         'template_name',
         'message_body',
         'status',
+        'delivery_status',
         'attempts',
         'error_message',
-        'sent_at'
+        'sent_at',
+        'accepted_at',
+        'delivered_at',
+        'read_at',
+        'failed_at',
     ];
 
     protected $casts = [
-        'sent_at' => 'datetime',
+        'sent_at'      => 'datetime',
+        'accepted_at'  => 'datetime',
+        'delivered_at' => 'datetime',
+        'read_at'      => 'datetime',
+        'failed_at'    => 'datetime',
     ];
 
     public function school()

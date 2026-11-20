@@ -10,7 +10,7 @@ class SubscriptionInvoice extends Model
     protected $fillable = [
         'school_id', 'invoice_number', 'invoice_type', 'plan', 'amount', 'currency',
         'offline_fee_collected', 'offline_commission_amount',
-        'status', 'payment_method', 'transaction_ref',
+        'status', 'payment_method', 'transaction_ref', 'gateway_order_id', 'gateway_payment_id',
         'billing_period_start', 'billing_period_end',
         'paid_at', 'renewed_by', 'notes',
     ];

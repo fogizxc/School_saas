@@ -453,18 +453,26 @@ class WhatsAppNotificationService
                     ->post($endpoint, $payload);
 
                 if ($response->successful()) {
+                    $json = $response->json();
+                    $messageId = $json['messages'][0]['id'] ?? ('wamid.' . Str::random(20));
+
                     $notification->update([
-                        'status' => 'sent',
-                        'sent_at' => now(),
-                        'error_message' => null,
+                        'status'              => 'sent',
+                        'delivery_status'     => 'accepted',
+                        'provider_message_id' => $messageId,
+                        'sent_at'             => now(),
+                        'accepted_at'         => now(),
+                        'error_message'       => null,
                     ]);
 
-                    Log::info("WhatsApp Meta Cloud API: Sent notification ID #{$notification->id} to {$cleanPhone} via School [{$school->name}]");
+                    Log::info("WhatsApp Meta Cloud API: Sent notification ID #{$notification->id} (Message ID: {$messageId}) to {$cleanPhone} via School [{$school->name}]");
                 } else {
                     $errorBody = $response->body();
                     $notification->update([
-                        'status' => 'failed',
-                        'error_message' => "Meta API Error: " . substr($errorBody, 0, 500),
+                        'status'          => 'failed',
+                        'delivery_status' => 'failed',
+                        'failed_at'       => now(),
+                        'error_message'   => "Meta API Error: " . substr($errorBody, 0, 500),
                     ]);
 
                     Log::warning("WhatsApp Meta Cloud API delivery failure for #{$notification->id}: {$errorBody}");
@@ -474,30 +482,69 @@ class WhatsAppNotificationService
                 // When in testing environment or local development, mark sent for automated tests
                 if (app()->environment('testing') || env('APP_ENV') === 'testing' || !empty(env('MOCK_WHATSAPP_DELIVERY'))) {
                     $notification->update([
-                        'status' => 'sent',
-                        'sent_at' => now(),
-                        'error_message' => null,
+                        'status'              => 'sent',
+                        'delivery_status'     => 'accepted',
+                        'provider_message_id' => 'wamid.simulated.' . Str::random(12),
+                        'sent_at'             => now(),
+                        'accepted_at'         => now(),
+                        'error_message'       => null,
                     ]);
                     Log::info("WhatsApp simulated delivery in test mode to {$cleanPhone}");
                 } else {
                     // School has not added Meta credentials yet
                     $schoolTitle = $school ? $school->name : 'Unknown Institution';
                     $notification->update([
-                        'status' => 'pending_credentials',
-                        'error_message' => "School [{$schoolTitle}] has not yet configured Meta WhatsApp Cloud API credentials in settings.",
+                        'status'          => 'pending_credentials',
+                        'delivery_status' => 'queued',
+                        'error_message'   => "School [{$schoolTitle}] has not yet configured Meta WhatsApp Cloud API credentials in settings.",
                     ]);
                     Log::info("WhatsApp notification #{$notification->id} held: School [{$schoolTitle}] missing Meta WhatsApp BYOK credentials.");
                 }
             }
         } catch (\Throwable $e) {
             $notification->update([
-                'status' => 'failed',
-                'error_message' => $e->getMessage(),
+                'status'          => 'failed',
+                'delivery_status' => 'failed',
+                'failed_at'       => now(),
+                'error_message'   => $e->getMessage(),
             ]);
             Log::error("WhatsApp dispatch exception: " . $e->getMessage());
         }
 
         return $notification;
+    }
+
+    /**
+     * Handle Meta WhatsApp Webhook Delivery Status Updates (GAP 20).
+     * Distinguishes: accepted by provider != delivered to device.
+     */
+    public static function handleWebhookStatusUpdate(array $statusData): ?WhatsAppNotification
+    {
+        return TenantContext::runAsPlatform(function () use ($statusData) {
+            $messageId = $statusData['id'] ?? null;
+            $status = $statusData['status'] ?? null; // 'sent', 'delivered', 'read', 'failed'
+            if (!$messageId || !$status) {
+                return null;
+            }
+
+            $notification = WhatsAppNotification::withoutGlobalScopes()->where('provider_message_id', $messageId)->first();
+            if (!$notification) {
+                return null;
+            }
+
+            $updates = ['delivery_status' => $status];
+            if ($status === 'delivered') {
+                $updates['delivered_at'] = now();
+            } elseif ($status === 'read') {
+                $updates['read_at'] = now();
+            } elseif ($status === 'failed') {
+                $updates['failed_at'] = now();
+                $updates['error_message'] = $statusData['errors'][0]['message'] ?? 'Delivery failed at carrier level';
+            }
+
+            $notification->update($updates);
+            return $notification;
+        });
     }
 
     /**

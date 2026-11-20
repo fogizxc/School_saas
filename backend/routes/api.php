@@ -34,6 +34,9 @@ Route::prefix('v1')->group(function () {
     // Payment Webhook (HMAC verified)
     Route::post('payments/webhook/{gateway}', [App\Http\Controllers\Api\V1\PaymentApiController::class, 'webhook']);
 
+    // Meta WhatsApp Cloud API Webhook (Verification & Delivery Callbacks - GAP 20)
+    Route::match(['get', 'post'], 'webhooks/meta-whatsapp', [App\Http\Controllers\Webhook\MetaWhatsAppWebhookController::class, 'handle']);
+
     // Production Health Checks
     Route::get('health/live', [App\Http\Controllers\HealthController::class, 'live']);
     Route::get('health/ready', [App\Http\Controllers\HealthController::class, 'ready']);

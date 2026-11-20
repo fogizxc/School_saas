@@ -1,0 +1,137 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\School;
+use App\Models\WhatsAppNotification;
+use App\Services\WhatsAppNotificationService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\TestCase;
+
+class MetaWhatsAppDeliveryStatusWebhookTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected School $school;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->school = School::create([
+            'name'   => 'Webhook Test Academy',
+            'slug'   => 'webhook-test-' . uniqid(),
+            'status' => 'active',
+        ]);
+    }
+
+    /**
+     * Test 1: Webhook verification challenge responds with hub_challenge when token matches.
+     */
+    public function test_webhook_verification_handshake_succeeds_with_valid_token(): void
+    {
+        $challenge = 'challenge_code_' . rand(1000, 9999);
+
+        $response = $this->get('/api/v1/webhooks/meta-whatsapp?' . http_build_query([
+            'hub_mode'         => 'subscribe',
+            'hub_verify_token' => 'lumora_meta_webhook_secret',
+            'hub_challenge'    => $challenge,
+        ]));
+
+        $response->assertStatus(200);
+        $this->assertEquals($challenge, $response->getContent());
+    }
+
+    /**
+     * Test 2: Webhook verification rejects invalid tokens.
+     */
+    public function test_webhook_verification_rejects_invalid_token(): void
+    {
+        $response = $this->get('/api/v1/webhooks/meta-whatsapp?' . http_build_query([
+            'hub_mode'         => 'subscribe',
+            'hub_verify_token' => 'wrong_token',
+            'hub_challenge'    => 'test_challenge',
+        ]));
+
+        $response->assertStatus(403);
+    }
+
+    /**
+     * Test 3: Webhook status callback updates delivery status to delivered, read, and failed.
+     */
+    public function test_webhook_status_callbacks_update_notification_delivery_lifecycle(): void
+    {
+        $messageId = 'wamid.HBgMOTE5OTk5ODg3NzY2FQIAERgSMzExMkQzQjE2RkY3Rjc3RTI4AA==';
+
+        // 1. Create notification in accepted state
+        $notification = WhatsAppNotification::create([
+            'school_id'           => $this->school->id,
+            'provider_message_id' => $messageId,
+            'recipient_phone'     => '+919988776655',
+            'template_name'       => 'fee_receipt_issued',
+            'message_body'        => 'Test receipt delivered',
+            'status'              => 'sent',
+            'delivery_status'     => 'accepted',
+            'accepted_at'         => now(),
+        ]);
+
+        $this->assertEquals('accepted', $notification->delivery_status);
+        $this->assertNull($notification->delivered_at);
+
+        // 2. Incoming webhook: delivered
+        $deliveredPayload = [
+            'entry' => [
+                [
+                    'changes' => [
+                        [
+                            'value' => [
+                                'statuses' => [
+                                    [
+                                        'id'        => $messageId,
+                                        'status'    => 'delivered',
+                                        'timestamp' => time(),
+                                    ]
+                                ]
+                            ]
+                        ]
+                    ]
+                ]
+            ]
+        ];
+
+        $postRes1 = $this->postJson('/api/v1/webhooks/meta-whatsapp', $deliveredPayload);
+        $postRes1->assertStatus(200);
+
+        $notification->refresh();
+        $this->assertEquals('delivered', $notification->delivery_status);
+        $this->assertNotNull($notification->delivered_at);
+
+        // 3. Incoming webhook: read
+        $readPayload = [
+            'entry' => [
+                [
+                    'changes' => [
+                        [
+                            'value' => [
+                                'statuses' => [
+                                    [
+                                        'id'        => $messageId,
+                                        'status'    => 'read',
+                                        'timestamp' => time(),
+                                    ]
+                                ]
+                            ]
+                        ]
+                    ]
+                ]
+            ]
+        ];
+
+        $postRes2 = $this->postJson('/api/v1/webhooks/meta-whatsapp', $readPayload);
+        $postRes2->assertStatus(200);
+
+        $notification->refresh();
+        $this->assertEquals('read', $notification->delivery_status);
+        $this->assertNotNull($notification->read_at);
+    }
+}

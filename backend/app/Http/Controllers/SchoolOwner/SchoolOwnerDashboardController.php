@@ -1436,4 +1436,38 @@ class SchoolOwnerDashboardController extends Controller
 
         return redirect()->back()->with('flash_success', "Offline fee commission invoice #{$invoice->invoice_number} settled successfully. Platform receipt recorded.");
     }
+
+    /**
+     * Authorize an escalated receipt reversal (GAP 7, GAP 16)
+     */
+    public function authorizeReversal(Request $request, $id, \App\Services\Fees\FinancialReversalService $reversalService)
+    {
+        [$user, $school] = $this->getOwnerContext();
+        $schoolId = $school ? $school->id : $user->school_id;
+
+        $receipt = \App\Models\Receipt::where('school_id', $schoolId)->findOrFail($id);
+
+        $reason = $request->input('reason', $receipt->reversal_request_reason ?: 'Authorized by School Owner');
+        $reversal = $reversalService->processReversal($receipt, $user, $reason);
+
+        return redirect()->back()->with('flash_success', "Receipt #{$receipt->receipt_no} reversal authorized and ledger adjusted. Reversal audit ID: {$reversal->id}.");
+    }
+
+    /**
+     * Reject an escalated receipt reversal (GAP 7, GAP 16)
+     */
+    public function rejectReversal(Request $request, $id)
+    {
+        [$user, $school] = $this->getOwnerContext();
+        $schoolId = $school ? $school->id : $user->school_id;
+
+        $receipt = \App\Models\Receipt::where('school_id', $schoolId)->findOrFail($id);
+
+        $receipt->update([
+            'reversal_requested' => 0,
+            'locked_reason'      => 'Reversal escalation rejected by School Owner on ' . now()->toIso8601String() . '. Receipt remains locked and valid.',
+        ]);
+
+        return redirect()->back()->with('flash_success', "Reversal request for Receipt #{$receipt->receipt_no} rejected. Receipt remains valid.");
+    }
 }

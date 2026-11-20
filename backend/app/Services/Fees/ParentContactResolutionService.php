@@ -24,6 +24,18 @@ class ParentContactResolutionService
      */
     public function resolveContact(StudentRecord $student): array
     {
+        // 0. Check Opt-Out Status
+        if (!empty($student->whatsapp_opt_out) || !empty($student->my_parent?->whatsapp_opt_out)) {
+            return [
+                'status'           => 'opted_out',
+                'routed_to'        => 'none',
+                'recipient_name'   => 'Opted Out Parent',
+                'phone'            => null,
+                'raw_phone'        => null,
+                'exception_reason' => 'Parent/Guardian has actively opted out of automated WhatsApp communications.',
+            ];
+        }
+
         // 1. Priority 1: Father Contact Resolution
         $fatherPhone = $this->sanitizePhone($student->father_phone);
         $fatherName = $student->father_name;

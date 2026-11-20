@@ -1255,4 +1255,62 @@ class AccountantController extends Controller
 
         return view('pages.accountant.fee_publishing.exceptions', compact('instalment', 'exceptions'));
     }
+
+    /**
+     * Bursar Platform Commission Desk (GAP 5)
+     */
+    public function platformCommission(Request $request)
+    {
+        $schoolId = Auth::user()->school_id ?: 1;
+        $month = $request->get('month', now()->format('Y-m'));
+
+        $billingService = app(\App\Services\Fees\OfflineFeeBillingService::class);
+        $accruals = $billingService->getSchoolMonthlyAccrual($schoolId, $month);
+
+        $historicalInvoices = \App\Models\SubscriptionInvoice::withoutGlobalScopes()
+            ->where('school_id', $schoolId)
+            ->where('invoice_type', 'offline_commission')
+            ->latest()
+            ->get();
+
+        return view('pages.accountant.platform_commission', compact('accruals', 'month', 'historicalInvoices'));
+    }
+
+    /**
+     * Bursar initiates gateway payment order for monthly 1% platform commission (GAP 5)
+     */
+    public function initiateCommissionSettlement(Request $request, $invoiceId)
+    {
+        $schoolId = Auth::user()->school_id ?: 1;
+        $invoice = \App\Models\SubscriptionInvoice::withoutGlobalScopes()
+            ->where('school_id', $schoolId)
+            ->where('id', $invoiceId)
+            ->firstOrFail();
+
+        $billingService = app(\App\Services\Fees\OfflineFeeBillingService::class);
+        $orderData = $billingService->initiateGatewaySettlement($invoice, Auth::user());
+
+        return response()->json($orderData);
+    }
+
+    /**
+     * Bursar reconciles gateway payment for monthly platform commission (GAP 5)
+     */
+    public function reconcileCommissionSettlement(Request $request)
+    {
+        $request->validate([
+            'order_id'   => 'required|string',
+            'payment_id' => 'required|string',
+        ]);
+
+        $billingService = app(\App\Services\Fees\OfflineFeeBillingService::class);
+        $invoice = $billingService->reconcileGatewaySettlement(
+            $request->order_id,
+            $request->payment_id,
+            $request->signature,
+            Auth::user()
+        );
+
+        return back()->with('flash_success', "Platform Commission Invoice #{$invoice->invoice_number} successfully settled via Gateway! Payment ID: {$request->payment_id}");
+    }
 }

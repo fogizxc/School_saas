@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\BeneficiaryTransfer;
 use App\Models\OfflineFeeCommission;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
+use App\Models\PlatformCommissionPolicy;
 use App\Models\Receipt;
 use App\Models\School;
 use App\Models\SubscriptionInvoice;
@@ -24,6 +26,7 @@ class OfflineFeeCommissionBillingTest extends TestCase
     protected School $schoolB;
     protected User $schoolOwnerA;
     protected User $schoolOwnerB;
+    protected User $bursarA;
     protected User $softwareOwner;
     protected Payment $paymentA;
     protected PaymentRecord $recordA;
@@ -73,6 +76,16 @@ class OfflineFeeCommissionBillingTest extends TestCase
             'user_type' => 'school_owner',
             'school_id' => $this->schoolB->id,
             'code'      => 'OWN-B-' . Str::random(4),
+        ]);
+
+        // Bursar for School A (Accountant)
+        $this->bursarA = User::create([
+            'name'      => 'Apex Bursar Officer',
+            'email'     => 'bursar_' . Str::random(6) . '@apex.edu',
+            'password'  => bcrypt('Secret123!'),
+            'user_type' => 'accountant',
+            'school_id' => $this->schoolA->id,
+            'code'      => 'BUR-A-' . Str::random(4),
         ]);
 
         // Platform Software Owner (Super Admin)
@@ -410,5 +423,119 @@ class OfflineFeeCommissionBillingTest extends TestCase
                 'transaction_ref' => 'NEFT-RECON-554433',
             ],
         ]);
+    }
+
+    /**
+     * Test 7: Bursar independent platform commission desk & gateway order initiation (GAP 5).
+     */
+    public function test_bursar_can_view_platform_commission_desk_and_initiate_gateway_order(): void
+    {
+        $month = now()->format('Y-m');
+
+        // School A accrues ₹50,000 offline -> 1% = ₹500.00
+        Receipt::create([
+            'receipt_no'     => 'REC-BUR-A-' . Str::random(6),
+            'pr_id'          => $this->recordA->id,
+            'year'           => '2026-2027',
+            'amt_paid'       => 50000.00,
+            'balance'        => 0.00,
+            'school_id'      => $this->schoolA->id,
+            'payment_method' => 'cash',
+        ]);
+
+        $invoice = $this->billingService->generateMonthlyInvoice($this->schoolA->id, $month);
+        $this->assertEquals(500.00, (float) $invoice->amount);
+
+        // 1. Bursar accesses the platform commission desk
+        $deskResponse = $this->actingAs($this->bursarA)->get(route('accountant.platform_commission', ['month' => $month]));
+        $deskResponse->assertStatus(200);
+        $deskResponse->assertSee('Bursar Platform Commission Desk');
+        $deskResponse->assertSee($invoice->invoice_number);
+        $deskResponse->assertSee('500.00');
+
+        // 2. Bursar initiates Gateway Order
+        $initResponse = $this->actingAs($this->bursarA)->postJson(route('accountant.platform_commission.initiate', $invoice->id));
+        $initResponse->assertStatus(200);
+        $initResponse->assertJson([
+            'success'      => true,
+            'amount'       => 500.00,
+            'amount_paise' => 50000,
+            'currency'     => 'INR',
+        ]);
+
+        $orderId = $initResponse->json('order_id');
+        $this->assertNotNull($orderId);
+
+        // Verify invoice moved to payment_initiated state
+        $invoice->refresh();
+        $this->assertEquals('payment_initiated', $invoice->status);
+        $this->assertEquals($orderId, $invoice->gateway_order_id);
+    }
+
+    /**
+     * Test 8: Bursar reconciles gateway payment with beneficiary split allocation (GAP 3, GAP 5, GAP 16).
+     */
+    public function test_bursar_reconciles_gateway_payment_and_creates_beneficiary_transfers(): void
+    {
+        $month = now()->format('Y-m');
+
+        // Enable 50/50 co-founder split in PlatformCommissionPolicy
+        $policy = PlatformCommissionPolicy::getActivePolicy();
+        $policy->update([
+            'has_cofounder_split'           => true,
+            'software_owner_split_pct'      => 50.00,
+            'cofounder_split_pct'           => 50.00,
+            'cofounder_name'                => 'Platform Co-Founder',
+            'cofounder_razorpay_account_id' => 'acc_CF_test_9988',
+        ]);
+
+        // Create ₹100,000 offline collection -> 1% = ₹1,000.00
+        Receipt::create([
+            'receipt_no'     => 'REC-BUR-SPLIT-' . Str::random(6),
+            'pr_id'          => $this->recordA->id,
+            'year'           => '2026-2027',
+            'amt_paid'       => 100000.00,
+            'balance'        => 0.00,
+            'school_id'      => $this->schoolA->id,
+            'payment_method' => 'pos',
+        ]);
+
+        $invoice = $this->billingService->generateMonthlyInvoice($this->schoolA->id, $month);
+        $this->assertEquals(1000.00, (float) $invoice->amount);
+
+        // Initiate gateway settlement
+        $orderData = $this->billingService->initiateGatewaySettlement($invoice, $this->bursarA);
+        $orderId = $orderData['order_id'];
+
+        // Bursar reconciles through gateway callback
+        $reconcileResponse = $this->actingAs($this->bursarA)->post(route('accountant.platform_commission.reconcile'), [
+            'order_id'   => $orderId,
+            'payment_id' => 'pay_rzp_mock_test_12345',
+            'signature'  => 'sig_test_verified',
+        ]);
+        $reconcileResponse->assertSessionHas('flash_success');
+
+        // Verify invoice updated
+        $invoice->refresh();
+        $this->assertEquals('paid', $invoice->status);
+        $this->assertEquals('gateway_razorpay', $invoice->payment_method);
+        $this->assertEquals('pay_rzp_mock_test_12345', $invoice->gateway_payment_id);
+        $this->assertEquals($this->bursarA->id, $invoice->renewed_by);
+
+        // Verify Beneficiary Transfers created
+        $transfers = BeneficiaryTransfer::where('subscription_invoice_id', $invoice->id)->get();
+        $this->assertCount(2, $transfers, 'Must have 2 transfers: 1 for Software Owner, 1 for Co-founder');
+
+        $swTransfer = $transfers->firstWhere('beneficiary_type', 'software_owner');
+        $cfTransfer = $transfers->firstWhere('beneficiary_type', 'cofounder');
+
+        $this->assertNotNull($swTransfer);
+        $this->assertNotNull($cfTransfer);
+
+        $this->assertEquals(500.00, (float) $swTransfer->amount, 'Software Owner receives exactly 50% of the 1% (₹500.00)');
+        $this->assertEquals(500.00, (float) $cfTransfer->amount, 'Co-founder receives exactly 50% of the 1% (₹500.00)');
+        $this->assertEquals('transferred', $swTransfer->status);
+        $this->assertEquals('transferred', $cfTransfer->status);
+        $this->assertEquals('acc_CF_test_9988', $cfTransfer->destination_account_id);
     }
 }

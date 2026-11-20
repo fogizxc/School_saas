@@ -177,9 +177,9 @@
                             <span class="font-weight-bold" style="font-size: 28px; color: #DC2626;">₹{{ number_format($accrual['commission_due'], 2) }}</span>
                         </div>
                         @if($accrual['invoice'] && $accrual['invoice']->status !== 'paid')
-                            <button type="button" class="btn font-weight-bold px-4 py-2 shadow-sm text-white" data-toggle="modal" data-target="#settleCommissionModal" style="background: #10223D; border-radius: 10px;">
-                                <i class="icon-credit-card mr-1 text-warning"></i> Settle Bill Now
-                            </button>
+                            <span class="badge badge-warning p-2 font-size-xs font-weight-bold" style="border-radius: 8px;">
+                                <i class="icon-hour-glass2 mr-1"></i> Awaiting Bursary Gateway Payment
+                            </span>
                         @elseif(!$accrual['invoice'] && $accrual['commission_due'] > 0)
                             <div class="badge badge-light p-2 font-size-xs text-muted">
                                 Software Owner is generating the consolidated bill.
@@ -330,9 +330,7 @@
                                             </td>
                                             <td class="text-center">
                                                 @if($inv->status !== 'paid')
-                                                    <button type="button" class="btn btn-sm btn-outline-primary font-weight-bold px-2 py-1" data-toggle="modal" data-target="#settleModal_{{ $inv->id }}">
-                                                        Settle
-                                                    </button>
+                                                    <span class="badge badge-warning font-size-xs font-weight-bold px-2 py-1">Pending Bursar</span>
                                                 @else
                                                     <span class="text-success font-weight-bold font-size-xs"><i class="icon-checkmark2"></i> Settled</span>
                                                 @endif

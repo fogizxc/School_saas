@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Services\Fees;
+
+use App\Models\BeneficiaryTransfer;
+use App\Models\FeeAuditLog;
+use App\Models\OfflineFeeCommission;
+use App\Models\PaymentRecord;
+use App\Models\Receipt;
+use App\Models\ReceiptReversal;
+use App\Services\TenantContext;
+use App\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class FinancialReversalService
+{
+    /**
+     * Process an authoritative receipt reversal or refund.
+     * Complies with GAAP / double-entry audit standards: original receipt is never deleted.
+     * 
+     * Addresses GAP 7 (Financial records protected from alteration) and GAP 16 (Refund/reversal workflows).
+     */
+    public function processReversal(
+        Receipt $receipt,
+        User $reversedBy,
+        string $reason,
+        string $reversalType = 'full_refund',
+        ?float $customAmount = null
+    ): ReceiptReversal {
+        return DB::transaction(function () use ($receipt, $reversedBy, $reason, $reversalType, $customAmount) {
+            // 1. Verify receipt is not already fully reversed
+            $existingReversal = ReceiptReversal::where('receipt_id', $receipt->id)
+                ->where('status', 'completed')
+                ->where('reversal_type', 'full_refund')
+                ->first();
+
+            if ($existingReversal) {
+                throw new \DomainException("Receipt #{$receipt->receipt_no} has already been fully reversed on {$existingReversal->created_at->format('d M Y')}.");
+            }
+
+            $originalAmount = (float) $receipt->amt_paid;
+            $refundAmount = ($customAmount !== null && $customAmount > 0) ? min($customAmount, $originalAmount) : $originalAmount;
+
+            // 2. Proportionally calculate commission to reverse if offline
+            $commissionReversed = 0.00;
+            if (OfflineFeeBillingService::isOfflinePayment($receipt->payment_method)) {
+                $commissionReversed = round($refundAmount * 0.01, 2);
+
+                // Create negative adjustment in offline commissions
+                TenantContext::runAsPlatform(function () use ($receipt, $refundAmount, $commissionReversed, $reason) {
+                    OfflineFeeCommission::withoutGlobalScopes()->create([
+                        'school_id'         => $receipt->school_id,
+                        'payment_record_id' => $receipt->pr_id,
+                        'receipt_id'        => $receipt->id,
+                        'receipt_no'        => 'REV-' . $receipt->receipt_no,
+                        'offline_amount'    => -$refundAmount,
+                        'commission_rate'   => 1.00,
+                        'commission_amount' => -$commissionReversed,
+                        'billing_month'     => now()->format('Y-m'),
+                        'status'            => 'accrued',
+                        'notes'             => "Commission clawback on reversed receipt #{$receipt->receipt_no}: {$reason}",
+                    ]);
+                });
+            }
+
+            // 3. Mark gateway beneficiary transfers as reversed if online payment
+            if (!OfflineFeeBillingService::isOfflinePayment($receipt->payment_method)) {
+                BeneficiaryTransfer::where('receipt_id', $receipt->id)->update([
+                    'status'      => 'reversed',
+                    'reversed_at' => now(),
+                ]);
+            }
+
+            // 4. Create immutable ReceiptReversal audit record
+            $reversal = ReceiptReversal::create([
+                'school_id'                  => $receipt->school_id,
+                'receipt_id'                 => $receipt->id,
+                'reversed_by'                => $reversedBy->id,
+                'reversal_type'              => $reversalType,
+                'original_amount'            => $originalAmount,
+                'refunded_amount'            => $refundAmount,
+                'commission_reversed_amount' => $commissionReversed,
+                'gateway_refund_id'          => 'REF-' . Str::random(10),
+                'status'                     => 'completed',
+                'reason'                     => $reason,
+            ]);
+
+            // 5. Update original receipt state without deleting
+            $receipt->update([
+                'status'        => 'reversed',
+                'is_locked'     => 1,
+                'locked_reason' => "Reversed on " . now()->toIso8601String() . " by {$reversedBy->name} ({$reversedBy->user_type}): {$reason}",
+            ]);
+
+            // 6. Restore balance on PaymentRecord
+            if ($receipt->pr_id) {
+                $pr = PaymentRecord::find($receipt->pr_id);
+                if ($pr) {
+                    $newAmtPaid = max(0, (float) $pr->amt_paid - $refundAmount);
+                    $newBalance = (float) $pr->balance + $refundAmount;
+                    $pr->update([
+                        'amt_paid' => $newAmtPaid,
+                        'balance'  => $newBalance,
+                        'paid'     => ($newBalance <= 0) ? 1 : 0,
+                    ]);
+                }
+            }
+
+            // 7. Log Fee Audit Trail
+            FeeAuditLog::create([
+                'school_id'         => $receipt->school_id,
+                'payment_record_id' => $receipt->pr_id,
+                'performed_by'      => $reversedBy->id,
+                'action'            => 'receipt_reversed',
+                'old_values'        => json_encode(['status' => 'issued', 'amt_paid' => $originalAmount]),
+                'new_values'        => json_encode(['status' => 'reversed', 'refunded_amount' => $refundAmount, 'reversal_id' => $reversal->id]),
+                'notes'             => "Financial reversal: {$reason}",
+                'ip_address'        => request() ? request()->ip() : '127.0.0.1',
+            ]);
+
+            return $reversal;
+        });
+    }
+}

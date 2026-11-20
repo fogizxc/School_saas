@@ -227,6 +227,11 @@ Route::group(['middleware' => 'auth'], function () {
         Route::get('/fee-publishing', 'AccountantController@feePublishing')->name('accountant.fee_publishing');
         Route::post('/fee-instalments/{id}/publish', 'AccountantController@publishInstalment')->name('accountant.fee_instalments.publish');
         Route::get('/fee-instalments/{id}/exceptions', 'AccountantController@instalmentExceptions')->name('accountant.fee_instalments.exceptions');
+
+        // Bursar Monthly Platform Commission Settlement (GAP 5)
+        Route::get('/platform-commission', 'AccountantController@platformCommission')->name('accountant.platform_commission');
+        Route::post('/platform-commission/{invoiceId}/initiate', 'AccountantController@initiateCommissionSettlement')->name('accountant.platform_commission.initiate');
+        Route::post('/platform-commission/reconcile', 'AccountantController@reconcileCommissionSettlement')->name('accountant.platform_commission.reconcile');
     });
 
     /*************** Receipt Vouchers (Accountant, Parent & Student Authorized) ***************/
@@ -309,6 +314,10 @@ Route::group(['namespace' => 'SchoolOwner', 'middleware' => 'school_owner', 'pre
     // 1% Offline Fee Commission Platform Billing
     Route::get('/offline-commission', 'SchoolOwnerDashboardController@offlineCommissionLedger')->name('offline_commission');
     Route::post('/offline-commission/{id}/settle', 'SchoolOwnerDashboardController@settleOfflineCommissionInvoice')->name('offline_commission.settle');
+
+    // Financial Reversal Review & Authorization (GAP 7, GAP 16)
+    Route::post('/receipt-reversals/{id}/authorize', 'SchoolOwnerDashboardController@authorizeReversal')->name('reversals.authorize');
+    Route::post('/receipt-reversals/{id}/reject', 'SchoolOwnerDashboardController@rejectReversal')->name('reversals.reject');
 
     // Institutional Identity & Branding (Managed Exclusively by School Owner)
     Route::get('/settings', '\App\Http\Controllers\School\SchoolSettingController@index')->name('settings');
