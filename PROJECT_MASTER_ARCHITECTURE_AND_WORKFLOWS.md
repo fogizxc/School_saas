@@ -4,8 +4,11 @@
 **Project:** Inspired Academy — Lumora Multi-School SaaS Platform  
 **System Architecture:** Multi-Tenant Architecture, PostgreSQL Scoped Isolation, Role-Based Access Control (RBAC)  
 **Primary Financial Stakeholders:** Software Owner (Platform Proprietor), School Owner (Chancellor/Proprietor), Bursar (Accountant/Cashier), Parent (Payer)  
-**Version:** 3.0 Production Master  
-**Date of Audit & Specification:** November 2026  
+**Version:** 4.0.0 Part 1 Gap Closure Canonical Edition  
+**Date of Audit & Specification:** November 20, 2026  
+**Active Working Branch:** `part1-complete-gap-closure`  
+**Starting Commit SHA:** `3b1c07b` | **Current Commit SHA:** `d11e065`  
+**Audit Reference:** `AUDIT_CLOSURE_MATRIX.md` | `ROLE_PERMISSION_MATRIX.md` | `REMAINING_RISK_REGISTER.md`  
 
 ---
 
@@ -139,7 +142,7 @@ Fee components (`fee_components`) are categorized by:
   - `admission_only`: Billed **exclusively once upon initial school admission in Term 1**.
 
 ### 4.2 Mathematical Formula Engine
-The calculation engine ([FeeCalculationEngineService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/Fees/FeeCalculationEngineService.php)) implements strict financial precision:
+The calculation engine ([FeeCalculationEngineService.php](./backend/app/Services/Fees/FeeCalculationEngineService.php)) implements strict financial precision:
 
 Let:
 $$R = \sum \text{Amounts of all Recurring Components}$$
@@ -217,8 +220,8 @@ The Bursar cannot alter master fee amounts, but possesses the operational author
 ### WORKFLOW B: Bursar Term Publishing & Parent Notification
 1. **Point A:** Bursar navigates to `/accountant/fee-publishing`.
 2. **Point B:** Bursar selects an unpublished instalment (e.g. Term 2) and specifies the payment due date.
-3. **Point C:** [BursarFeePublishingService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/Fees/BursarFeePublishingService.php) updates `is_published = true`, sets `published_at = now()`, and creates/links `Payment` and `PaymentRecord` entities for each student.
-4. **Point D:** [ParentContactResolutionService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/Fees/ParentContactResolutionService.php) evaluates contacts:
+3. **Point C:** [BursarFeePublishingService.php](./backend/app/Services/Fees/BursarFeePublishingService.php) updates `is_published = true`, sets `published_at = now()`, and creates/links `Payment` and `PaymentRecord` entities for each student.
+4. **Point D:** [ParentContactResolutionService.php](./backend/app/Services/Fees/ParentContactResolutionService.php) evaluates contacts:
    - Validates Father mobile. If present and valid, routes message to Father.
    - If Father number is missing/invalid, routes message to Mother mobile.
    - If both missing/invalid, logs record in `fee_notification_exceptions` for Bursar resolution.
@@ -247,7 +250,7 @@ The Bursar cannot alter master fee amounts, but possesses the operational author
 ```
 
 1. **Point A:** Parent logs into mobile app, opens Fee Desk, and views published Term 1 breakdown.
-2. **Point B:** Parent clicks "Proceed to Pay" $\to$ Backend invokes [GatewayPaymentService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/GatewayPaymentService.php).
+2. **Point B:** Parent clicks "Proceed to Pay" $\to$ Backend invokes [GatewayPaymentService.php](./backend/app/Services/GatewayPaymentService.php).
 3. **Point C:** System calculates the 1% split and creates a Razorpay Route Order with a transfers payload:
    - $99\%$ transferred to school's linked sub-account (`razorpay_account_id`).
    - $1\%$ retained in the Software Owner's master merchant account.
@@ -265,12 +268,12 @@ The Bursar cannot alter master fee amounts, but possesses the operational author
 1. **Point A:** Parent visits the school Bursary desk and pays Cash or presents a physical Cheque/Bank Draft.
 2. **Point B:** Bursar enters admission number, selects the student's fee record, inputs amount (e.g. ₹20,000), payment method (`cash`, `cheque`, or `bank_deposit`), and transaction reference.
 3. **Point C:** Bursar clicks "Collect Payment" at `/accountant/collect-payment`.
-4. **Point D:** Transaction executes in [AccountantController.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Http/Controllers/Accountant/AccountantController.php):
+4. **Point D:** Transaction executes in [AccountantController.php](./backend/app/Http/Controllers/Accountant/AccountantController.php):
    - Updates `PaymentRecord` with new amount paid and recalculated balance.
    - Issues official `Receipt` with sequential reference (e.g. `LUM-2026-REC-48291`).
    - Locks receipt digitally against cashier tampering or deletion.
 5. **Point E (The 1% Offline Commission Hook):**
-   - In [Receipt.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Models/Receipt.php), the `created` model event fires.
+   - In [Receipt.php](./backend/app/Models/Receipt.php), the `created` model event fires.
    - `OfflineFeeBillingService::isOfflinePayment($receipt->payment_method)` evaluates to `true`.
    - Calls `OfflineFeeBillingService::recordOfflineCommission($receipt)`.
    - Calculates exact 1.00% Software Owner commission: $\text{Round}(20,000 \times 0.01, 2) = \mathbf{₹200.00}$.
@@ -282,7 +285,7 @@ The Bursar cannot alter master fee amounts, but possesses the operational author
 ### WORKFLOW E: 1% Offline Processing Fee Accrual & Monthly Platform Billing
 1. **Point A:** Multiple offline receipts are issued across the calendar month by the Bursar desk across various classes.
 2. **Point B:** Every offline slip adds an entry in `offline_fee_commissions`.
-3. **Point C:** At month end, [OfflineFeeBillingService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/Fees/OfflineFeeBillingService.php) aggregates monthly institution totals:
+3. **Point C:** At month end, [OfflineFeeBillingService.php](./backend/app/Services/Fees/OfflineFeeBillingService.php) aggregates monthly institution totals:
    $$\text{Total Offline Collected} = \sum \text{offline\_amount}$$
    $$\text{Total Software Owner 1\% Due} = \sum \text{commission\_amount}$$
 4. **Point D:** Invoking `generateMonthlyInvoice($schoolId, $month)` creates an official `SubscriptionInvoice` (`invoice_type = 'offline_commission'`).
@@ -290,25 +293,48 @@ The Bursar cannot alter master fee amounts, but possesses the operational author
 
 ---
 
-### WORKFLOW F: School Owner Settlement & Software Owner Reconciliation
-1. **Point A:** School Owner logs into the Chancellor Console and opens **1% Offline Fee Ledger** (`/owner/offline-commission`).
-2. **Point B:** School Owner reviews the monthly metrics:
-   - Total offline collections received at school counter.
+### WORKFLOW F: Bursar Gateway Commission Settlement & Software Owner Reconciliation (GAP 5)
+1. **Point A:** Bursar navigates to the **Bursar Platform Commission Desk** (`/accountant/platform-commission`). The School Owner maintains executive view-only audit oversight (`/owner/offline-commission`).
+2. **Point B:** Bursar reviews monthly accruals:
+   - Total offline collections received at campus cashier desk.
    - 1.00% contractual platform fee due to Software Owner.
-   - Itemized receipt breakdown.
-3. **Point C:** School Owner clicks **"Settle Bill Now"**, selects payment channel (UPI, Direct Bank Transfer/NEFT, Card, Net Banking), and enters bank UTR reference.
-4. **Point D:** [SchoolOwnerDashboardController.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Http/Controllers/SchoolOwner/SchoolOwnerDashboardController.php) updates `SubscriptionInvoice` status to `paid` with settlement timestamp and marks all linked `offline_fee_commissions` as `paid`.
-5. **Point E:** Software Owner logs into **Platform Revenue Desk** (`/software-owner/offline-commissions`).
-6. **Point F:** Software Owner inspects the institution matrix, verifies incoming bank credits, and can trigger monthly invoices or reconcile unbilled accounts.
-7. **Point Z:** Financial books for the month are balanced with zero discrepancies.
+   - Itemized receipt breakdown and active monthly `SubscriptionInvoice`.
+3. **Point C:** Bursar clicks **"Pay Commission via Gateway"**. The system invokes `accountant.platform_commission.initiate`, generating a Razorpay Gateway Order and marking the invoice status as `payment_initiated`.
+4. **Point D:** Bursar completes checkout via gateway (Card, NetBanking, UPI).
+5. **Point E (Automated Reconcile & Beneficiary Distribution):**
+   - Gateway callback triggers `reconcileGatewaySettlement()`.
+   - `SubscriptionInvoice` transitions to `paid`, storing `gateway_payment_id` and `renewed_by = bursar_id`.
+   - Linked `offline_fee_commissions` transition to `paid`.
+   - System evaluates `PlatformCommissionPolicy::getActivePolicy()` and creates immutable `BeneficiaryTransfer` records:
+     - If Co-founder active: 50% to Software Owner, 50% to Co-founder.
+     - If No Co-founder: 100% to Software Owner.
+6. **Point Z:** Software Owner observes reconciled status and beneficiary transfer splits on **Platform Revenue Desk** (`/software-owner/offline-commissions`).
 
 ---
 
 ### WORKFLOW G: SaaS Subscription Licensing & Tier Renewal
+1. **Point A:** School Owner navigates to `/owner/subscription`.
+2. **Point B:** Selects renewal duration (1, 3, 6, or 12 months with up to 20% discount).
+3. **Point C:** Initiates renewal payment.
+4. **Point D:** Software Owner dashboard reflects license renewal and revenue logs.
+
+---
+
+### WORKFLOW H: Financial Reversals, Refunds & Anti-Fraud Escalation (GAP 7, GAP 16)
+1. **Point A:** Bursar attempts to reverse an issued receipt due to a student fee adjustment or cashier error.
+2. **Point B (Anti-Fraud Sentinel):** Because the receipt was accepted and delivered via WhatsApp, `AccountantController@reversal` blocks unilateral cashier deletion. The receipt is flagged with `reversal_requested = 1` and logged in `fee_audit_logs`.
+3. **Point C (Executive Review):** School Owner reviews the escalated reversal request on the Chancellor Console.
+4. **Point D (Authorization & Execution):** School Owner invokes `owner.reversals.authorize`. `FinancialReversalService::processReversal()` executes:
+   - Original receipt is preserved and marked `reversed`, `is_locked = 1` (never deleted).
+   - An immutable `ReceiptReversal` record is inserted with full audit metadata.
+   - Student's `PaymentRecord` balance is restored (balance incremented, amt_paid decremented).
+   - A negative adjustment record is added to `offline_fee_commissions` to claw back the 1% platform fee.
+   - If online payment, linked beneficiary transfers are marked `reversed`.
+5. **Point Z:** Financial integrity is preserved under GAAP double-entry standards with zero data destruction.
 1. **Point A:** School operates on a SaaS license tier (`starter`, `growth`, `premium`, `mega`, `ultimate`, `enterprise`).
 2. **Point B:** School Owner accesses `/owner/subscription` to inspect student capacity and license expiry days left.
 3. **Point C:** School Owner selects duration (1, 3, 6, or 12 months with 20% discount).
-4. **Point D:** [SubscriptionService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/SubscriptionService.php) calculates license fee, generates `SubscriptionInvoice` (`invoice_type = 'subscription'`), and records payment.
+4. **Point D:** [SubscriptionService.php](./backend/app/Services/SubscriptionService.php) calculates license fee, generates `SubscriptionInvoice` (`invoice_type = 'subscription'`), and records payment.
 5. **Point Z:** School's `subscription_expires_at` is extended, audit trail logged in `credential_audit_logs`.
 
 ---
@@ -339,7 +365,7 @@ flowchart TD
 
 ## 8. 4-STAGE AUTOMATED DUNNING ENGINE & DAILY LATE PENALTY SYSTEM
 
-Automated dunning and late fine accrual run unattended via the console command [ProcessDailyPenaltiesAndDunning.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Console/Commands/ProcessDailyPenaltiesAndDunning.php), scheduled in `app/Console/Kernel.php` to run daily at `00:05` midnight.
+Automated dunning and late fine accrual run unattended via the console command [ProcessDailyPenaltiesAndDunning.php](./backend/app/Console/Commands/ProcessDailyPenaltiesAndDunning.php), scheduled in `app/Console/Kernel.php` to run daily at `00:05` midnight.
 
 ### 8.1 Automated Daily Late Fine Accrual
 - When an instalment due date passes without full settlement ($\text{Today} > \text{Due Date}$):
@@ -465,18 +491,18 @@ Time: 00:15.463, Memory: 67.00 MB
 OK (25 tests, 216 assertions)
 ```
 
-1. **[OfflineFeeCommissionBillingTest.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/tests/Feature/OfflineFeeCommissionBillingTest.php):**
+1. **[OfflineFeeCommissionBillingTest.php](./backend/tests/Feature/OfflineFeeCommissionBillingTest.php):**
    - Automatically accrues 1% on cash, cheque, and bank deposit counter slips.
    - Bypasses online gateway payments (already split via Razorpay Route).
    - Aggregates monthly institution volume into official `SubscriptionInvoice`.
    - Verifies School Owner ledger view & settlement workflow.
    - Verifies Software Owner multi-school overview, billing triggers, and bank reconciliation.
-2. **[SchoolFeeStructureAndBursarPublishingTest.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/tests/Feature/SchoolFeeStructureAndBursarPublishingTest.php):**
+2. **[SchoolFeeStructureAndBursarPublishingTest.php](./backend/tests/Feature/SchoolFeeStructureAndBursarPublishingTest.php):**
    - School Owner class and fee structure creation authority.
    - Exact mathematical formula execution ($R \times N + A$).
    - Bursar independent instalment publishing with custom due dates.
    - Father-first contact resolution strategy and WhatsApp dispatch.
-3. **[WhatsAppMetaByokAndDunningTest.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/tests/Feature/WhatsAppMetaByokAndDunningTest.php):**
+3. **[WhatsAppMetaByokAndDunningTest.php](./backend/tests/Feature/WhatsAppMetaByokAndDunningTest.php):**
    - Meta Cloud API BYOK verification.
    - Immediate WhatsApp digital receipt slips on payment confirmation.
    - 4-Stage automated dunning schedule (Day 0, Day 3, Day 7, Day 9).

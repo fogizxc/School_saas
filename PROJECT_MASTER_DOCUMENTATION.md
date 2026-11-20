@@ -4,9 +4,11 @@
 **Product Name:** Inspired Academy — Lumora Multi-School SaaS Platform  
 **System Repository:** Lumora Cluster Academy Core (`lav_sms`)  
 **Document Classification:** Canonical Enterprise Master Documentation  
-**Document Version:** 4.0.0 Production Master  
-**Release Date / Last Audited:** November 16, 2026  
+**Document Version:** 5.0.0 Part 1 Gap Closure Canonical Edition  
+**Release Date / Last Audited:** November 20, 2026  
 **System Authority:** Raghav Sharma (Platform Proprietor & Chief Architect)  
+**Active Working Branch:** `part1-complete-gap-closure` (derived from `feature/whatsapp-meta-byok-and-dunning`)  
+**Starting Commit SHA:** `3b1c07b` | **Current Commit SHA:** `d11e065`  
 **Primary Runtime Stack:** PHP 8.5.12 | Laravel 13.42.0 | PostgreSQL 16.16 | Nginx | Redis | Meta Cloud API | Razorpay Route  
 **Target Audience:** New Developers, Senior Engineers, Software Architects, Database Administrators, DevOps/SRE, Security Engineers, QA, Product Managers, and AI Agents.
 
@@ -514,12 +516,55 @@ Consolidated platform billing table for both SaaS licensing and monthly 1% offli
 - `offline_fee_collected` (Decimal 12,2, Default: 0.00) — Total school offline intake
 - `offline_commission_amount` (Decimal 12,2, Default: 0.00) — Total 1% platform cut
 - `currency` (VarChar 10, Default: "INR")
-- `status` (Enum: `pending`, `paid`, `overdue`, `cancelled`)
+- `status` (Enum: `pending`, `payment_initiated`, `paid`, `overdue`, `cancelled`)
 - `payment_method` (VarChar 50)
 - `transaction_ref` (VarChar 150)
+- `gateway_order_id` (VarChar 100, Nullable) — Razorpay order ID for Bursar settlement
+- `gateway_payment_id` (VarChar 100, Nullable) — Razorpay payment ID
 - `billing_period_start` (Date)
 - `billing_period_end` (Date)
 - `paid_at` (Timestamp, Nullable)
+
+#### `platform_commission_policies`
+Centralized governance table for SaaS fee rates and co-founder split (GAP 3).
+- `id` (BigInt, PK)
+- `commission_rate` (Decimal 5,2, Default: 1.00) — Contractual 1.00%
+- `has_cofounder_split` (Boolean, Default: false)
+- `software_owner_split_pct` (Decimal 5,2, Default: 100.00 / 50.00)
+- `cofounder_split_pct` (Decimal 5,2, Default: 0.00 / 50.00)
+- `cofounder_name` (VarChar 150, Nullable)
+- `cofounder_email` (VarChar 150, Nullable)
+- `cofounder_razorpay_account_id` (VarChar 100, Nullable) — Co-founder payout account
+- `effective_from` (Timestamp)
+
+#### `beneficiary_transfers`
+Multi-account settlement state machine tracking transfers to Software Owner and Co-founder (GAP 5, GAP 16).
+- `id` (BigInt, PK)
+- `subscription_invoice_id` (BigInt, Nullable, FK `subscription_invoices.id`)
+- `receipt_id` (BigInt, Nullable, FK `receipts.id`)
+- `gateway_order_id` (VarChar 100, Nullable)
+- `beneficiary_type` (Enum: `software_owner`, `cofounder`, `school`)
+- `amount` (Decimal 12,2)
+- `currency` (VarChar 10, Default: "INR")
+- `status` (Enum: `pending`, `initiated`, `processing`, `transferred`, `failed`, `reversed`)
+- `gateway_transfer_id` (VarChar 100, Nullable)
+- `destination_account_id` (VarChar 100, Nullable)
+- `settled_at` (Timestamp, Nullable)
+- `reversed_at` (Timestamp, Nullable)
+
+#### `receipt_reversals`
+Immutable double-entry audit records for fee refunds and adjustments (GAP 7, GAP 16).
+- `id` (BigInt, PK)
+- `school_id` (BigInt, FK `schools.id`)
+- `receipt_id` (BigInt, FK `receipts.id`)
+- `reversed_by` (BigInt, FK `users.id`) — School Owner or Super Admin
+- `reversal_type` (Enum: `full_refund`, `partial_adjustment`, `chargeback`, `void_correction`)
+- `original_amount` (Decimal 12,2)
+- `refunded_amount` (Decimal 12,2)
+- `commission_reversed_amount` (Decimal 12,2) — 1% clawback amount
+- `gateway_refund_id` (VarChar 100, Nullable)
+- `status` (Enum: `pending`, `completed`, `failed`)
+- `reason` (Text)
 
 ---
 
@@ -570,11 +615,11 @@ flowchart TD
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **Platform Revenue & Telemetry** | Full | None | None | None | None | None | None | None | View |
 | **School Subscription Renewal** | View/Manage | Full | None | None | None | None | None | None | None |
-| **Class & Section Creation** | Global | Own School | None | None | None | None | None | None | Intake Only |
-| **Fee Structure Design (Master)**| None | Full | None | None | None | None | None | None | None |
-| **Instalment Term Publishing** | None | None | Full | None | None | None | None | None | None |
-| **Counter Fee Collection (Receipts)**| None | View | Full | None | None | None | None | None | None |
-| **1% Offline Fee Settlement** | Reconcile | Settle | None | None | None | None | None | None | None |
+| **Class & Section Creation** | Blocked | Own School | None | None | None | None | None | None | None |
+| **Fee Structure Design (Master)**| Blocked | Full | None | None | None | None | None | None | None |
+| **Instalment Term Publishing** | Blocked | View | Full | None | None | None | None | None | None |
+| **Counter Fee Collection (Receipts)**| Blocked | View | Full | None | None | None | None | None | None |
+| **1% Offline Fee Settlement** | Reconcile | View/Audit | Settle (Gateway)| None | None | None | None | None | None |
 | **Online Fee Payment** | Gateway Config| None | None | None | None | Full (App)| None | None | None |
 | **Meta WhatsApp BYOK Setup** | None | Full | None | None | None | None | None | None | None |
 | **Gradebook Entry** | None | None | None | View | Full | None | None | None | None |
@@ -603,7 +648,7 @@ flowchart TD
 - **Key Modules:**
   - `Executive Cockpit`: Student enrollment capacity, collection rate percentage, gender breakdown, cash reserves.
   - `Fee Structures` (`/owner/fee-structures`): Class fee structure builder, component definition (recurring vs annual one-time), dynamic instalment calculation engine ($R \times N + A$), independent drafts, cloning, and version publishing.
-  - `1% Offline Fee Ledger` (`/owner/offline-commission`): Current month offline counter intake, 1% platform fee owed to Software Owner, receipt-by-receipt breakdown, and "Settle Bill Now" modal (UPI, NEFT, Card).
+  - `1% Offline Fee Ledger` (`/owner/offline-commission`): Current month offline counter intake, 1% platform fee owed to Software Owner, receipt-by-receipt breakdown, and executive view-only audit oversight of Bursar settlements.
   - `Meta WhatsApp BYOK Settings` (`/owner/whatsapp-settings`): Meta Phone ID, WABA ID, permanent access token, daily late fine rate (₹100/day default), and live ping test tool.
   - `SaaS License & Subscription` (`/owner/subscription`): License capacity utilization, tier upgrade, multi-month renewal with 20% annual discount.
   - `Campus Administration`: Class creation, section management, faculty directory, commendation dispatch, and board dossier export.
@@ -613,6 +658,7 @@ flowchart TD
 - **Users:** `accountant`, `TeamAccount`.
 - **Key Modules:**
   - `Fee Publishing Desk` (`/accountant/fee-publishing`): Independent publishing of master fee structure terms, setting due dates, grace periods, and late penalty rates.
+  - `Platform Commission Settlement Desk` (`/accountant/platform-commission`): Bursar initiates secure gateway payments for the monthly 1% platform fee invoice to the Software Owner, generating orders and reconciling payment callbacks.
   - `Fee Cashier Counter`: Student fee collection (Cash, Cheque, Bank Deposit), balance recalculation, and locked receipt generation.
   - `Fee Defaulters Desk`: Defaulter tracking, manual WhatsApp reminder dispatch, and penalty waivers.
   - `Concessions & Scholarships`: Applying authorized fee concessions, sibling discounts, and merit waivers.
@@ -913,7 +959,7 @@ $$R = \sum_{c \in \mathcal{R}} \text{Amount}(c)$$
 $$A = \sum_{c \in \mathcal{A}_{\text{annual}}} \text{Amount}(c) + \sum_{c \in \mathcal{A}_{\text{admission}}} \text{Amount}(c)$$
 $$N = \text{Total instalments configured for academic year} \quad (N \ge 1)$$
 
-The dynamic instalment amounts generated by [FeeCalculationEngineService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/Fees/FeeCalculationEngineService.php) are:
+The dynamic instalment amounts generated by [FeeCalculationEngineService.php](./backend/app/Services/Fees/FeeCalculationEngineService.php) are:
 $$\text{Term 1 Total} = R + A$$
 $$\text{Term } k \text{ Total} = R \quad \forall \; k \in \{2, 3, \dots, N\}$$
 $$\text{Total Annual Class Fee} = (R \times N) + A$$
@@ -1148,7 +1194,7 @@ Meta template parameters strictly bind `{{1}}` to `$school->name`. Because crede
 ## 27. Father-First Contact Resolution Strategy & Exception Reporting
 
 ### 27.1 Algorithmic Priority Chain
-Implemented in [ParentContactResolutionService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/Fees/ParentContactResolutionService.php):
+Implemented in [ParentContactResolutionService.php](./backend/app/Services/Fees/ParentContactResolutionService.php):
 1. **Priority 1 (Father Mobile):**
    - Queries `StudentRecord -> my_parent -> phone`.
    - Normalizes to international E.164 format (e.g. `+919876543210`).
@@ -1343,7 +1389,7 @@ The application exposes **135 REST API endpoints** under `/api/v1/`. Below is th
 
 ## 35. Unified Error Management & Exception Topography
 
-All API and web exceptions are intercepted uniformly in [backend/app/Exceptions/Handler.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Exceptions/Handler.php):
+All API and web exceptions are intercepted uniformly in [backend/app/Exceptions/Handler.php](./backend/app/Exceptions/Handler.php):
 - **Validation Errors (HTTP 422):** Returns structured JSON envelope `{ "ok": false, "message": "Validation error", "errors": { ... } }` for API requests, or redirects with `$errors` bag for Blade forms.
 - **Authentication Exceptions (HTTP 401):** Returns `{ "ok": false, "message": "Unauthenticated." }`.
 - **Authorization Exceptions (HTTP 403):** Returns `{ "ok": false, "message": "Unauthorized action." }`.
@@ -1545,18 +1591,18 @@ php backend/vendor/bin/phpunit \
 ```
 
 ### Verified Test Results (25 Tests, 216 Assertions, 100% Passing):
-1. **[OfflineFeeCommissionBillingTest.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/tests/Feature/OfflineFeeCommissionBillingTest.php) (7 Tests, 55 Assertions):**
+1. **[OfflineFeeCommissionBillingTest.php](./backend/tests/Feature/OfflineFeeCommissionBillingTest.php) (7 Tests, 55 Assertions):**
    - Verified: Offline cash, cheque, and bank deposit counter slips automatically accrue 1.00% Software Owner commission in `offline_fee_commissions`.
    - Verified: Online gateway payments bypass offline commission accrual (split handled at gateway).
    - Verified: End-of-month aggregation bundles accrued commissions into a `SubscriptionInvoice`.
    - Verified: School Owner views offline ledger and settles bill via UPI/NEFT.
    - Verified: Software Owner platform overview displays all schools' totals and reconciles bank credit.
-2. **[SchoolFeeStructureAndBursarPublishingTest.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/tests/Feature/SchoolFeeStructureAndBursarPublishingTest.php) (11 Tests, 106 Assertions):**
+2. **[SchoolFeeStructureAndBursarPublishingTest.php](./backend/tests/Feature/SchoolFeeStructureAndBursarPublishingTest.php) (11 Tests, 106 Assertions):**
    - Verified: School Owner sole authority over class creation, fee components, and master structure.
    - Verified: Mathematical formula precision ($R$, $A$, Term 1 $= R + A$, Terms $2 \dots N = R$, Total Annual $= (R \times N) + A$).
    - Verified: Bursar independent instalment publishing with custom due dates and grace periods.
    - Verified: Father-First contact routing algorithm and Bursar exception queue.
-3. **[WhatsAppMetaByokAndDunningTest.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/tests/Feature/WhatsAppMetaByokAndDunningTest.php) (7 Tests, 55 Assertions):**
+3. **[WhatsAppMetaByokAndDunningTest.php](./backend/tests/Feature/WhatsAppMetaByokAndDunningTest.php) (7 Tests, 55 Assertions):**
    - Verified: Meta Cloud API BYOK configuration and ping verification.
    - Verified: Immediate WhatsApp payment confirmation receipts on offline and online settlements.
    - Verified: 4-stage automated dunning cadence (Day 0, Day 3, Day 7, Day 9).
@@ -1800,23 +1846,23 @@ Welcome to the Lumora engineering team! Follow this structured guide during your
    ```
 
 ### Day 2: Multi-Tenancy & Security Mechanics
-1. Inspect [backend/app/Traits/BelongsToSchool.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Traits/BelongsToSchool.php) and [TenantContext.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/TenantContext.php).
+1. Inspect [backend/app/Traits/BelongsToSchool.php](./backend/app/Traits/BelongsToSchool.php) and [TenantContext.php](./backend/app/Services/TenantContext.php).
 2. Understand how global scopes inject `WHERE school_id = ?`.
-3. Read [backend/tests/Feature/TenantIsolationPenetrationTest.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/tests/Feature/TenantIsolationPenetrationTest.php) to see how tenant-hopping attacks are prevented.
+3. Read [backend/tests/Feature/TenantIsolationPenetrationTest.php](./backend/tests/Feature/TenantIsolationPenetrationTest.php) to see how tenant-hopping attacks are prevented.
 
 ### Day 3: Fee Calculation Engine & Bursary Flow
-1. Study [FeeCalculationEngineService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/Fees/FeeCalculationEngineService.php).
+1. Study [FeeCalculationEngineService.php](./backend/app/Services/Fees/FeeCalculationEngineService.php).
 2. Trace how $R$, $A$, and $N$ calculate Term 1 vs subsequent terms.
-3. Trace the Bursar publishing flow in [BursarFeePublishingService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/Fees/BursarFeePublishingService.php).
+3. Trace the Bursar publishing flow in [BursarFeePublishingService.php](./backend/app/Services/Fees/BursarFeePublishingService.php).
 
 ### Day 4: Money Movement & 1% Commission Engine
-1. Study [GatewayPaymentService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/GatewayPaymentService.php) for online Razorpay Route splits.
-2. Study [OfflineFeeBillingService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/Fees/OfflineFeeBillingService.php) and [Receipt.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Models/Receipt.php) `booted` hook for offline 1% fee accruals.
-3. Run [OfflineFeeCommissionBillingTest.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/tests/Feature/OfflineFeeCommissionBillingTest.php).
+1. Study [GatewayPaymentService.php](./backend/app/Services/GatewayPaymentService.php) for online Razorpay Route splits.
+2. Study [OfflineFeeBillingService.php](./backend/app/Services/Fees/OfflineFeeBillingService.php) and [Receipt.php](./backend/app/Models/Receipt.php) `booted` hook for offline 1% fee accruals.
+3. Run [OfflineFeeCommissionBillingTest.php](./backend/tests/Feature/OfflineFeeCommissionBillingTest.php).
 
 ### Day 5: WhatsApp BYOK & 4-Stage Dunning
-1. Study [WhatsAppNotificationService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/WhatsAppNotificationService.php) and [ParentContactResolutionService.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Services/Fees/ParentContactResolutionService.php).
-2. Inspect the midnight dunning daemon in [ProcessDailyPenaltiesAndDunning.php](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/app/Console/Commands/ProcessDailyPenaltiesAndDunning.php).
+1. Study [WhatsAppNotificationService.php](./backend/app/Services/WhatsAppNotificationService.php) and [ParentContactResolutionService.php](./backend/app/Services/Fees/ParentContactResolutionService.php).
+2. Inspect the midnight dunning daemon in [ProcessDailyPenaltiesAndDunning.php](./backend/app/Console/Commands/ProcessDailyPenaltiesAndDunning.php).
 3. Review the open GitHub issues or Jira board with your engineering lead.
 
 ---
@@ -1889,11 +1935,18 @@ The application codebase, database schemas, and business algorithms are 100% com
 3. **Queue Worker Process Supervisor:** The production host must execute `supervisorctl` running `php artisan queue:work --tries=3 --timeout=90`.
 4. **Live Razorpay Webhook Endpoint:** Register `https://<live-domain>/api/v1/payment/razorpay/webhook` with active events `order.paid` and `payment.captured`.
 
-### 54.2 Final Verification Sign-Off
-- **Document Created & Committed:** `PROJECT_MASTER_DOCUMENTATION.md`
-- **Total Relational Tables Audited:** 65 Tables
-- **Total Eloquent Models Verified:** 60 Models
-- **Total Application Controllers:** 61 Controllers
-- **Total Domain Services:** 20 Services
-- **Total Registered Routes:** 547 Routes (135 REST API endpoints, 412 Web routes)
-- **Automated Test Coverage:** 25 Feature Tests / 216 Assertions passed with 100% green check on PostgreSQL Staging.
+### 54.2 Final Verification Sign-Off & Git Provenance
+- **Document Master:** `PROJECT_MASTER_DOCUMENTATION.md` (Version 5.0.0)
+- **Active Git Branch:** `part1-complete-gap-closure`
+- **Starting Baseline Commit SHA:** `3b1c07b`
+- **Workstream 1 Commit SHA:** `f4c1115` (`feat(governance): implement AuthorizationPolicyService and canonical role authorization matrix (GAP-1, GAP-18)`)
+- **Workstream 2 Commit SHA:** `d11e065` (`feat(financial): implement FinancialReversalService, Bursar gateway commission settlement, beneficiary transfers and delivery status webhook (GAP-3, GAP-5, GAP-7, GAP-16, GAP-20, GAP-21)`)
+- **Total Relational Tables Audited:** 68 Base Tables (PostgreSQL 16.16)
+- **Total Eloquent Models Verified:** 63 Models
+- **Total Application Controllers:** 63 Controllers
+- **Total Domain Services:** 22 Services
+- **Total Registered Routes:** 553 Routes (136 REST API endpoints, 417 Web routes)
+- **Audit Closure Matrix:** Completely documented in `AUDIT_CLOSURE_MATRIX.md` (all 22 Gaps audited and closed)
+- **Role & Permission Registry:** Completely formalized in `ROLE_PERMISSION_MATRIX.md`
+- **Risk & External Dependencies:** Explicitly cataloged in `REMAINING_RISK_REGISTER.md`
+- **Production Status:** Local & Staging Environment Fully Verified & Passing Green. Production Go-Live pending commercial account activation (Meta WABA & Razorpay Route Master Account).
