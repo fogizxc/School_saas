@@ -228,4 +228,75 @@ class ParentContactResolutionDeepTest extends TestCase
         $this->assertNull($res['phone']);
         $this->assertStringContainsString('Neither Father nor Mother', $res['exception_reason']);
     }
+
+    public function test_invalid_unassigned_country_code_rejected()
+    {
+        // Country code +999 is unassigned in ITU-T E.164
+        $sr = $this->makeStudentRecord(['father_phone' => '+999 123456789']);
+        $res = $this->resolver->resolveContact($sr);
+        $this->assertEquals('missing', $res['status']);
+        $this->assertNull($res['phone']);
+
+        // Country code +000
+        $sr2 = $this->makeStudentRecord(['father_phone' => '+000 987654321']);
+        $res2 = $this->resolver->resolveContact($sr2);
+        $this->assertEquals('missing', $res2['status']);
+    }
+
+    public function test_impossible_number_lengths_rejected()
+    {
+        // Too short (India must be 10 national digits)
+        $srShort = $this->makeStudentRecord(['father_phone' => '+91 98765']);
+        $resShort = $this->resolver->resolveContact($srShort);
+        $this->assertEquals('missing', $resShort['status']);
+
+        // Too long (exceeds E.164 15-digit limit)
+        $srLong = $this->makeStudentRecord(['father_phone' => '+91 9876543210123456']);
+        $resLong = $this->resolver->resolveContact($srLong);
+        $this->assertEquals('missing', $resLong['status']);
+    }
+
+    public function test_missing_country_context_rejected()
+    {
+        // 5-digit local number without '+' or valid 10-digit national plan
+        $sr = $this->makeStudentRecord(['father_phone' => '54321']);
+        $res = $this->resolver->resolveContact($sr);
+        $this->assertEquals('missing', $res['status']);
+
+        // 10 digits starting with invalid Indian trunk (e.g. 1234567890)
+        $srInvalidTrunk = $this->makeStudentRecord(['father_phone' => '1234567890']);
+        $resInvalidTrunk = $this->resolver->resolveContact($srInvalidTrunk);
+        $this->assertEquals('missing', $resInvalidTrunk['status']);
+    }
+
+    public function test_shared_contact_between_parents_flagged()
+    {
+        // Father and Mother have identical registered phone numbers
+        $sr = $this->makeStudentRecord([
+            'father_name' => 'Amitabh Patel',
+            'father_phone' => '9876543210',
+            'mother_name' => 'Jaya Patel',
+            'mother_phone' => '9876543210',
+        ]);
+
+        $res = $this->resolver->resolveContact($sr);
+        $this->assertEquals('valid', $res['status']);
+        $this->assertEquals('father', $res['routed_to']);
+        $this->assertTrue($res['shared_contact']);
+        $this->assertEquals('+919876543210', $res['phone']);
+    }
+
+    public function test_nanp_us_area_code_validation()
+    {
+        // Invalid US area code starting with 0 or 1 (e.g. +1 012 345 6789)
+        $srInvalidArea = $this->makeStudentRecord(['father_phone' => '+1 012 345 6789']);
+        $resInvalid = $this->resolver->resolveContact($srInvalidArea);
+        $this->assertEquals('missing', $resInvalid['status']);
+
+        // Valid US mobile/landline (+1 415 555 0199)
+        $srValid = $this->makeStudentRecord(['father_phone' => '+1 415 555 0199']);
+        $resValid = $this->resolver->resolveContact($srValid);
+        $this->assertEquals('valid', $resValid['status']);
+        $this->assertEquals('+14155550199', $resValid['phone']);
+    }
 }

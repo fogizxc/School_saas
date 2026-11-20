@@ -77,6 +77,10 @@ class TenantContext
      */
     public static function getSchoolId(): ?int
     {
+        if (self::isPlatformMode()) {
+            return null;
+        }
+
         if (self::$overrideSchoolId !== null) {
             return self::$overrideSchoolId;
         }

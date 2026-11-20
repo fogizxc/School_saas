@@ -29,11 +29,14 @@ class FinancialReversalService
         ?float $customAmount = null
     ): ReceiptReversal {
         return DB::transaction(function () use ($receipt, $reversedBy, $reason, $reversalType, $customAmount) {
+            // Pessimistic lock on receipt to prevent race conditions during concurrent reversals
+            $receipt = Receipt::where('id', $receipt->id)->lockForUpdate()->firstOrFail();
             $originalAmount = (float) $receipt->amt_paid;
 
-            // 1. Verify receipt is not already fully reversed (check cumulative reversals)
+            // 1. Verify receipt is not already fully reversed (check cumulative reversals with lock)
             $previouslyRefunded = (float) ReceiptReversal::where('receipt_id', $receipt->id)
                 ->where('status', 'completed')
+                ->lockForUpdate()
                 ->sum('refunded_amount');
 
             $remainingRefundable = max(0.00, round($originalAmount - $previouslyRefunded, 2));
@@ -79,12 +82,34 @@ class FinancialReversalService
                 });
             }
 
-            // 3. Mark gateway beneficiary transfers as reversed if online payment
+            // 3. Process gateway beneficiary clawback adjustments based on HISTORICAL split ratio
+            // Preserves original positive records and appends negative adjustment entries
             if (!OfflineFeeBillingService::isOfflinePayment($receipt->payment_method)) {
-                BeneficiaryTransfer::where('receipt_id', $receipt->id)->update([
-                    'status'      => 'reversed',
-                    'reversed_at' => now(),
-                ]);
+                $historicalTransfers = BeneficiaryTransfer::where('receipt_id', $receipt->id)
+                    ->where('amount', '>', 0)
+                    ->get();
+
+                if ($historicalTransfers->isNotEmpty()) {
+                    $ratio = $refundAmount / $originalAmount;
+
+                    foreach ($historicalTransfers as $hTransfer) {
+                        $clawbackAmount = round((float) $hTransfer->amount * $ratio, 2);
+                        if ($clawbackAmount > 0) {
+                            BeneficiaryTransfer::create([
+                                'receipt_id'             => $receipt->id,
+                                'gateway_order_id'       => $hTransfer->gateway_order_id,
+                                'beneficiary_type'       => $hTransfer->beneficiary_type,
+                                'amount'                 => -$clawbackAmount,
+                                'currency'               => $hTransfer->currency ?: 'INR',
+                                'status'                 => 'reversed',
+                                'destination_account_id' => $hTransfer->destination_account_id,
+                                'gateway_transfer_id'    => 'REV-TRF-' . Str::random(8),
+                                'settled_at'             => now(),
+                                'reversed_at'            => now(),
+                            ]);
+                        }
+                    }
+                }
             }
 
             // 4. Create immutable ReceiptReversal audit record

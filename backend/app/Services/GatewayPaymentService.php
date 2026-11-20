@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BeneficiaryTransfer;
 use App\Models\FeeAuditLog;
 use App\Models\GatewayOrder;
 use App\Models\PaymentRecord;
@@ -12,6 +13,7 @@ use App\Services\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class GatewayPaymentService
 {
@@ -52,35 +54,37 @@ class GatewayPaymentService
      */
     public static function saveMasterConfig(array $data): void
     {
-        $keys = [
-            'razorpay_key_id',
-            'razorpay_key_secret',
-            'razorpay_webhook_secret',
-            'has_cofounder',
-            'cofounder_name',
-            'cofounder_email',
-            'cofounder_phone',
-            'cofounder_razorpay_account_id',
-        ];
+        TenantContext::runAsPlatform(function () use ($data) {
+            $keys = [
+                'razorpay_key_id',
+                'razorpay_key_secret',
+                'razorpay_webhook_secret',
+                'has_cofounder',
+                'cofounder_name',
+                'cofounder_email',
+                'cofounder_phone',
+                'cofounder_razorpay_account_id',
+            ];
 
-        foreach ($keys as $key) {
-            if (array_key_exists($key, $data)) {
-                $val = is_bool($data[$key]) ? ($data[$key] ? '1' : '0') : (string) $data[$key];
-                
-                Setting::withoutGlobalScope(\App\Scopes\SchoolScope::class)
-                    ->where('type', $key)
-                    ->whereNull('school_id')
-                    ->delete();
+            foreach ($keys as $key) {
+                if (array_key_exists($key, $data)) {
+                    $val = is_bool($data[$key]) ? ($data[$key] ? '1' : '0') : (string) $data[$key];
+                    
+                    Setting::withoutGlobalScope(\App\Scopes\SchoolScope::class)
+                        ->where('type', $key)
+                        ->whereNull('school_id')
+                        ->delete();
 
-                Setting::withoutGlobalScope(\App\Scopes\SchoolScope::class)->create([
-                    'type' => $key,
-                    'description' => $val,
-                    'school_id' => null,
-                ]);
+                    Setting::withoutGlobalScope(\App\Scopes\SchoolScope::class)->create([
+                        'type' => $key,
+                        'description' => $val,
+                        'school_id' => null,
+                    ]);
+                }
             }
-        }
 
-        Log::info('GatewayPaymentService: Master credentials and co-founder configuration updated by Software Owner.');
+            Log::info('GatewayPaymentService: Master credentials and co-founder configuration updated by Software Owner.');
+        });
     }
 
     /**
@@ -308,6 +312,44 @@ class GatewayPaymentService
                     'payment_id' => $paymentId,
                     'signature' => $signature,
                 ]);
+
+                // 3b. Record immutable beneficiary allocation entries for online gateway payment
+                BeneficiaryTransfer::create([
+                    'receipt_id'             => $receipt->id,
+                    'gateway_order_id'       => $order->order_id,
+                    'beneficiary_type'       => 'school',
+                    'amount'                 => (float) $order->school_amount,
+                    'currency'               => 'INR',
+                    'status'                 => 'transferred',
+                    'destination_account_id' => $order->school_razorpay_account_id,
+                    'gateway_transfer_id'    => 'TRF-SCH-' . Str::random(8),
+                    'settled_at'             => now(),
+                ]);
+
+                BeneficiaryTransfer::create([
+                    'receipt_id'             => $receipt->id,
+                    'gateway_order_id'       => $order->order_id,
+                    'beneficiary_type'       => 'software_owner',
+                    'amount'                 => (float) $order->software_owner_fee,
+                    'currency'               => 'INR',
+                    'status'                 => 'transferred',
+                    'gateway_transfer_id'    => 'TRF-SW-' . Str::random(8),
+                    'settled_at'             => now(),
+                ]);
+
+                if ((float) $order->cofounder_fee > 0) {
+                    BeneficiaryTransfer::create([
+                        'receipt_id'             => $receipt->id,
+                        'gateway_order_id'       => $order->order_id,
+                        'beneficiary_type'       => 'cofounder',
+                        'amount'                 => (float) $order->cofounder_fee,
+                        'currency'               => 'INR',
+                        'status'                 => 'transferred',
+                        'destination_account_id' => $order->cofounder_razorpay_account_id,
+                        'gateway_transfer_id'    => 'TRF-CF-' . Str::random(8),
+                        'settled_at'             => now(),
+                    ]);
+                }
 
                 // 4. Create Immutable Financial Audit Log
                 FeeAuditLog::create([

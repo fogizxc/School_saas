@@ -15,6 +15,7 @@ use App\Models\Receipt;
 use App\Models\ReceiptReversal;
 use App\Models\School;
 use App\Models\Section;
+use App\Models\Setting;
 use App\Models\StudentRecord;
 use App\Models\SubscriptionInvoice;
 use App\Services\Fees\BursarFeePublishingService;
@@ -22,6 +23,7 @@ use App\Services\Fees\FeeCalculationEngineService;
 use App\Services\Fees\FinancialReversalService;
 use App\Services\Fees\OfflineFeeBillingService;
 use App\Services\Fees\ParentContactResolutionService;
+use App\Services\GatewayPaymentService;
 use App\Services\TenantContext;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -159,6 +161,8 @@ class FinancialRefundAndCommissionClawbackTest extends TestCase
         ], 1);
         $pub = $engine->publishStructure($draft, $this->owner->id);
 
+        $initialTransferCount = BeneficiaryTransfer::count();
+
         $inst = $pub->instalments()->first();
         $pubService = new BursarFeePublishingService(new ParentContactResolutionService());
         $res = $pubService->publishTerm($inst, $this->accountant->id);
@@ -171,9 +175,8 @@ class FinancialRefundAndCommissionClawbackTest extends TestCase
             ->count();
         $this->assertEquals(0, $commissionCount);
 
-        // Assert ZERO beneficiary transfers were created
-        $transferCount = BeneficiaryTransfer::count();
-        $this->assertEquals(0, $transferCount);
+        // Assert ZERO new beneficiary transfers were created simply by generating fee demand
+        $this->assertEquals($initialTransferCount, BeneficiaryTransfer::count());
     }
 
     public function test_offline_collection_exact_one_percent_and_cofounder_fifty_fifty_split()
@@ -332,5 +335,196 @@ class FinancialRefundAndCommissionClawbackTest extends TestCase
         // 3. Attempting to refund ₹6,000 when only ₹5,000 remaining must THROW DomainException
         $this->expectException(\DomainException::class);
         $this->reversalService->processReversal($receipt->fresh(), $this->owner, 'Excessive refund attempt', 'partial_refund', 6000.00);
+    }
+
+    public function test_historical_split_preserved_when_policy_changes_from_cofounder_enabled_to_disabled()
+    {
+        $this->school->update(['razorpay_account_id' => 'acc_TEST_SCH_' . Str::random(6)]);
+
+        // 1. Configure Co-Founder Active (50/50 split of 1% platform fee)
+        GatewayPaymentService::saveMasterConfig([
+            'has_cofounder' => true,
+            'cofounder_name' => 'Alex CoFounder',
+            'cofounder_email' => 'alex@example.com',
+            'cofounder_razorpay_account_id' => 'acc_CF_HIST_5050',
+        ]);
+
+        // 2. Create and capture an online payment of ₹10,000
+        $order = GatewayPaymentService::createOrder($this->paymentRecord, 10000.00, 'mock');
+        $reconcile = GatewayPaymentService::verifyAndReconcile($order->order_id, 'pay_HIST_SPLIT_' . Str::random(6), 'mock_valid_signature', 'mock');
+        $this->assertEquals('success', $reconcile['status']);
+
+        // Assert initial BeneficiaryTransfer records created
+        $receipt = Receipt::withoutGlobalScopes()->where('pr_id', $this->paymentRecord->id)->where('status', 'issued')->latest()->first();
+        $this->assertNotNull($receipt);
+
+        $initialTransfers = BeneficiaryTransfer::where('receipt_id', $receipt->id)->get();
+        $this->assertCount(3, $initialTransfers);
+
+        $initSchool = $initialTransfers->firstWhere('beneficiary_type', 'school');
+        $initOwner = $initialTransfers->firstWhere('beneficiary_type', 'software_owner');
+        $initCofounder = $initialTransfers->firstWhere('beneficiary_type', 'cofounder');
+
+        $this->assertEquals(9900.00, (float) $initSchool->amount);
+        $this->assertEquals(50.00, (float) $initOwner->amount);
+        $this->assertEquals(50.00, (float) $initCofounder->amount);
+
+        // 3. Change Policy AFTER payment capture: Disable cofounder completely (100% to Software Owner)
+        GatewayPaymentService::saveMasterConfig([
+            'has_cofounder' => false,
+            'cofounder_razorpay_account_id' => null,
+        ]);
+
+        // 4. Process partial refund of ₹5,000 (50% refund)
+        $reversal = $this->reversalService->processReversal(
+            $receipt->fresh(),
+            $this->owner,
+            'Student half withdrawal',
+            'partial_refund',
+            5000.00
+        );
+
+        $this->assertEquals('completed', $reversal->status);
+        $this->assertEquals(5000.00, (float) $reversal->refunded_amount);
+
+        // 5. Assert clawback adjustments respect HISTORICAL split, NOT new policy
+        // Clawback records have negative amounts and status 'reversed'
+        $clawbacks = BeneficiaryTransfer::where('receipt_id', $receipt->id)
+            ->where('amount', '<', 0)
+            ->get();
+
+        $this->assertCount(3, $clawbacks, 'Clawback must be created for school, software owner, and cofounder based on historical allocation');
+
+        $cbSchool = $clawbacks->firstWhere('beneficiary_type', 'school');
+        $cbOwner = $clawbacks->firstWhere('beneficiary_type', 'software_owner');
+        $cbCofounder = $clawbacks->firstWhere('beneficiary_type', 'cofounder');
+
+        $this->assertNotNull($cbSchool);
+        $this->assertNotNull($cbOwner);
+        $this->assertNotNull($cbCofounder);
+
+        // Ratio is 5000 / 10000 = 0.5
+        $this->assertEquals(-4950.00, (float) $cbSchool->amount, 'School clawback must be exactly -₹4,950');
+        $this->assertEquals(-25.00, (float) $cbOwner->amount, 'Software owner clawback must be exactly -₹25 (50% of historical ₹50)');
+        $this->assertEquals(-25.00, (float) $cbCofounder->amount, 'Co-founder clawback must be exactly -₹25 (50% of historical ₹50), NOT zero');
+
+        // Verify original positive records remain intact (GAAP audit preservation)
+        $positiveTransfers = BeneficiaryTransfer::where('receipt_id', $receipt->id)
+            ->where('amount', '>', 0)
+            ->get();
+        $this->assertCount(3, $positiveTransfers);
+    }
+
+    public function test_historical_split_preserved_when_policy_changes_from_cofounder_disabled_to_enabled()
+    {
+        $this->school->update(['razorpay_account_id' => 'acc_TEST_SCH_' . Str::random(6)]);
+
+        // 1. Configure Co-Founder DISABLED (100% to Software Owner)
+        GatewayPaymentService::saveMasterConfig([
+            'has_cofounder' => false,
+            'cofounder_razorpay_account_id' => null,
+        ]);
+
+        // 2. Capture ₹10,000 online payment
+        $order = GatewayPaymentService::createOrder($this->paymentRecord, 10000.00, 'mock');
+        $reconcile = GatewayPaymentService::verifyAndReconcile($order->order_id, 'pay_HIST_NO_CF_' . Str::random(6), 'mock_valid_signature', 'mock');
+        $this->assertEquals('success', $reconcile['status']);
+
+        $receipt = Receipt::withoutGlobalScopes()->where('pr_id', $this->paymentRecord->id)->where('status', 'issued')->latest()->first();
+        $this->assertNotNull($receipt);
+
+        $initialTransfers = BeneficiaryTransfer::where('receipt_id', $receipt->id)->get();
+        $this->assertCount(2, $initialTransfers); // Only school and software owner
+
+        $initSchool = $initialTransfers->firstWhere('beneficiary_type', 'school');
+        $initOwner = $initialTransfers->firstWhere('beneficiary_type', 'software_owner');
+        $this->assertEquals(9900.00, (float) $initSchool->amount);
+        $this->assertEquals(100.00, (float) $initOwner->amount);
+
+        // 3. Change policy AFTER payment: Enable co-founder (50/50 split)
+        GatewayPaymentService::saveMasterConfig([
+            'has_cofounder' => true,
+            'cofounder_name' => 'Alex CoFounder',
+            'cofounder_email' => 'alex@example.com',
+            'cofounder_razorpay_account_id' => 'acc_CF_NEW_ACCOUNT',
+        ]);
+
+        // 4. Process FULL refund of ₹10,000
+        $reversal = $this->reversalService->processReversal(
+            $receipt->fresh(),
+            $this->owner,
+            'Full cancellation',
+            'full_refund'
+        );
+
+        $this->assertEquals('completed', $reversal->status);
+        $this->assertEquals(10000.00, (float) $reversal->refunded_amount);
+
+        // 5. Assert clawback adjustments: ONLY school and software owner clawed back, ZERO for co-founder
+        $clawbacks = BeneficiaryTransfer::where('receipt_id', $receipt->id)
+            ->where('amount', '<', 0)
+            ->get();
+
+        $this->assertCount(2, $clawbacks, 'Only beneficiaries who received funds originally must be clawed back');
+
+        $cbSchool = $clawbacks->firstWhere('beneficiary_type', 'school');
+        $cbOwner = $clawbacks->firstWhere('beneficiary_type', 'software_owner');
+        $cbCofounder = $clawbacks->firstWhere('beneficiary_type', 'cofounder');
+
+        $this->assertEquals(-9900.00, (float) $cbSchool->amount);
+        $this->assertEquals(-100.00, (float) $cbOwner->amount, 'Software owner clawed back full -₹100 (100% of historical ₹100)');
+        $this->assertNull($cbCofounder, 'Co-founder must NOT have clawback because they received 0 originally');
+    }
+
+    public function test_reversal_guards_reject_zero_negative_and_excessive_refunds()
+    {
+        $receipt = Receipt::create([
+            'school_id' => $this->school->id,
+            'pr_id' => $this->paymentRecord->id,
+            'amt_paid' => 5000.00,
+            'balance' => 0.00,
+            'year' => '2026-2027',
+            'payment_method' => 'cash',
+            'receipt_no' => 'REC-GUARDS-' . Str::random(4),
+            'status' => 'issued',
+        ]);
+
+        // Test 1: Zero amount refund throws InvalidArgumentException
+        try {
+            $this->reversalService->processReversal($receipt, $this->owner, 'Zero test', 'partial_refund', 0.00);
+            $this->fail('Expected InvalidArgumentException for zero refund amount');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('greater than zero', $e->getMessage());
+        }
+
+        // Test 2: Negative amount refund throws InvalidArgumentException
+        try {
+            $this->reversalService->processReversal($receipt, $this->owner, 'Negative test', 'partial_refund', -500.00);
+            $this->fail('Expected InvalidArgumentException for negative refund amount');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('greater than zero', $e->getMessage());
+        }
+
+        // Test 3: Excessive amount refund throws DomainException
+        try {
+            $this->reversalService->processReversal($receipt, $this->owner, 'Excess test', 'partial_refund', 5001.00);
+            $this->fail('Expected DomainException for exceeding refundable balance');
+        } catch (\DomainException $e) {
+            $this->assertStringContainsString('exceeds remaining refundable balance', $e->getMessage());
+        }
+
+        // Test 4: Valid full refund succeeds and locks receipt
+        $rev = $this->reversalService->processReversal($receipt, $this->owner, 'Full test', 'full_refund');
+        $this->assertEquals('completed', $rev->status);
+        $this->assertEquals(1, $receipt->fresh()->is_locked);
+        $this->assertEquals('reversed', $receipt->fresh()->status);
+
+        // Test 5: Re-reversing a fully reversed receipt throws DomainException
+        try {
+            $this->reversalService->processReversal($receipt->fresh(), $this->owner, 'Repeated test', 'full_refund');
+            $this->fail('Expected DomainException for already fully reversed receipt');
+        } catch (\DomainException $e) {
+            $this->assertStringContainsString('already been fully reversed', $e->getMessage());
+        }
     }
 }

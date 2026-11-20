@@ -1193,16 +1193,28 @@ Meta template parameters strictly bind `{{1}}` to `$school->name`. Because crede
 
 ## 27. Father-First Contact Resolution Strategy & Exception Reporting
 
-### 27.1 Algorithmic Priority Chain
+### 27.1 Algorithmic Priority Chain & Phone Validation Standards
 Implemented in [ParentContactResolutionService.php](./backend/app/Services/Fees/ParentContactResolutionService.php):
-1. **Priority 1 (Father Mobile):**
-   - Queries `StudentRecord -> my_parent -> phone`.
+
+1. **Standardized E.164 & Telecom Numbering Validation:**
+   - **Full ITU-T Country Calling Code Registry:** Validates against official international country codes (e.g. `+1`, `+44`, `+91`, `+971`, `+61`, `+234`). Disallows invalid prefixes (`+999`, `+00`).
+   - **TRAI/DoT Indian Numbering Plan (`+91`):** Mobile numbers must be exactly 10 digits starting with 6, 7, 8, or 9. Fixed-line and dummy repeating numbers (`0000000000`, `9999999999`, `1234567890`) are rejected.
+   - **NANP (`+1`):** Area codes and exchange codes starting with 0 or 1 are rejected.
+   - **Length & Context Guards:** Disallows numbers shorter than 7 or longer than 15 digits; rejects un-prefixed local numbers without country context.
+   - **Persistent Opt-Out:** Respects database-level `whatsapp_opt_out` boolean flags on `student_records` and `users`.
+   - **Shared Family Contact:** Detects identical phone numbers between parents (`shared_contact`), preventing duplicate dispatches.
+   - **Delivery Disclaimer:** Syntactical validation proves formatting plausibility, but real-world delivery confirmation is determined exclusively via asynchronous delivery status callbacks (`accepted` $\to$ `delivered` $\to$ `read`) from the Meta Cloud API webhook.
+
+2. **Priority 1 (Father Mobile):**
+   - Queries `StudentRecord -> my_parent -> phone` or `StudentRecord -> father_phone`.
    - Normalizes to international E.164 format (e.g. `+919876543210`).
-   - If phone contains $\ge 10$ valid numerical digits, Father is selected.
-2. **Priority 2 (Mother Mobile Fallback):**
-   - If Father phone is missing, null, empty, or fails digit validation, queries `StudentRecord -> mother_phone`.
-   - If Mother phone is valid, Mother is selected.
-3. **Priority 3 (Institutional Exception Handling):**
+   - If Father phone is valid and has not opted out, Father is selected.
+
+3. **Priority 2 (Mother Mobile Fallback):**
+   - If Father phone is missing, null, empty, or fails telecom validation, queries `StudentRecord -> mother_phone` or fallback guardian labeled mother.
+   - If Mother phone is valid and not opted out, Mother is selected.
+
+4. **Priority 3 (Institutional Exception Handling):**
    - If neither Father nor Mother has a valid mobile number, the notification cannot be delivered silently.
    - The system creates a record in `fee_notification_exceptions` with:
      - `student_id`, `parent_id`, `pr_id`, `reason = 'missing_valid_guardian_phone'`
@@ -1936,17 +1948,19 @@ The application codebase, database schemas, and business algorithms are 100% com
 4. **Live Razorpay Webhook Endpoint:** Register `https://<live-domain>/api/v1/payment/razorpay/webhook` with active events `order.paid` and `payment.captured`.
 
 ### 54.2 Final Verification Sign-Off & Git Provenance
-- **Document Master:** `PROJECT_MASTER_DOCUMENTATION.md` (Version 5.0.0)
-- **Active Git Branch:** `part1-complete-gap-closure`
-- **Starting Baseline Commit SHA:** `3b1c07b`
-- **Workstream 1 Commit SHA:** `f4c1115` (`feat(governance): implement AuthorizationPolicyService and canonical role authorization matrix (GAP-1, GAP-18)`)
-- **Workstream 2 Commit SHA:** `d11e065` (`feat(financial): implement FinancialReversalService, Bursar gateway commission settlement, beneficiary transfers and delivery status webhook (GAP-3, GAP-5, GAP-7, GAP-16, GAP-20, GAP-21)`)
+- **Document Master:** `PROJECT_MASTER_DOCUMENTATION.md` (Version 5.2.0 - Part 1.1.1 Reconciled)
+- **Active Git Branch:** `feat/part1-final-verification`
+- **Starting Baseline Commit SHA:** `493f819`
+- **Verification Commit SHA:** `57858b9` (plus Part 1.1.1 final evidence reconciliation)
 - **Total Relational Tables Audited:** 68 Base Tables (PostgreSQL 16.16)
+- **Total Database Migrations:** 57 Migrations (all executed, 0 pending)
 - **Total Eloquent Models Verified:** 63 Models
 - **Total Application Controllers:** 63 Controllers
 - **Total Domain Services:** 22 Services
 - **Total Registered Routes:** 553 Routes (136 REST API endpoints, 417 Web routes)
+- **Independent Feature Test Suites:** 15 Suites, 128 Tests, 750 Assertions (100% Passed, 0 Failures)
 - **Audit Closure Matrix:** Completely documented in `AUDIT_CLOSURE_MATRIX.md` (all 22 Gaps audited and closed)
+- **Final Verification Report:** Documented in `PART_1_FINAL_VERIFICATION_REPORT.md`
 - **Role & Permission Registry:** Completely formalized in `ROLE_PERMISSION_MATRIX.md`
 - **Risk & External Dependencies:** Explicitly cataloged in `REMAINING_RISK_REGISTER.md`
 - **Production Status:** Local & Staging Environment Fully Verified & Passing Green. Production Go-Live pending commercial account activation (Meta WABA & Razorpay Route Master Account).
