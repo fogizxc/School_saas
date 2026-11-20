@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\ClassType;
 use App\Models\GatewayOrder;
+use App\Models\MyClass;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\Receipt;
@@ -155,11 +157,15 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     /** @test */
     public function test_it_creates_gateway_order_and_reconciles_with_split_accounting_records()
     {
-        // 1. Setup Payment and PaymentRecord
+        // 1. Setup a MyClass (required by Payment FK) in School A
+        $classType = ClassType::firstOrCreate(['name' => 'Primary', 'code' => 'PRM']);
+        $myClass = MyClass::create(['name' => 'Class 1', 'class_type_id' => $classType->id]);
+
+        // 2. Setup Payment and PaymentRecord
         $payment = Payment::create([
             'title' => 'Annual Term 1 Tuition',
             'amount' => 10000,
-            'my_class_id' => 1,
+            'my_class_id' => $myClass->id,
             'school_id' => $this->schoolA->id,
             'ref_no' => 'PAY-TEST-' . uniqid(),
             'year' => '2026-2027',

@@ -202,8 +202,7 @@ class StudentDashboardController extends Controller
                 ->get();
 
             $timetableRecords = TimeTableRecord::where('my_class_id', $studentRecord->my_class_id)
-                ->where('section_id', $studentRecord->section_id)
-                ->with('time_table')
+                ->with('exam')
                 ->get();
 
             $teacherUser = User::where('user_type', 'teacher')
@@ -969,8 +968,7 @@ class StudentDashboardController extends Controller
         $timetableRecords = collect();
         if ($studentRecord) {
             $timetableRecords = TimeTableRecord::where('my_class_id', $studentRecord->my_class_id)
-                ->where('section_id', $studentRecord->section_id)
-                ->with('time_table')
+                ->with('exam')
                 ->get();
         }
 

@@ -16,7 +16,7 @@ class SectionsTableSeeder extends Seeder
     public function run()
     {
         DB::table('sections')->delete();
-        $c = MyClass::pluck('id')->all();
+        $c = MyClass::withoutGlobalScopes()->pluck('id')->all();
 
         $data = [
             ['name' => 'Gold', 'my_class_id' => $c[0], 'active' => 1],

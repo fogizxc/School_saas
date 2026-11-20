@@ -127,7 +127,7 @@ class Qs
         return Auth::user() ?: Auth::guard('api')->user();
     }
 
-    protected static function isSchoolOwnerActiveView(): bool
+    public static function isSchoolOwnerActiveView(): bool
     {
         if (request() && (request()->header('X-Active-Role') === 'school_owner' || request()->input('active_role') === 'school_owner')) {
             return true;

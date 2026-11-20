@@ -1002,11 +1002,24 @@ class AccountantController extends Controller
             $studentUserId = $fine->student->user_id ?? ($fine->student_id ?: 1);
             $pr = PaymentRecord::where('student_id', $studentUserId)->first();
             if (!$pr) {
-                $payment = Payment::where('year', $this->year)->first();
+                $payment = Payment::where('school_id', $fine->school_id ?: 1)->first();
+                if (!$payment) {
+                    $classId = \App\Models\MyClass::withoutGlobalScopes()->where('school_id', $fine->school_id ?: 1)->value('id') 
+                        ?: \App\Models\MyClass::withoutGlobalScopes()->value('id') ?: 1;
+                    $payment = Payment::create([
+                        'title'       => 'Disciplinary Fine Collection',
+                        'amount'      => (int) ($fine->fine_amount ?: 0),
+                        'ref_no'      => 'PAY-FINE-' . uniqid(),
+                        'my_class_id' => $classId,
+                        'year'        => $this->year,
+                        'school_id'   => $fine->school_id ?: 1,
+                        'fee_head'    => 'disciplinary',
+                    ]);
+                }
                 $pr = PaymentRecord::create([
                     'school_id' => $fine->school_id ?: 1,
                     'student_id' => $studentUserId,
-                    'payment_id' => $payment ? $payment->id : 1,
+                    'payment_id' => $payment->id,
                     'year' => $this->year,
                     'amt_paid' => 0,
                     'balance' => 0,
@@ -1022,7 +1035,7 @@ class AccountantController extends Controller
                 'receipt_no' => $receipt_no,
                 'year' => $this->year,
                 'balance' => 0,
-                'amt_paid' => $fine->fine_amount,
+                'amt_paid' => (int) $fine->fine_amount,
                 'status' => 'issued',
                 'payment_method' => 'cash',
                 'transaction_reference' => 'FINE-' . $fine->id,

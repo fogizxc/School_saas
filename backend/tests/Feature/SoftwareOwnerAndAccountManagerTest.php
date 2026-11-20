@@ -298,8 +298,8 @@ class SoftwareOwnerAndAccountManagerTest extends TestCase
         $this->assertEquals('teacher', $user->user_type);
         $this->assertTrue((bool)$user->must_change_password);
 
-        // Check audit log
-        $log = CredentialAuditLog::where('target_user_id', $user->id)->first();
+        // Check audit log — bypass school scope since account manager may differ in school_id
+        $log = CredentialAuditLog::withoutGlobalScopes()->where('target_user_id', $user->id)->first();
         $this->assertNotNull($log);
         $this->assertEquals('created', $log->action);
     }

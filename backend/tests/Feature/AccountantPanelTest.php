@@ -120,9 +120,23 @@ class AccountantPanelTest extends TestCase
 
     public function testVerificationQueueAndBatchApprove()
     {
+        // Create a Payment record first to satisfy the FK constraint
+        $payment = Payment::where('school_id', 1)->first();
+        if (!$payment) {
+            $payment = Payment::create([
+                'title'       => 'Test Verification Fee',
+                'amount'      => 1000,
+                'ref_no'      => 'PAY-VQ-001',
+                'my_class_id' => $this->myClass ? $this->myClass->id : 1,
+                'fee_head'    => 'tuition',
+                'year'        => '2018-2019',
+                'school_id'   => 1,
+            ]);
+        }
+
         $pr = PaymentRecord::firstOrCreate(
             ['student_id' => $this->student->id, 'year' => '2018-2019'],
-            ['payment_id' => 1, 'amt_paid' => 0, 'balance' => 1000, 'paid' => 0, 'ref_no' => 'PR-TEST-QUEUE']
+            ['payment_id' => $payment->id, 'amt_paid' => 0, 'balance' => 1000, 'paid' => 0, 'ref_no' => 'PR-TEST-QUEUE', 'school_id' => 1]
         );
 
         $receipt = Receipt::create([

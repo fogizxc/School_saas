@@ -84,8 +84,7 @@ class StudentApiController extends Controller
         $schedule = [];
         if ($sr) {
             $schedule = TimeTableRecord::where('my_class_id', $sr->my_class_id)
-                ->where('section_id', $sr->section_id)
-                ->with(['subject', 'time_slot'])
+                ->with(['my_class', 'exam'])
                 ->get();
         }
 

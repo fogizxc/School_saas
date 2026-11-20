@@ -572,10 +572,52 @@ class TenantIsolationPenetrationTest extends TestCase
         $canonical = \App\Models\Receipt::canonicalizeReference($refRaw);
         $this->assertEquals("BANKUTR889922XYZ", $canonical);
 
+        // Create a Payment and PaymentRecord for each school so FK constraints are satisfied
+        $classTypeA = ClassType::firstOrCreate(['name' => 'SecPT', 'code' => 'SCPT']);
+        $classA = MyClass::create(['name' => 'PT-Class-A', 'class_type_id' => $classTypeA->id]);
+        $paymentA = Payment::create([
+            'title'       => 'PT Fee A',
+            'amount'      => 500,
+            'ref_no'      => 'PT-PAY-A',
+            'my_class_id' => $classA->id,
+            'fee_head'    => 'tuition',
+            'year'        => '2026-2027',
+            'school_id'   => $this->schoolA->id,
+        ]);
+        $paymentB = Payment::create([
+            'title'       => 'PT Fee B',
+            'amount'      => 500,
+            'ref_no'      => 'PT-PAY-B',
+            'my_class_id' => $classA->id,
+            'fee_head'    => 'tuition',
+            'year'        => '2026-2027',
+            'school_id'   => $this->schoolB->id,
+        ]);
+        $prA = PaymentRecord::create([
+            'student_id' => $this->studentA->id,
+            'payment_id' => $paymentA->id,
+            'year'       => '2026-2027',
+            'amt_paid'   => 0,
+            'balance'    => 500,
+            'paid'       => 0,
+            'ref_no'     => 'PR-PT-A',
+            'school_id'  => $this->schoolA->id,
+        ]);
+        $prB = PaymentRecord::create([
+            'student_id' => $this->studentB->id,
+            'payment_id' => $paymentB->id,
+            'year'       => '2026-2027',
+            'amt_paid'   => 0,
+            'balance'    => 500,
+            'paid'       => 0,
+            'ref_no'     => 'PR-PT-B',
+            'school_id'  => $this->schoolB->id,
+        ]);
+
         // 1. First receipt in School A succeeds
         $r1 = \App\Models\Receipt::create([
             'school_id' => $this->schoolA->id,
-            'pr_id' => 1,
+            'pr_id' => $prA->id,
             'receipt_no' => 'REC-A-001',
             'year' => '2026-2027',
             'amt_paid' => 150.00,
@@ -591,7 +633,7 @@ class TenantIsolationPenetrationTest extends TestCase
         try {
             \Illuminate\Support\Facades\DB::table('receipts')->insert([
                 'school_id' => $this->schoolA->id,
-                'pr_id' => 1,
+                'pr_id' => $prA->id,
                 'receipt_no' => 'REC-A-002',
                 'year' => '2026-2027',
                 'amt_paid' => 150,
@@ -612,7 +654,7 @@ class TenantIsolationPenetrationTest extends TestCase
         // 3. Same reference in School B succeeds (isolated by school_id)
         $r2 = \App\Models\Receipt::create([
             'school_id' => $this->schoolB->id,
-            'pr_id' => 1,
+            'pr_id' => $prB->id,
             'receipt_no' => 'REC-B-001',
             'year' => '2026-2027',
             'amt_paid' => 150.00,
@@ -626,7 +668,7 @@ class TenantIsolationPenetrationTest extends TestCase
         // 4. Multiple receipts with null canonical references (e.g. cash) do not conflict
         $cash1 = \App\Models\Receipt::create([
             'school_id' => $this->schoolA->id,
-            'pr_id' => 1,
+            'pr_id' => $prA->id,
             'receipt_no' => 'CASH-001',
             'year' => '2026-2027',
             'amt_paid' => 50.00,
@@ -636,7 +678,7 @@ class TenantIsolationPenetrationTest extends TestCase
         ]);
         $cash2 = \App\Models\Receipt::create([
             'school_id' => $this->schoolA->id,
-            'pr_id' => 1,
+            'pr_id' => $prA->id,
             'receipt_no' => 'CASH-002',
             'year' => '2026-2027',
             'amt_paid' => 60.00,
