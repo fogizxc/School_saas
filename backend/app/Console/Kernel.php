@@ -26,9 +26,10 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        $schedule->command('attendance:morning-absence-alerts')->dailyAt('09:15');
-        $schedule->command('fees:monthly-dunning')->monthlyOn(1, '09:00');
-        $schedule->command('fees:process-daily-penalties-and-dunning')->dailyAt('00:05');
+        $schedule->command('attendance:morning-absence-alerts')->dailyAt('09:15')->withoutOverlapping();
+        $schedule->command('fees:monthly-dunning')->monthlyOn(1, '09:00')->withoutOverlapping();
+        $schedule->command('fees:process-daily-penalties-and-dunning')->dailyAt('00:05')->withoutOverlapping();
+        $schedule->job(new \App\Jobs\GenerateMonthlyCommissionInvoicesJob())->monthlyOn(1, '01:00')->withoutOverlapping();
     }
 
     /**

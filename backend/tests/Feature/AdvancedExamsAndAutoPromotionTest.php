@@ -162,16 +162,16 @@ class AdvancedExamsAndAutoPromotionTest extends TestCase
      */
     public function test_classes_can_have_multiple_sections_and_progression_order()
     {
-        // Add Section B to Nursery
-        $respSec = $this->actingAs($this->principal)->post(route('sections.store'), [
+        // Add Section B to Nursery (School Owner authority required by governance policy)
+        $respSec = $this->actingAs($this->schoolOwner)->post(route('sections.store'), [
             'name' => 'B',
             'my_class_id' => $this->nurseryClass->id,
             'active' => 1,
         ]);
         $respSec->assertStatus(200);
 
-        // Add Section C to Nursery
-        $respSecC = $this->actingAs($this->principal)->post(route('sections.store'), [
+        // Add Section C to Nursery (School Owner authority required by governance policy)
+        $respSecC = $this->actingAs($this->schoolOwner)->post(route('sections.store'), [
             'name' => 'C',
             'my_class_id' => $this->nurseryClass->id,
             'active' => 1,

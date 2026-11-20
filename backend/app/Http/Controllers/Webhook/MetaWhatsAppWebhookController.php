@@ -32,6 +32,22 @@ class MetaWhatsAppWebhookController extends Controller
         }
 
         // 2. Incoming Event / Status Update (POST)
+        // Verify X-Hub-Signature-256 HMAC signature if app secret is configured
+        $appSecret = config('services.meta_whatsapp.app_secret', env('META_WHATSAPP_APP_SECRET'));
+        if (!empty($appSecret)) {
+            $signature = $request->header('X-Hub-Signature-256');
+            if (!$signature || !str_starts_with($signature, 'sha256=')) {
+                Log::warning('Meta WhatsApp Webhook: Missing or malformed X-Hub-Signature-256 header.');
+                return response('Invalid signature', 401);
+            }
+
+            $expectedSignature = 'sha256=' . hash_hmac('sha256', $request->getContent(), $appSecret);
+            if (!hash_equals($expectedSignature, $signature)) {
+                Log::warning('Meta WhatsApp Webhook: Signature verification failed.');
+                return response('Invalid signature', 401);
+            }
+        }
+
         $payload = $request->all();
 
         if (isset($payload['entry'])) {

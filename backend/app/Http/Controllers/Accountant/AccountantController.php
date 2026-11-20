@@ -1125,7 +1125,7 @@ class AccountantController extends Controller
                     ->where('balance', '>', 0)
                     ->first();
 
-                if ($pr && $pr->balance > 0 && empty($pr->concession_amount)) {
+                if ($pr && $pr->balance > 0 && ((float) ($pr->concession_amount ?? 0) <= 0)) {
                     $discount = round($pr->balance * 0.15, 2);
                     $pr->balance = max(0, $pr->balance - $discount);
                     $pr->concession_amount = ($pr->concession_amount ?? 0) + $discount;

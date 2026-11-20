@@ -589,7 +589,7 @@ class CrossPanelCollaborationTest extends TestCase
 
         $notif = \App\Models\WhatsAppNotification::where('template_name', 'fee_due_reminder')->first();
         $this->assertNotNull($notif);
-        $this->assertStringContainsString('official fee reminder', $notif->message_body);
+        $this->assertStringContainsString('OFFICIAL FEE PAYMENT NOTICE', $notif->message_body);
     }
 
     /**

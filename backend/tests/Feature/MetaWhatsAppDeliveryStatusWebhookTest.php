@@ -134,4 +134,58 @@ class MetaWhatsAppDeliveryStatusWebhookTest extends TestCase
         $this->assertEquals('read', $notification->delivery_status);
         $this->assertNotNull($notification->read_at);
     }
+
+    /**
+     * Test 4: Webhook rejects invalid X-Hub-Signature-256 HMAC when app secret is set.
+     */
+    public function test_webhook_rejects_invalid_hmac_signature(): void
+    {
+        config(['services.meta_whatsapp.app_secret' => 'test_webhook_secret_key_123']);
+
+        $payload = ['entry' => []];
+        $content = json_encode($payload);
+
+        $response = $this->call(
+            'POST',
+            '/api/v1/webhooks/meta-whatsapp',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_HUB_SIGNATURE_256' => 'sha256=invalid_tampered_hash_value',
+            ],
+            $content
+        );
+
+        $response->assertStatus(401);
+    }
+
+    /**
+     * Test 5: Webhook accepts valid X-Hub-Signature-256 HMAC when app secret is set.
+     */
+    public function test_webhook_accepts_valid_hmac_signature(): void
+    {
+        $secret = 'test_webhook_secret_key_123';
+        config(['services.meta_whatsapp.app_secret' => $secret]);
+
+        $payload = ['entry' => []];
+        $content = json_encode($payload);
+        $validHash = 'sha256=' . hash_hmac('sha256', $content, $secret);
+
+        $response = $this->call(
+            'POST',
+            '/api/v1/webhooks/meta-whatsapp',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_HUB_SIGNATURE_256' => $validHash,
+            ],
+            $content
+        );
+
+        $response->assertStatus(200);
+    }
 }
