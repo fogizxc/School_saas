@@ -145,6 +145,11 @@ class TenantContext
         Session::forget(self::SESSION_KEY);
     }
 
+    public static function clearSchool(): void
+    {
+        self::clearOverride();
+    }
+
     /**
      * Check if a tenant is currently active.
      */

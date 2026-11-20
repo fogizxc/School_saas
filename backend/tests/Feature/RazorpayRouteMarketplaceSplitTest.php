@@ -14,6 +14,7 @@ use App\Services\GatewayPaymentService;
 use App\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class RazorpayRouteMarketplaceSplitTest extends TestCase
@@ -159,7 +160,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     {
         // 1. Setup a MyClass (required by Payment FK) in School A
         $classType = ClassType::firstOrCreate(['name' => 'Primary', 'code' => 'PRM']);
-        $myClass = MyClass::create(['name' => 'Class 1', 'class_type_id' => $classType->id]);
+        $myClass = MyClass::firstOrCreate(['name' => 'Class Split ' . Str::random(4), 'class_type_id' => $classType->id]);
 
         // 2. Setup Payment and PaymentRecord
         $payment = Payment::create([

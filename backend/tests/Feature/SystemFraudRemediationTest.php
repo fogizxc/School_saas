@@ -2,69 +2,118 @@
 
 namespace Tests\Feature;
 
+use App\Models\ClassType;
 use App\Models\FeeAuditLog;
+use App\Models\MyClass;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\Receipt;
 use App\Models\School;
+use App\Models\Section;
 use App\Models\StudentDisciplinaryRecord;
 use App\Models\StudentRecord;
 use App\Models\WhatsAppNotification;
+use App\Services\TenantContext;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class SystemFraudRemediationTest extends TestCase
 {
     use DatabaseTransactions;
 
-    protected $accountant;
-    protected $schoolAdmin;
-    protected $studentUser;
-    protected $teacher;
+    protected School $school;
+    protected User $accountant;
+    protected User $schoolAdmin;
+    protected User $studentUser;
+    protected StudentRecord $studentRecord;
+    protected Payment $defaultPayment;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->accountant = User::where('user_type', 'accountant')->first();
-        if (!$this->accountant) {
-            $this->accountant = User::create([
-                'name' => 'Bursar Safe',
-                'email' => 'bursar.safe@lumora.edu',
-                'username' => 'bursar_safe',
-                'user_type' => 'accountant',
-                'password' => bcrypt('password'),
-                'school_id' => 1,
-            ]);
-        }
-        $this->accountant->school_id = 1;
-        $this->accountant->must_change_password = false;
-        $this->accountant->save();
+        $this->school = School::firstOrCreate(
+            ['id' => 1],
+            [
+                'name' => 'Lumora Staging Academy',
+                'slug' => 'lumora-staging',
+                'code' => 'LSA-01',
+                'status' => 'active',
+                'subscription_plan' => 'enterprise',
+            ]
+        );
 
-        $this->schoolAdmin = User::where('user_type', 'admin')->first();
-        if (!$this->schoolAdmin) {
-            $this->schoolAdmin = User::create([
-                'name' => 'Admin Safe',
-                'email' => 'admin.safe@lumora.edu',
-                'username' => 'admin_safe',
-                'user_type' => 'admin',
-                'password' => bcrypt('password'),
-                'school_id' => 1,
-            ]);
-        }
-        $this->schoolAdmin->school_id = 1;
-        $this->schoolAdmin->must_change_password = false;
-        $this->schoolAdmin->save();
+        TenantContext::setSchool($this->school);
 
-        \App\Services\TenantContext::setSchool(1);
+        $this->accountant = User::create([
+            'name' => 'Bursar Safe',
+            'email' => 'bursar_safe_' . Str::random(6) . '@lumora.edu',
+            'username' => 'bursar_' . Str::random(6),
+            'user_type' => 'accountant',
+            'password' => bcrypt('password'),
+            'school_id' => $this->school->id,
+            'code' => 'ACC-' . Str::random(6),
+            'must_change_password' => false,
+        ]);
 
-        $this->studentUser = User::where('user_type', 'student')->first();
-        if ($this->studentUser) {
-            $this->studentUser->school_id = 1;
-            $this->studentUser->save();
-        }
-        $this->teacher = User::where('user_type', 'teacher')->first();
+        $this->schoolAdmin = User::create([
+            'name' => 'Admin Safe',
+            'email' => 'admin_safe_' . Str::random(6) . '@lumora.edu',
+            'username' => 'admin_' . Str::random(6),
+            'user_type' => 'admin',
+            'password' => bcrypt('password'),
+            'school_id' => $this->school->id,
+            'code' => 'ADM-' . Str::random(6),
+            'must_change_password' => false,
+        ]);
+
+        $this->studentUser = User::create([
+            'name' => 'Student Safe',
+            'email' => 'student_safe_' . Str::random(6) . '@lumora.edu',
+            'username' => 'student_' . Str::random(6),
+            'user_type' => 'student',
+            'password' => bcrypt('password'),
+            'school_id' => $this->school->id,
+            'code' => 'STU-' . Str::random(6),
+            'must_change_password' => false,
+        ]);
+
+        $classType = ClassType::firstOrCreate(['code' => 'PRI'], ['name' => 'Primary']);
+        $class = MyClass::firstOrCreate(
+            ['school_id' => $this->school->id, 'name' => 'Class 1'],
+            ['class_type_id' => $classType->id]
+        );
+
+        $section = Section::firstOrCreate(
+            ['school_id' => $this->school->id, 'name' => 'Section A', 'my_class_id' => $class->id],
+            ['teacher_id' => null]
+        );
+
+        $this->studentRecord = StudentRecord::create([
+            'school_id' => $this->school->id,
+            'user_id' => $this->studentUser->id,
+            'my_class_id' => $class->id,
+            'section_id' => $section->id,
+            'adm_no' => 'ADM-SAFE-' . Str::random(4),
+            'session' => '2026-2027',
+            'student_status' => 'continuing',
+            'father_name' => 'Safe Father',
+            'father_phone' => '+919876543210',
+            'grad' => 0,
+        ]);
+
+        $this->defaultPayment = Payment::create([
+            'school_id' => $this->school->id,
+            'title' => 'Tuition Safe',
+            'amount' => 1000,
+            'my_class_id' => $class->id,
+            'description' => 'Tuition Fee Safe',
+            'year' => '2026-2027',
+            'ref_no' => 'PAY-SAFE-' . strtoupper(Str::random(6)),
+            'fee_head' => 'Term 1',
+        ]);
     }
 
     /**
@@ -72,29 +121,28 @@ class SystemFraudRemediationTest extends TestCase
      */
     public function testResetRecordCannotHardDeleteLockedReceipts()
     {
-        $pr = PaymentRecord::firstOrCreate(
-            ['student_id' => $this->studentUser->id, 'year' => '2018-2019'],
-            [
-                'school_id' => 1,
-                'payment_id' => 1,
-                'amt_paid' => 500,
-                'balance' => 0,
-                'paid' => 1,
-                'ref_no' => 'PR-TEST-LOCKED-01',
-            ]
-        );
+        $pr = PaymentRecord::create([
+            'school_id' => $this->school->id,
+            'student_id' => $this->studentUser->id,
+            'payment_id' => $this->defaultPayment->id,
+            'year' => '2026-2027',
+            'amt_paid' => 500,
+            'balance' => 0,
+            'paid' => 1,
+            'ref_no' => 'PR-TEST-LOCKED-' . Str::random(4),
+        ]);
 
         $receipt = Receipt::create([
-            'school_id' => 1,
+            'school_id' => $this->school->id,
             'pr_id' => $pr->id,
-            'receipt_no' => 'LUM-2026-REC-99881',
-            'year' => '2018-2019',
+            'receipt_no' => 'LUM-2026-REC-' . Str::random(5),
+            'year' => '2026-2027',
             'amt_paid' => 500,
             'balance' => 0,
             'status' => 'issued',
             'is_locked' => 1,
             'whatsapp_dispatched' => 1,
-            'transaction_reference' => 'TX-TEST-LOCKED',
+            'transaction_reference' => 'TX-TEST-LOCKED-' . Str::random(4),
         ]);
 
         $response = $this->actingAs($this->accountant)->delete(route('payments.reset_record', $pr->id));
@@ -118,17 +166,16 @@ class SystemFraudRemediationTest extends TestCase
      */
     public function testPayNowLocksReceiptAndDispatchesWhatsApp()
     {
-        $pr = PaymentRecord::firstOrCreate(
-            ['student_id' => $this->studentUser->id, 'year' => '2018-2019'],
-            [
-                'school_id' => 1,
-                'payment_id' => 1,
-                'amt_paid' => 0,
-                'balance' => 300,
-                'paid' => 0,
-                'ref_no' => 'PR-PAYNOW-01',
-            ]
-        );
+        $pr = PaymentRecord::create([
+            'school_id' => $this->school->id,
+            'student_id' => $this->studentUser->id,
+            'payment_id' => $this->defaultPayment->id,
+            'year' => '2026-2027',
+            'amt_paid' => 0,
+            'balance' => 300,
+            'paid' => 0,
+            'ref_no' => 'PR-PAYNOW-' . Str::random(4),
+        ]);
 
         $response = $this->actingAs($this->accountant)->post(route('payments.pay_now', $pr->id), [
             'amt_paid' => 100,
@@ -152,17 +199,16 @@ class SystemFraudRemediationTest extends TestCase
      */
     public function testAccountantCannotUnilaterallyGrantFeeConcession()
     {
-        $pr = PaymentRecord::firstOrCreate(
-            ['student_id' => $this->studentUser->id, 'year' => '2018-2019'],
-            [
-                'school_id' => 1,
-                'payment_id' => 1,
-                'amt_paid' => 0,
-                'balance' => 1000,
-                'paid' => 0,
-                'ref_no' => 'PR-CONC-FRAUD-01',
-            ]
-        );
+        $pr = PaymentRecord::create([
+            'school_id' => $this->school->id,
+            'student_id' => $this->studentUser->id,
+            'payment_id' => $this->defaultPayment->id,
+            'year' => '2026-2027',
+            'amt_paid' => 0,
+            'balance' => 1000,
+            'paid' => 0,
+            'ref_no' => 'PR-CONC-FRAUD-' . Str::random(4),
+        ]);
 
         $initialBalance = $pr->balance;
 
@@ -189,8 +235,8 @@ class SystemFraudRemediationTest extends TestCase
     public function testDisciplinaryFineIssuesLockedReceiptAndWhatsApp()
     {
         $fine = StudentDisciplinaryRecord::create([
-            'school_id' => 1,
-            'student_id' => 1,
+            'school_id' => $this->school->id,
+            'student_id' => $this->studentUser->id,
             'offense_title' => 'Campus Window Damage',
             'offense_category' => 'property_damage',
             'severity' => 'medium',
@@ -221,15 +267,27 @@ class SystemFraudRemediationTest extends TestCase
      */
     public function testDuplicateBankSlipReferenceBlocked()
     {
+        $pr = PaymentRecord::create([
+            'school_id' => $this->school->id,
+            'student_id' => $this->studentUser->id,
+            'payment_id' => $this->defaultPayment->id,
+            'year' => '2026-2027',
+            'amt_paid' => 200,
+            'balance' => 0,
+            'paid' => 1,
+            'ref_no' => 'PR-REPLAY-' . Str::random(4),
+        ]);
+
         Receipt::create([
-            'school_id' => 1,
-            'pr_id' => 1,
-            'receipt_no' => 'LUM-EXISTING-REC',
-            'year' => '2018-2019',
+            'school_id' => $this->school->id,
+            'pr_id' => $pr->id,
+            'receipt_no' => 'LUM-EXISTING-REC-' . Str::random(4),
+            'year' => '2026-2027',
             'amt_paid' => 200,
             'balance' => 0,
             'status' => 'verified',
             'transaction_reference' => 'UTR-REPLAY-9999',
+            'canonical_reference' => 'REPLAY9999',
         ]);
 
         // Attempting to submit the same slip reference again
@@ -247,16 +305,55 @@ class SystemFraudRemediationTest extends TestCase
      */
     public function testCrossTenantIDORTamperingBlocked()
     {
+        $school2 = School::create([
+            'name' => 'School 2 Tampering Target',
+            'slug' => 'sch2-' . Str::random(4),
+            'code' => 'SC2-' . Str::random(4),
+            'status' => 'active',
+            'subscription_status' => 'active',
+        ]);
+
+        $student2 = User::create([
+            'name' => 'Student 2',
+            'email' => 'stu2_' . Str::random(6) . '@school2.com',
+            'password' => bcrypt('password'),
+            'user_type' => 'student',
+            'school_id' => $school2->id,
+            'code' => 'ST2-' . Str::random(6),
+        ]);
+
+        $pay2 = Payment::create([
+            'school_id' => $school2->id,
+            'title' => 'Tuition 2',
+            'amount' => 400,
+            'my_class_id' => 1,
+            'year' => '2026-2027',
+            'ref_no' => 'PAY-2-' . strtoupper(Str::random(6)),
+            'fee_head' => 'Term 1',
+        ]);
+
+        $pr2 = PaymentRecord::create([
+            'school_id' => $school2->id,
+            'student_id' => $student2->id,
+            'payment_id' => $pay2->id,
+            'year' => '2026-2027',
+            'amt_paid' => 400,
+            'balance' => 0,
+            'paid' => 1,
+            'ref_no' => 'PR-2-' . strtoupper(Str::random(6)),
+        ]);
+
         // Receipt belonging to School 2
         $otherReceipt = Receipt::withoutGlobalScopes()->create([
-            'school_id' => 2,
-            'pr_id' => 1,
-            'receipt_no' => 'LUM-SCH2-REC',
-            'year' => '2018-2019',
+            'school_id' => $school2->id,
+            'pr_id' => $pr2->id,
+            'receipt_no' => 'LUM-SCH2-REC-' . Str::random(4),
+            'year' => '2026-2027',
             'amt_paid' => 400,
             'balance' => 0,
             'status' => 'pending_verification',
             'transaction_reference' => 'SCH2-REF-11',
+            'canonical_reference' => 'SCH2REF11',
         ]);
 
         // Accountant from School 1 attempts to verify School 2's receipt

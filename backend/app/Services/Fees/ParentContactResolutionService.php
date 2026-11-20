@@ -14,7 +14,7 @@ class ParentContactResolutionService
      *
      * @param StudentRecord $student
      * @return array [
-     *   'status' => 'valid' | 'missing',
+     *   'status' => 'valid' | 'missing' | 'opted_out',
      *   'routed_to' => 'father' | 'mother' | 'none',
      *   'recipient_name' => string,
      *   'phone' => string|null,
@@ -24,8 +24,10 @@ class ParentContactResolutionService
      */
     public function resolveContact(StudentRecord $student): array
     {
-        // 0. Check Opt-Out Status
-        if (!empty($student->whatsapp_opt_out) || !empty($student->my_parent?->whatsapp_opt_out)) {
+        // 0. Check Opt-Out Status across student record and parent account
+        if (!empty($student->whatsapp_opt_out) ||
+            !empty($student->my_parent?->whatsapp_opt_out) ||
+            !empty($student->user?->whatsapp_opt_out)) {
             return [
                 'status'           => 'opted_out',
                 'routed_to'        => 'none',
@@ -37,48 +39,51 @@ class ParentContactResolutionService
         }
 
         // 1. Priority 1: Father Contact Resolution
-        $fatherPhone = $this->sanitizePhone($student->father_phone);
+        $rawFatherPhone = $student->father_phone;
+        $sanitizedFatherPhone = $this->sanitizePhone($rawFatherPhone);
         $fatherName = $student->father_name;
 
-        // If father_phone is not directly on student record, check primary parent (my_parent)
-        if (!$this->isValidPhone($fatherPhone) && $student->my_parent) {
+        // If father_phone is not directly on student record, fallback to primary parent (my_parent)
+        if (!$this->isValidPhone($sanitizedFatherPhone) && $student->my_parent) {
             $parent = $student->my_parent;
-            // Default primary user is treated as father unless explicitly labeled mother
-            $fatherPhone = $this->sanitizePhone($parent->phone ?? $parent->phone2);
+            $rawFatherPhone = $parent->phone ?: $parent->phone2;
+            $sanitizedFatherPhone = $this->sanitizePhone($rawFatherPhone);
             $fatherName = $fatherName ?: $parent->name;
         }
 
-        if ($this->isValidPhone($fatherPhone)) {
+        if ($this->isValidPhone($sanitizedFatherPhone)) {
             return [
                 'status' => 'valid',
                 'routed_to' => 'father',
                 'recipient_name' => $fatherName ?: 'Father / Guardian',
-                'phone' => $fatherPhone,
-                'raw_phone' => $student->father_phone ?: ($student->my_parent?->phone ?? null),
+                'phone' => $sanitizedFatherPhone,
+                'raw_phone' => $rawFatherPhone,
                 'exception_reason' => null,
             ];
         }
 
         // 2. Priority 2: Fallback to Mother Contact (only if father unavailable or invalid)
-        $motherPhone = $this->sanitizePhone($student->mother_phone);
+        $rawMotherPhone = $student->mother_phone;
+        $sanitizedMotherPhone = $this->sanitizePhone($rawMotherPhone);
         $motherName = $student->mother_name;
 
         // Also check guardian2 if marked as mother or secondary contact
-        if (!$this->isValidPhone($motherPhone) && !empty($student->guardian2_phone)) {
+        if (!$this->isValidPhone($sanitizedMotherPhone) && !empty($student->guardian2_phone)) {
             $rel = strtolower(trim((string) $student->guardian2_relation));
             if (empty($rel) || str_contains($rel, 'mother') || str_contains($rel, 'mom') || str_contains($rel, 'parent')) {
-                $motherPhone = $this->sanitizePhone($student->guardian2_phone);
+                $rawMotherPhone = $student->guardian2_phone;
+                $sanitizedMotherPhone = $this->sanitizePhone($rawMotherPhone);
                 $motherName = $motherName ?: ($student->guardian2_name ?: 'Mother');
             }
         }
 
-        if ($this->isValidPhone($motherPhone)) {
+        if ($this->isValidPhone($sanitizedMotherPhone)) {
             return [
                 'status' => 'valid',
                 'routed_to' => 'mother',
                 'recipient_name' => $motherName ?: 'Mother',
-                'phone' => $motherPhone,
-                'raw_phone' => $student->mother_phone ?: ($student->guardian2_phone ?? null),
+                'phone' => $sanitizedMotherPhone,
+                'raw_phone' => $rawMotherPhone,
                 'exception_reason' => null,
             ];
         }
@@ -95,7 +100,13 @@ class ParentContactResolutionService
     }
 
     /**
-     * Clean and normalize phone numbers (e.g. +91 98765-43210 -> +919876543210 or 9876543210)
+     * Clean and normalize phone numbers to strict ITU-T E.164 format.
+     * Examples:
+     * - "9876543210" -> "+919876543210" (Indian standard mobile)
+     * - "09876543210" -> "+919876543210"
+     * - "919876543210" -> "+919876543210"
+     * - "+91 98765-43210" -> "+919876543210"
+     * - "+1 (415) 555-2671" -> "+14155552671" (US/International standard E.164)
      */
     public function sanitizePhone(?string $phone): ?string
     {
@@ -103,45 +114,70 @@ class ParentContactResolutionService
             return null;
         }
 
+        // Remove whitespace, dashes, brackets, dots
         $cleaned = preg_replace('/[^\d+]/', '', trim($phone));
         if (empty($cleaned)) {
             return null;
         }
 
-        // If it starts with +
+        // Check if starts with '+'
         if (str_starts_with($cleaned, '+')) {
             $digits = substr($cleaned, 1);
-            if (strlen($digits) >= 10 && strlen($digits) <= 15) {
+            if ($this->isAllSameDigits($digits)) {
+                return null;
+            }
+            if (strlen($digits) >= 8 && strlen($digits) <= 15) {
+                // If it is Indian code +91
+                if (str_starts_with($digits, '91') && strlen($digits) === 12) {
+                    $national = substr($digits, 2);
+                    if ($this->isValidIndianMobilePrefix($national)) {
+                        return '+' . $digits;
+                    }
+                    return null;
+                }
                 return '+' . $digits;
             }
             return null;
         }
 
-        // 10-digit standard mobile (e.g. Indian standard)
-        if (strlen($cleaned) === 10) {
-            return $cleaned;
+        // Strip leading zeros
+        if (str_starts_with($cleaned, '00')) {
+            $cleaned = substr($cleaned, 2);
+            return $this->sanitizePhone('+' . $cleaned);
         }
 
         // 11 digits starting with 0 (e.g. 09876543210 -> 9876543210)
         if (strlen($cleaned) === 11 && str_starts_with($cleaned, '0')) {
-            return substr($cleaned, 1);
+            $cleaned = substr($cleaned, 1);
         }
 
         // 12 digits starting with 91 (e.g. 919876543210)
         if (strlen($cleaned) === 12 && str_starts_with($cleaned, '91')) {
-            return '+' . $cleaned;
+            $national = substr($cleaned, 2);
+            if ($this->isValidIndianMobilePrefix($national) && !$this->isAllSameDigits($national)) {
+                return '+91' . $national;
+            }
+            return null;
         }
 
-        // General E.164 without leading plus
-        if (strlen($cleaned) >= 10 && strlen($cleaned) <= 15) {
-            return $cleaned;
+        // 10 digits standard mobile (India national number)
+        if (strlen($cleaned) === 10) {
+            if ($this->isValidIndianMobilePrefix($cleaned) && !$this->isAllSameDigits($cleaned) && $cleaned !== '1234567890') {
+                return '+91' . $cleaned;
+            }
+            return null;
+        }
+
+        // Other international length without '+' (between 8 and 15 digits)
+        if (strlen($cleaned) >= 8 && strlen($cleaned) <= 15 && !$this->isAllSameDigits($cleaned)) {
+            return '+' . $cleaned;
         }
 
         return null;
     }
 
     /**
-     * Check if sanitized phone string is valid
+     * Check if sanitized phone string is valid ITU-T E.164.
      */
     public function isValidPhone(?string $phone): bool
     {
@@ -149,8 +185,38 @@ class ParentContactResolutionService
             return false;
         }
 
-        $digits = preg_replace('/\D/', '', $phone);
-        // Valid international/domestic mobile numbers have between 10 and 15 digits
-        return strlen($digits) >= 10 && strlen($digits) <= 15;
+        // Must start with + followed by 8 to 15 digits
+        if (!preg_match('/^\+[1-9]\d{7,14}$/', $phone)) {
+            return false;
+        }
+
+        $digits = substr($phone, 1);
+        if ($this->isAllSameDigits($digits)) {
+            return false;
+        }
+
+        // If India (+91)
+        if (str_starts_with($phone, '+91') && strlen($phone) === 13) {
+            $national = substr($phone, 3);
+            return $this->isValidIndianMobilePrefix($national);
+        }
+
+        return true;
+    }
+
+    /**
+     * TRAI/DoT National Numbering Plan: Indian mobile numbers must start with 6, 7, 8, or 9
+     */
+    protected function isValidIndianMobilePrefix(string $tenDigits): bool
+    {
+        return preg_match('/^[6-9]\d{9}$/', $tenDigits) === 1;
+    }
+
+    /**
+     * Rejects dummy repeated numbers like 0000000000, 1111111111, 9999999999
+     */
+    protected function isAllSameDigits(string $digits): bool
+    {
+        return preg_match('/^(\d)\1+$/', $digits) === 1;
     }
 }

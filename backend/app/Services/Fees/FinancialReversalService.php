@@ -29,18 +29,33 @@ class FinancialReversalService
         ?float $customAmount = null
     ): ReceiptReversal {
         return DB::transaction(function () use ($receipt, $reversedBy, $reason, $reversalType, $customAmount) {
-            // 1. Verify receipt is not already fully reversed
-            $existingReversal = ReceiptReversal::where('receipt_id', $receipt->id)
-                ->where('status', 'completed')
-                ->where('reversal_type', 'full_refund')
-                ->first();
+            $originalAmount = (float) $receipt->amt_paid;
 
-            if ($existingReversal) {
-                throw new \DomainException("Receipt #{$receipt->receipt_no} has already been fully reversed on {$existingReversal->created_at->format('d M Y')}.");
+            // 1. Verify receipt is not already fully reversed (check cumulative reversals)
+            $previouslyRefunded = (float) ReceiptReversal::where('receipt_id', $receipt->id)
+                ->where('status', 'completed')
+                ->sum('refunded_amount');
+
+            $remainingRefundable = max(0.00, round($originalAmount - $previouslyRefunded, 2));
+
+            if ($remainingRefundable <= 0.001) {
+                throw new \DomainException("Receipt #{$receipt->receipt_no} has already been fully reversed.");
             }
 
-            $originalAmount = (float) $receipt->amt_paid;
-            $refundAmount = ($customAmount !== null && $customAmount > 0) ? min($customAmount, $originalAmount) : $originalAmount;
+            if ($customAmount !== null) {
+                if ($customAmount <= 0) {
+                    throw new \InvalidArgumentException("Refund amount must be greater than zero.");
+                }
+                if ($customAmount > $remainingRefundable) {
+                    throw new \DomainException("Requested refund amount (₹" . number_format($customAmount, 2) . ") exceeds remaining refundable balance (₹" . number_format($remainingRefundable, 2) . ") on receipt #{$receipt->receipt_no}.");
+                }
+                $refundAmount = round((float) $customAmount, 2);
+            } else {
+                $refundAmount = $remainingRefundable;
+            }
+
+            $isFullNow = (($previouslyRefunded + $refundAmount) >= ($originalAmount - 0.001));
+            $effectiveReversalType = $isFullNow ? 'full_refund' : 'partial_refund';
 
             // 2. Proportionally calculate commission to reverse if offline
             $commissionReversed = 0.00;
@@ -77,7 +92,7 @@ class FinancialReversalService
                 'school_id'                  => $receipt->school_id,
                 'receipt_id'                 => $receipt->id,
                 'reversed_by'                => $reversedBy->id,
-                'reversal_type'              => $reversalType,
+                'reversal_type'              => $effectiveReversalType,
                 'original_amount'            => $originalAmount,
                 'refunded_amount'            => $refundAmount,
                 'commission_reversed_amount' => $commissionReversed,
@@ -88,7 +103,7 @@ class FinancialReversalService
 
             // 5. Update original receipt state without deleting
             $receipt->update([
-                'status'        => 'reversed',
+                'status'        => $isFullNow ? 'reversed' : 'partially_reversed',
                 'is_locked'     => 1,
                 'locked_reason' => "Reversed on " . now()->toIso8601String() . " by {$reversedBy->name} ({$reversedBy->user_type}): {$reason}",
             ]);

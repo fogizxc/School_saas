@@ -37,7 +37,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name', 'first_name', 'middle_name', 'last_name', 'username', 'email', 'phone', 'phone2', 'dob', 'gender', 'photo', 'address', 'city', 'postal_code', 'bg_id', 'password', 'must_change_password', 'nal_id', 'state_id', 'lga_id', 'code', 'user_type', 'email_verified_at', 'school_id',
-        'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at', 'two_factor_enforced', 'api_token'
+        'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at', 'two_factor_enforced', 'api_token', 'whatsapp_opt_out'
     ];
 
     /**

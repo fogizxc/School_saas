@@ -11,6 +11,7 @@ use App\Models\StudentRecord;
 use App\Models\WhatsAppNotification;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class AccountantPanelTest extends TestCase
@@ -24,6 +25,14 @@ class AccountantPanelTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Http::fake([
+            'https://graph.facebook.com/*' => Http::response([
+                'messaging_product' => 'whatsapp',
+                'contacts' => [['input' => '+919876543210', 'wa_id' => '919876543210']],
+                'messages' => [['id' => 'wamid.HBgLMTIzNDU2Nzg5MA==']],
+            ], 200),
+        ]);
 
         $this->accountant = User::where('user_type', 'accountant')->first();
         if (!$this->accountant) {

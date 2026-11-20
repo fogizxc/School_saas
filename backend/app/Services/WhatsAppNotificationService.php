@@ -12,6 +12,7 @@ use App\Services\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class WhatsAppNotificationService
 {

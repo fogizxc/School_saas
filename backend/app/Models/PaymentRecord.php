@@ -74,9 +74,40 @@ class PaymentRecord extends Eloquent
         return $this->hasMany(FeeAuditLog::class, 'payment_record_id')->latest();
     }
 
+    public function getBasePayableAmount(): float
+    {
+        if ($this->fee_structure_instalment_id && $this->fee_structure_instalment) {
+            $instalment = $this->fee_structure_instalment;
+            $structure = $instalment->structure;
+            $base = (float) $instalment->total_amount;
+            if ($structure) {
+                $sr = $this->student?->student_record;
+                if ($sr) {
+                    $items = $structure->items;
+                    $transportItem = $items->first(fn($i) => $i->component && ($i->component->category === 'transport' || $i->applicable_condition === 'transport_required'));
+                    $hostelItem = $items->first(fn($i) => $i->component && ($i->component->category === 'hostel' || $i->applicable_condition === 'hostel_required'));
+                    $admissionItem = $items->first(fn($i) => $i->component && ($i->billing_type === 'admission_only' || $i->applicable_condition === 'new_admission'));
+
+                    if ($sr->transport_required && $transportItem && $transportItem->is_included) {
+                        $base += (float) $transportItem->term_1_amount;
+                    }
+                    if ($sr->hostel_required && $hostelItem && $hostelItem->is_included) {
+                        $base += (float) $hostelItem->term_1_amount;
+                    }
+                    if ($instalment->instalment_number === 1 && $sr->student_status === 'new_admission' && $admissionItem && $admissionItem->is_included) {
+                        $base += (float) $admissionItem->term_1_amount;
+                    }
+                }
+            }
+            return $base;
+        }
+
+        return $this->payment ? (float) $this->payment->amount : 0.0;
+    }
+
     public function getTotalPayableAttribute()
     {
-        $base = $this->payment ? (float) $this->payment->amount : 0;
+        $base = $this->getBasePayableAmount();
         return max(0, $base - (float) $this->concession_amount + (float) $this->late_fee_amount);
     }
 
