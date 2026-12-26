@@ -42,7 +42,7 @@ return [
         ],
 
         'api' => [
-            'driver' => 'token',
+            'driver' => 'device-token',
             'provider' => 'users',
         ],
     ],
@@ -98,5 +98,8 @@ return [
             'expire' => 60,
         ],
     ],
+
+    'staff_mfa_enforced' => filter_var(env('STAFF_MFA_ENFORCED', env('MFA_ENFORCEMENT', env('APP_ENV') === 'production')), FILTER_VALIDATE_BOOLEAN),
+    'hibp_fail_open' => filter_var(env('HIBP_FAIL_OPEN', true), FILTER_VALIDATE_BOOLEAN),
 
 ];

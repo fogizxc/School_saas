@@ -18,6 +18,8 @@
     --amber-50: #FFFBEB;
     --indigo-600: #4F46E5;
     --indigo-50: #EEF2FF;
+    --teal-700: #0F766E;
+    --teal-50: #F0FDFA;
 }
 
 .invoice-card {
@@ -165,12 +167,12 @@
 {{-- TOP STUDENT PROFILE & NAVIGATION BAR --}}
 <div class="row mb-3 no-print">
     <div class="col-12">
-        <div class="invoice-card p-4 d-flex justify-content-between align-items-center flex-wrap" style="background: linear-gradient(135deg, #10223D 0%, #1A365D 100%); color: #FFFFFF;">
+        <div class="invoice-card p-4 d-flex justify-content-between align-items-center flex-wrap" style="background: #10223D; color: #FFFFFF;">
             <div class="d-flex align-items-center">
                 @if($sr->user->photo && file_exists(public_path($sr->user->photo)))
                     <img src="{{ asset($sr->user->photo) }}" class="rounded-circle mr-3" style="width: 58px; height: 58px; object-fit: cover; border: 2px solid rgba(213, 175, 98, 0.5);">
                 @else
-                    <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center text-white font-weight-bold shadow-sm" style="width: 58px; height: 58px; background: linear-gradient(135deg, #4E0D1B, #10223D); font-size: 22px; border: 2px solid rgba(213, 175, 98, 0.6);">
+                    <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center text-white font-weight-bold shadow-sm" style="width: 58px; height: 58px; background: #4E0D1B; font-size: 22px; border: 2px solid rgba(213, 175, 98, 0.6);">
                         {{ strtoupper(substr($sr->user->name, 0, 1)) }}
                     </div>
                 @endif
@@ -331,7 +333,7 @@
 <div class="modal fade" id="collectModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
-            <div class="modal-header py-3 px-4" style="background: linear-gradient(135deg, #10223D, #1A365D); border-radius: 12px 12px 0 0;">
+            <div class="modal-header py-3 px-4" style="background: #10223D; border-radius: 12px 12px 0 0;">
                 <div class="d-flex align-items-center">
                     <i class="icon-cash3 mr-2 font-size-lg" style="color: #D5AF62;"></i>
                     <div>
@@ -352,11 +354,13 @@
                         <div class="d-flex justify-content-between align-items-center small text-muted">
                             <span>Outstanding Balance:</span>
                             <span class="font-weight-bold text-danger font-size-sm" id="collectOutstandingBal">$0.00</span>
+                            <span class="font-weight-bold text-danger font-size-sm" id="collectOutstandingBal">₹0.00</span>
                         </div>
                     </div>
 
                     <div class="form-group mb-3">
                         <label class="font-size-xs text-muted font-weight-semibold mb-1">Amount to Pay ($) <span class="text-danger">*</span></label>
+                        <label class="font-size-xs text-muted font-weight-semibold mb-1">Amount to Pay (₹) <span class="text-danger">*</span></label>
                         <input type="number" step="0.01" min="1" id="collectAmtInput" name="amt_paid" class="form-control form-control-sm" required>
                     </div>
 
@@ -396,11 +400,11 @@
 <div class="modal fade" id="concessionModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
-            <div class="modal-header py-3 px-4" style="background: linear-gradient(135deg, #312E81, #4338CA); border-radius: 12px 12px 0 0;">
+            <div class="modal-header py-3 px-4" style="background: #10223D; border-radius: 12px 12px 0 0;">
                 <div class="d-flex align-items-center">
                     <i class="icon-price-tag mr-2 font-size-lg text-warning"></i>
                     <div>
-                        <h6 class="modal-title font-weight-bold text-white mb-0">Fee Concession & Scholarship Waiver</h6>
+                        <h6 class="modal-title font-weight-bold text-white mb-0">Fee Concession &amp; Scholarship Waiver</h6>
                         <span class="font-size-xs text-white-50">Authorized scholarship / staff discount</span>
                     </div>
                 </div>
@@ -414,6 +418,7 @@
                     </p>
                     <div class="form-group mb-3">
                         <label class="font-size-xs text-muted font-weight-semibold mb-1">Concession Amount ($) <span class="text-danger">*</span></label>
+                        <label class="font-size-xs text-muted font-weight-semibold mb-1">Concession Amount (₹) <span class="text-danger">*</span></label>
                         <input type="number" step="0.01" min="0" id="concessionAmtInput" name="concession_amount" class="form-control form-control-sm" required>
                     </div>
                     <div class="form-group mb-0">
@@ -424,6 +429,7 @@
                 <div class="modal-footer border-top py-2 px-4">
                     <button type="button" class="btn btn-sm btn-light" data-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-sm font-weight-semibold px-3" style="background: #4F46E5; color: #FFFFFF;">
+                    <button type="submit" class="btn btn-sm font-weight-semibold px-3" style="background: #0F766E; color: #FFFFFF;">
                         Apply Concession
                     </button>
                 </div>
@@ -437,6 +443,7 @@ function openCollectModal(prId, title, head, balance) {
     document.getElementById('collectFeeTitle').textContent = title;
     document.getElementById('collectFeeHead').textContent = head.toUpperCase();
     document.getElementById('collectOutstandingBal').textContent = '$' + parseFloat(balance).toFixed(2);
+    document.getElementById('collectOutstandingBal').textContent = '₹' + parseFloat(balance).toFixed(2);
     document.getElementById('collectAmtInput').value = parseFloat(balance).toFixed(2);
     document.getElementById('collectAmtInput').max = parseFloat(balance);
     document.getElementById('collectModalSubtitle').textContent = '{{ $sr->user->name }} • ' + title;

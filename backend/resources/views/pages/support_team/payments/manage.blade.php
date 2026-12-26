@@ -18,6 +18,8 @@
     --amber-50: #FFFBEB;
     --indigo-600: #4F46E5;
     --indigo-50: #EEF2FF;
+    --teal-700: #0F766E;
+    --teal-50: #F0FDFA;
 }
 
 .roster-card {
@@ -115,7 +117,7 @@
 {{-- TOP HEADER BAR --}}
 <div class="row mb-3">
     <div class="col-12">
-        <div class="roster-card p-4 d-flex justify-content-between align-items-center flex-wrap" style="background: linear-gradient(135deg, #10223D 0%, #1A365D 100%); color: #FFFFFF;">
+        <div class="roster-card p-4 d-flex justify-content-between align-items-center flex-wrap" style="background: #10223D; color: #FFFFFF;">
             <div>
                 <div class="d-flex align-items-center mb-1">
                     <span class="badge px-2 py-0 mr-2" style="background: rgba(213, 175, 98, 0.25); color: #F5E6C8; font-weight: 700; font-size: 11px;">
@@ -178,6 +180,7 @@
             <span class="text-muted text-uppercase font-weight-semibold small">Class Billed Total</span>
             <h3 class="font-weight-bold mb-0 mt-1" style="color: var(--lumora-navy);">
                 ${{ number_format($class_total_billed ?? 0, 2) }}
+                ₹{{ number_format($class_total_billed ?? 0, 2) }}
             </h3>
             <small class="text-muted"><i class="icon-users mr-1"></i> {{ $students->count() }} enrolled student(s)</small>
         </div>
@@ -188,6 +191,7 @@
             <span class="text-muted text-uppercase font-weight-semibold small">Total Collected</span>
             <h3 class="font-weight-bold mb-0 mt-1 text-success">
                 ${{ number_format($class_total_paid ?? 0, 2) }}
+                ₹{{ number_format($class_total_paid ?? 0, 2) }}
             </h3>
             <small class="text-success"><i class="icon-checkmark-circle mr-1"></i> Verified collections</small>
         </div>
@@ -198,6 +202,7 @@
             <span class="text-muted text-uppercase font-weight-semibold small">Outstanding Class Dues</span>
             <h3 class="font-weight-bold mb-0 mt-1 {{ ($class_total_balance ?? 0) > 0 ? 'text-danger' : 'text-success' }}">
                 ${{ number_format($class_total_balance ?? 0, 2) }}
+                ₹{{ number_format($class_total_balance ?? 0, 2) }}
             </h3>
             <small class="text-muted"><i class="icon-alert mr-1"></i> Unpaid student fees</small>
         </div>
@@ -207,6 +212,7 @@
         <div class="metric-tile">
             <span class="text-muted text-uppercase font-weight-semibold small">Paid in Full</span>
             <h3 class="font-weight-bold mb-0 mt-1" style="color: var(--indigo-600);">
+            <h3 class="font-weight-bold mb-0 mt-1" style="color: var(--teal-700);">
                 {{ $class_paid_count ?? 0 }} <span class="font-size-sm font-weight-normal text-muted">/ {{ $students->count() }}</span>
             </h3>
             <small class="text-muted"><i class="icon-shield-check mr-1"></i> Clear fee clearance</small>
@@ -263,7 +269,7 @@
                         @if($st->user->photo && file_exists(public_path($st->user->photo)))
                             <img src="{{ asset($st->user->photo) }}" class="rounded-circle shadow-sm" style="width: 36px; height: 36px; object-fit: cover; border: 1px solid var(--lumora-border);">
                         @else
-                            <div class="rounded-circle d-flex align-items-center justify-content-center text-white font-weight-bold shadow-sm" style="width: 36px; height: 36px; background: linear-gradient(135deg, #10223D, #1A365D); font-size: 13px; border: 1px solid rgba(213, 175, 98, 0.4);">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center text-white font-weight-bold shadow-sm" style="width: 36px; height: 36px; background: #10223D; font-size: 13px; border: 1px solid rgba(213, 175, 98, 0.4);">
                                 {{ strtoupper(substr($st->user->name, 0, 1)) }}
                             </div>
                         @endif

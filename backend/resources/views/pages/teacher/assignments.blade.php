@@ -112,7 +112,11 @@
                                 <div class="d-flex align-items-center">
                                     <i class="icon-file-pdf mr-2 text-danger font-size-base"></i>
                                     <div>
-                                        <span class="font-weight-bold font-size-xs text-dark">{{ $sub['file_name'] }}</span>
+                                        @if(!empty($sub['has_file']))
+                                            <a href="{{ route('teacher.assignments.download', $sub['id']) }}" class="font-weight-bold font-size-xs text-primary">{{ $sub['file_name'] }}</a>
+                                        @else
+                                            <span class="font-weight-bold font-size-xs text-muted">{{ $sub['file_name'] }}</span>
+                                        @endif
                                         <p class="font-size-xs text-muted mb-0" style="max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                             Note: {{ $sub['notes'] }}
                                         </p>
@@ -157,19 +161,24 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <form method="POST" action="{{ route('teacher.assignments.create') }}">
+            <form method="POST" action="{{ route('teacher.assignments.create') }}" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-body p-4" style="background: #FAF6F0;">
                     <div class="row">
                         <div class="col-md-8 form-group mb-3">
                             <label class="font-weight-bold font-size-xs text-muted mb-1">Assignment Title *</label>
-                            <input type="text" name="title" class="form-control" placeholder="e.g., Photosynthesis & Light Intensity Lab Report" required style="border-radius: 8px;">
+                            <input type="text" name="title" class="form-control" placeholder="e.g., Photosynthesis &amp; Light Intensity Lab Report" required style="border-radius: 8px;">
                         </div>
                         <div class="col-md-4 form-group mb-3">
                             <label class="font-weight-bold font-size-xs text-muted mb-1">Target Class *</label>
                             <select name="class" class="form-control" required style="border-radius: 8px;">
-                                <option value="Grade 5-B">Grade 5-B</option>
-                                <option value="Grade 4-A">Grade 4-A</option>
+                                @if(isset($classes) && $classes->isNotEmpty())
+                                    @foreach($classes as $cls)
+                                        <option value="{{ $cls->name }}">{{ $cls->name }}</option>
+                                    @endforeach
+                                @else
+                                    <option value="{{ $activeClass ?? 'General Class' }}">{{ $activeClass ?? 'General Class' }}</option>
+                                @endif
                                 <option value="All Classes">All Assigned Classes</option>
                             </select>
                         </div>
@@ -179,10 +188,13 @@
                         <div class="col-md-4 form-group mb-3">
                             <label class="font-weight-bold font-size-xs text-muted mb-1">Subject *</label>
                             <select name="subject" class="form-control" required style="border-radius: 8px;">
-                                <option value="General Science">General Science</option>
-                                <option value="English Language">English Language</option>
-                                <option value="Mathematics">Mathematics</option>
-                                <option value="Social Studies">Social Studies</option>
+                                @if(isset($subjects) && $subjects->isNotEmpty())
+                                    @foreach($subjects as $subName)
+                                        <option value="{{ $subName }}">{{ $subName }}</option>
+                                    @endforeach
+                                @else
+                                    <option value="General Curriculum">General Curriculum</option>
+                                @endif
                             </select>
                         </div>
                         <div class="col-md-4 form-group mb-3">
@@ -196,13 +208,19 @@
                     </div>
 
                     <div class="form-group mb-3">
-                        <label class="font-weight-bold font-size-xs text-muted mb-1">Homework Instructions & Details *</label>
+                        <label class="font-weight-bold font-size-xs text-muted mb-1">Homework Instructions &amp; Details *</label>
                         <textarea name="desc" class="form-control" rows="4" placeholder="Detail the learning objectives, questions to answer, apparatus required, and expectations..." required style="border-radius: 8px;"></textarea>
                     </div>
 
-                    <div class="form-group mb-2">
-                        <label class="font-weight-bold font-size-xs text-muted mb-1">Evaluation Rubric & Guidelines</label>
-                        <input type="text" name="rubric" class="form-control" placeholder="e.g., Content Accuracy (40%), Visual Diagrams (30%), Critical Conclusion (30%)" style="border-radius: 8px;">
+                    <div class="row">
+                        <div class="col-md-7 form-group mb-2">
+                            <label class="font-weight-bold font-size-xs text-muted mb-1">Evaluation Rubric &amp; Guidelines</label>
+                            <input type="text" name="rubric" class="form-control" placeholder="e.g., Content Accuracy (40%), Visual Diagrams (30%), Critical Conclusion (30%)" style="border-radius: 8px;">
+                        </div>
+                        <div class="col-md-5 form-group mb-2">
+                            <label class="font-weight-bold font-size-xs text-muted mb-1">Worksheet Attachment (Optional)</label>
+                            <input type="file" name="attachment" class="form-control-file font-size-xs mt-1" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer p-3" style="background: #FFFFFF; border-top: 1px solid #ECE4D8;">

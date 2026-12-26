@@ -53,6 +53,9 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
+    'monitoring_token' => env('MONITORING_SECRET_TOKEN'),
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+    'backup_encryption_key' => env('BACKUP_ENCRYPTION_KEY', env('APP_KEY')),
 
     /*
     |--------------------------------------------------------------------------
@@ -156,7 +159,7 @@ return [
          */
         App\Providers\AppServiceProvider::class,
         App\Providers\AuthServiceProvider::class,
-        // App\Providers\BroadcastServiceProvider::class,
+        App\Providers\BroadcastServiceProvider::class,
         App\Providers\EventServiceProvider::class,
         App\Providers\RouteServiceProvider::class,
         Barryvdh\DomPDF\ServiceProvider::class,

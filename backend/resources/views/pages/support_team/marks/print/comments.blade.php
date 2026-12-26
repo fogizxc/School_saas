@@ -11,11 +11,11 @@
         </tr>
         <tr>
             <td><strong>NEXT TERM BEGINS:</strong></td>
-            <td>{{ date('l\, jS F\, Y', strtotime($s['term_begins'])) }}</td>
+            <td>{{ date('l\, jS F\, Y', strtotime($s['term_begins'] ?? date('Y-m-d'))) }}</td>
         </tr>
         <tr>
             <td><strong>NEXT TERM FEES:</strong></td>
-            <td><del style="text-decoration-style: double">N</del>{{ $s['next_term_fees_'.strtolower($ct)] }}</td>
+            <td>₹{{ number_format((float) ($s['next_term_fees_'.strtolower($ct ?? '')] ?? 0), 2) }}</td>
         </tr>
         </tbody>
     </table>

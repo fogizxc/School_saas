@@ -12,7 +12,7 @@
     }
 
     .lumora-header-card {
-        background: linear-gradient(135deg, var(--lumora-navy) 0%, #1e3654 100%);
+        background: var(--lumora-navy);
         color: #ffffff;
         border-radius: 12px;
         border: none;

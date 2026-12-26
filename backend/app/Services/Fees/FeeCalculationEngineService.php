@@ -6,6 +6,7 @@ use App\Models\ClassFeeStructure;
 use App\Models\ClassFeeStructureItem;
 use App\Models\FeeComponent;
 use App\Models\FeeStructureInstalment;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 class FeeCalculationEngineService
@@ -30,23 +31,22 @@ class FeeCalculationEngineService
         $conditionalRecurringTotal = 0.00;
 
         foreach ($items as $item) {
-            $isIncluded = is_array($item) ? ($item['is_included'] ?? true) : ($item->is_included ?? true);
-            if (!$isIncluded) {
+            $entry = is_array($item) ? (object) $item : $item;
+            if (!($entry->is_included ?? true)) {
                 continue;
             }
 
-            $amount = (float) (is_array($item) ? ($item['term_1_amount'] ?? 0) : ($item->term_1_amount ?? 0));
-            $billingType = is_array($item) ? ($item['billing_type'] ?? 'recurring') : ($item->billing_type ?? 'recurring');
-            $reqType = is_array($item) ? ($item['requirement_type'] ?? 'mandatory') : ($item->requirement_type ?? 'mandatory');
+            $amount = (float) ($entry->term_1_amount ?? 0);
+            $billingType = $entry->billing_type ?? 'recurring';
+            $reqType = $entry->requirement_type ?? 'mandatory';
 
             if ($reqType === 'mandatory') {
-                if ($billingType === 'recurring') {
-                    $recurringTotal += $amount;
-                } elseif ($billingType === 'annual_one_time') {
-                    $annualTotal += $amount;
-                } elseif ($billingType === 'admission_only') {
-                    $admissionTotal += $amount;
-                }
+                match ($billingType) {
+                    'recurring' => $recurringTotal += $amount,
+                    'annual_one_time' => $annualTotal += $amount,
+                    'admission_only' => $admissionTotal += $amount,
+                    default => null,
+                };
             } elseif ($reqType === 'conditional' && $billingType === 'recurring') {
                 $conditionalRecurringTotal += $amount;
             }
@@ -116,18 +116,23 @@ class FeeCalculationEngineService
             ]);
 
             $structure->instalment_count = $instalmentCount;
-            $structure->recurring_total = $totals['recurring_total'];
-            $structure->annual_total = $totals['annual_total'];
-            $structure->total_annual_fee = $totals['total_annual_fee'];
-            $structure->admission_fee_total = $totals['admission_fee_total'];
+            $this->assignTotals($structure, $totals);
             $structure->notes = $notes;
             $structure->save();
+
+            $componentIds = array_values(array_unique(array_column($itemsData, 'fee_component_id')));
+            $components = $componentIds !== []
+                ? FeeComponent::whereIn('id', $componentIds)->get()->keyBy('id')
+                : collect();
 
             // Sync items
             $existingItemIds = [];
             foreach ($itemsData as $data) {
                 $componentId = $data['fee_component_id'];
-                $component = FeeComponent::findOrFail($componentId);
+                $component = $components->get($componentId);
+                if (!$component) {
+                    throw (new ModelNotFoundException())->setModel(FeeComponent::class, [$componentId]);
+                }
 
                 $item = ClassFeeStructureItem::firstOrNew([
                     'class_fee_structure_id' => $structure->id,
@@ -179,10 +184,7 @@ class FeeCalculationEngineService
 
             // Recalculate and freeze totals
             $totals = $this->calculateTotals($structure->items, $structure->instalment_count);
-            $structure->recurring_total = $totals['recurring_total'];
-            $structure->annual_total = $totals['annual_total'];
-            $structure->total_annual_fee = $totals['total_annual_fee'];
-            $structure->admission_fee_total = $totals['admission_fee_total'];
+            $this->assignTotals($structure, $totals);
             $structure->version = $nextVersion;
             $structure->status = 'published';
             $structure->published_by = $publisherUserId;
@@ -245,5 +247,13 @@ class FeeCalculationEngineService
 
             return $draft->fresh(['items.component']);
         });
+    }
+
+    private function assignTotals(ClassFeeStructure $structure, array $totals): void
+    {
+        $structure->recurring_total = $totals['recurring_total'];
+        $structure->annual_total = $totals['annual_total'];
+        $structure->total_annual_fee = $totals['total_annual_fee'];
+        $structure->admission_fee_total = $totals['admission_fee_total'];
     }
 }

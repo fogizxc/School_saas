@@ -31,7 +31,10 @@ class ComprehensiveAllPortalsDeepAuditTest extends TestCase
         $classType = \App\Models\ClassType::firstOrCreate(['name' => 'Secondary', 'code' => 'SEC']);
         $class = \App\Models\MyClass::first() ?: \App\Models\MyClass::create(['name' => 'Class 1', 'class_type_id' => $classType->id]);
         $section = \App\Models\Section::first() ?: \App\Models\Section::create(['name' => 'A', 'my_class_id' => $class->id, 'active' => 1, 'teacher_id' => $this->teacher->id]);
-        $section->update(['teacher_id' => $this->teacher->id]);
+        $section->update([
+            'teacher_id' => $this->teacher->id,
+            'school_id'  => $this->teacher->school_id ?: 1,
+        ]);
 
         $sr = \App\Models\StudentRecord::where('user_id', $this->student->id)->first();
         if (!$sr) {
@@ -97,7 +100,6 @@ class ComprehensiveAllPortalsDeepAuditTest extends TestCase
     public function test_teacher_portal_core_pages_render_without_flaws()
     {
         $this->actingAs($this->teacher);
-        session(['teacher_is_class_teacher' => true]);
 
         $routes = [
             'teacher.dashboard',

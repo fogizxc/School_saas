@@ -17,6 +17,9 @@
             <p class="text-muted mb-0 font-size-sm">Account balance overview, term tuition invoices, official receipts, and offline bank slip verification.</p>
         </div>
         <div class="mt-2 mt-md-0 d-flex align-items-center" style="gap: 8px;">
+            <a href="{{ route('fees.challan', Auth::id()) }}" target="_blank" class="btn btn-sm font-weight-bold shadow-sm" style="background: #FAF6F0; color: #10223D; border: 1.5px solid #D5AF62; border-radius: 8px; padding: 7px 14px;">
+                <i class="icon-file-text mr-1 text-warning"></i> 3-Fold Fee Challan
+            </a>
             <button type="button" class="btn btn-sm font-weight-bold shadow-sm" style="background: #10223D; color: #FFFFFF; border-radius: 8px; padding: 7px 14px;" onclick="handleStudentAdmitCardClick()">
                 <i class="icon-printer mr-1 text-warning"></i> Print Admit Card
             </button>
@@ -32,16 +35,16 @@
             <div class="student-card p-4 text-center h-100 d-flex flex-column justify-content-between">
                 <div>
                     <div class="student-stat-label">Total Annual Tuition</div>
-                    <div class="student-stat-kpi text-dark mt-1">${{ number_format($totalRequired ?: 8300, 2) }}</div>
+                    <div class="student-stat-kpi text-dark mt-1">₹{{ number_format((float) ($totalRequired ?? 0), 2) }}</div>
                 </div>
-                <div class="student-stat-sub mt-2">Session {{ Qs::getSetting('current_session') ?? '2026/2027' }}</div>
+                <div class="student-stat-sub mt-2">Session {{ Qs::getSetting('current_session') ?? (date('Y') . '-' . (date('Y') + 1)) }}</div>
             </div>
         </div>
         <div class="col-md-4 mb-3">
             <div class="student-card p-4 text-center h-100 d-flex flex-column justify-content-between">
                 <div>
                     <div class="student-stat-label">Total Cleared</div>
-                    <div class="student-stat-kpi mt-1" style="color: #10B981;">${{ number_format($totalPaid ?: 4500, 2) }}</div>
+                    <div class="student-stat-kpi mt-1" style="color: #10B981;">₹{{ number_format((float) ($totalPaid ?? 0), 2) }}</div>
                 </div>
                 <div class="student-stat-sub mt-2"><i class="icon-checkmark-circle text-success mr-1"></i> Verified by Bursar</div>
             </div>
@@ -54,7 +57,7 @@
                 <div>
                     <div class="student-stat-label font-weight-bold" style="color: #6B7280;">Outstanding Balance Due</div>
                     <div class="student-stat-kpi mt-1 font-weight-bold" style="color: {{ $balance > 0 ? '#DC2626' : '#10B981' }}; font-size: 32px;">
-                        ${{ number_format($balance ?: 120, 2) }}
+                        ₹{{ number_format((float) ($balance ?? 0), 2) }}
                     </div>
                 </div>
                 <div class="mt-2">
@@ -74,7 +77,7 @@
 
     <!-- Examination Hall Ticket Financial Clearance Gate (Cross-Panel Wired) -->
     @if(isset($examHallTicket))
-    <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px; border-left: 5px solid {{ $examHallTicket['is_cleared'] ? '#10B981' : '#F59E0B' }} !important; background: {{ $examHallTicket['is_cleared'] ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.05), rgba(255, 255, 255, 0.9))' : 'linear-gradient(135deg, rgba(245, 158, 11, 0.05), rgba(255, 255, 255, 0.9))' }};">
+    <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px; border-left: 5px solid {{ $examHallTicket['is_cleared'] ? '#10B981' : '#F59E0B' }} !important; background: {{ $examHallTicket['is_cleared'] ? '#F0FDF4' : '#FFFBEB' }};">
         <div class="card-body p-3 d-flex flex-wrap align-items-center justify-content-between">
             <div class="d-flex align-items-center mb-2 mb-md-0">
                 <div class="mr-3 text-center d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; border-radius: 12px; background: {{ $examHallTicket['is_cleared'] ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)' }}; color: {{ $examHallTicket['is_cleared'] ? '#10B981' : '#F59E0B' }}; font-size: 24px;">
@@ -91,7 +94,7 @@
                         @if($examHallTicket['is_cleared'])
                             Admit Card #<strong>{{ $examHallTicket['admit_card_no'] }}</strong> • Authorized for {{ $examHallTicket['exam_term'] }} by {{ $examHallTicket['verified_by'] }}.
                         @else
-                            Outstanding fee balance of <strong>${{ number_format($balance, 2) }}</strong>. Submit payment slip below or clear at Accounts Counter to release Examination Hall Ticket.
+                            Outstanding fee balance of <strong>₹{{ number_format($balance, 2) }}</strong>. Submit payment slip below or clear at Accounts Counter to release Examination Hall Ticket.
                         @endif
                     </div>
                 </div>
@@ -104,9 +107,11 @@
                     <a href="#offlinePaymentSection" class="btn btn-sm btn-outline-warning px-3 font-weight-semibold" style="border-radius: 8px;">
                         <i class="icon-upload mr-1"></i> Upload Slip
                     </a>
-                    <a href="{{ route('gateway.checkout', $payPrId ?? 1) }}" class="btn btn-sm btn-navy-student font-weight-bold px-3 shadow-sm">
-                        <i class="icon-shield-check mr-1 text-warning"></i> Pay Online
-                    </a>
+                    @if(!empty($payPrId))
+                        <a href="{{ route('gateway.checkout', $payPrId) }}" class="btn btn-sm btn-navy-student font-weight-bold px-3 shadow-sm">
+                            <i class="icon-shield-check mr-1 text-warning"></i> Pay Online
+                        </a>
+                    @endif
                 @endif
             </div>
         </div>
@@ -177,18 +182,18 @@
                                 <td>
                                     <div class="font-size-xs text-muted" style="max-width: 260px;">
                                         @foreach($inst['heads'] as $h)
-                                            <span class="d-inline-block mr-2">&bull; {{ $h['name'] }} (${{ number_format($h['amount']) }})</span>
+                                            <span class="d-inline-block mr-2">&bull; {{ $h['name'] }} (₹{{ number_format($h['amount']) }})</span>
                                         @endforeach
                                     </div>
                                 </td>
                                 <td class="text-right font-weight-bold" style="color: #10223D; font-size: 14.5px;">
-                                    ${{ number_format($inst['amount']) }}
+                                    ₹{{ number_format($inst['amount']) }}
                                 </td>
                                 <td class="text-right text-success font-weight-bold" style="font-size: 14.5px;">
-                                    ${{ number_format($inst['paid']) }}
+                                    ₹{{ number_format($inst['paid']) }}
                                 </td>
                                 <td class="text-right font-weight-bold" style="font-size: 14.5px; color: {{ $inst['balance'] > 0 ? '#4E0D1B' : '#10B981' }};">
-                                    ${{ number_format($inst['balance']) }}
+                                    ₹{{ number_format($inst['balance']) }}
                                 </td>
                                 <td class="text-center">
                                     @if($isFuture)
@@ -282,7 +287,7 @@
                             <tr>
                                 <td class="font-weight-bold" style="color: #4E0D1B;">{{ $slip->transaction_reference ?: ('SLIP-' . $slip->id) }}</td>
                                 <td>{{ strtoupper(str_replace('_', ' ', $slip->payment_method)) }}</td>
-                                <td class="font-weight-bold text-dark">${{ number_format($slip->amt_paid, 2) }}</td>
+                                <td class="font-weight-bold text-dark">₹{{ number_format($slip->amt_paid, 2) }}</td>
                                 <td>
                                     @if($slip->evidence_file)
                                         <a href="{{ asset('storage/' . $slip->evidence_file) }}" target="_blank" class="text-primary font-weight-bold font-size-sm">
@@ -332,7 +337,7 @@
                                     <i class="icon-file-text2 mr-1"></i> {{ $rc->receipt_no ?: ('REC-' . $rc->id) }}
                                 </td>
                                 <td>{{ $rc->pr->payment->title ?? 'Tuition Fee' }}</td>
-                                <td class="text-center font-weight-bold text-dark">${{ number_format($rc->amt_paid, 2) }}</td>
+                                <td class="text-center font-weight-bold text-dark">₹{{ number_format($rc->amt_paid, 2) }}</td>
                                 <td class="text-center text-muted font-size-sm">{{ $rc->verified_at ? \Carbon\Carbon::parse($rc->verified_at)->format('M d, Y') : ($rc->created_at ? $rc->created_at->format('M d, Y') : '-') }}</td>
                                 <td class="text-center">
                                     <span class="badge badge-success px-2 py-1 font-size-xs font-weight-bold" style="background: #E8F5E9; color: #2E7D32;">
@@ -362,6 +367,7 @@
                             <td class="text-right">
                                 <span class="badge badge-light border">Bursar Cleared</span>
                             </td>
+                            <td colspan="6" class="text-center text-muted py-4">No fee receipts recorded for the current session yet.</td>
                         </tr>
                     @endif
                 </tbody>
@@ -376,7 +382,7 @@
     <div class="modal-dialog modal-fullscreen modal-dialog-scrollable" role="document" style="max-width: 96vw !important; width: 96vw !important; height: 95vh !important; margin: 2.5vh auto !important;">
         <div class="modal-content professional-admit-card-modal" style="height: 95vh !important; max-height: 95vh !important; display: flex !important; flex-direction: column !important; border-radius: 14px !important; overflow: hidden !important; border: 2px solid #D5AF62 !important; box-shadow: 0 25px 80px rgba(0,0,0,0.5) !important; background: #F3EFEA !important;">
             {{-- Modal Header --}}
-            <div class="modal-header p-3 px-4 d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #10223D 0%, #1A345C 100%); color: #FFFFFF; border-bottom: 3px solid #D5AF62;">
+            <div class="modal-header p-3 px-4 d-flex justify-content-between align-items-center" style="background: #10223D; color: #FFFFFF; border-bottom: 3px solid #D5AF62;">
                 <div class="d-flex align-items-center">
                     <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 48px; height: 48px; background: #D5AF62; color: #10223D; font-size: 24px;">
                         <i class="icon-certificate"></i>
@@ -438,7 +444,7 @@
                     <div class="row align-items-center mb-3">
                         <div class="col-md-3 text-center mb-2 mb-md-0">
                             <div style="width: 120px; height: 140px; margin: 0 auto; border: 2px solid #10223D; border-radius: 6px; overflow: hidden; padding: 3px; background: #FFFFFF; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
-                                <img src="{{ $examHallTicket['candidate_photo'] ?? asset('assets/images/student-leo.jpg') }}" alt="Candidate Photo" style="width: 100%; height: 100%; object-fit: cover; border-radius: 4px;" onerror="this.onerror=null;this.src='{{ asset('assets/images/student-leo.jpg') }}';">
+                                <img src="{{ $examHallTicket['candidate_photo'] ?: Qs::getDefaultUserImage() }}" alt="Candidate Photo" style="width: 100%; height: 100%; object-fit: cover; border-radius: 4px;" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                             </div>
                             <div class="font-size-xs font-weight-bold mt-1 text-muted">Official Photograph</div>
                         </div>
@@ -585,7 +591,7 @@
                     Hall Ticket Withheld &bull; Outstanding Balance
                 </h4>
                 <p class="text-muted font-size-sm mb-3">
-                    Your Examination Hall Ticket / Admit Card has <strong>not been released</strong> by the Accounts Bursar due to pending tuition installment balance of <strong>${{ number_format($balance, 2) }}</strong>.
+                    Your Examination Hall Ticket / Admit Card has <strong>not been released</strong> by the Accounts Bursar due to pending tuition installment balance of <strong>₹{{ number_format($balance, 2) }}</strong>.
                 </p>
                 <div class="p-3 mb-3 rounded text-left" style="background: #FFFFFF; border: 1px solid #ECE4D8; font-size: 13px;">
                     <div class="d-flex justify-content-between mb-1">
@@ -594,7 +600,7 @@
                     </div>
                     <div class="d-flex justify-content-between mb-1">
                         <span class="text-muted">Total Outstanding Dues:</span>
-                        <span class="font-weight-bold text-danger">${{ number_format($balance, 2) }}</span>
+                        <span class="font-weight-bold text-danger">₹{{ number_format($balance, 2) }}</span>
                     </div>
                     <div class="d-flex justify-content-between">
                         <span class="text-muted">Resolution:</span>
@@ -663,7 +669,7 @@
             '<meta charset="UTF-8">' +
             '<title>' + docTitle + '</title>' +
             '<link rel="stylesheet" href="{{ asset("assets/css/bootstrap.min.css") }}">' +
-            '<link rel="stylesheet" href="{{ asset("global_assets/css/icons/icomoon/styles.min.css") }}">' +
+            '<link rel="stylesheet" href="{{ asset("global_assets/css/icons/icomoon/styles.css") }}">' +
             '<style>' +
             'body { background: #FFFDF8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #10223D; padding: 25px; margin: 0; }' +
             '.badge { font-size: 11px; padding: 4px 8px; border-radius: 4px; }' +
@@ -682,7 +688,7 @@
             '</head>' +
             '<body>' +
             '<div class="page-watermark"><img src="{{ asset(Qs::getSetting("logo") ?: "assets/images/lumora-badge-512.png") }}" alt="Watermark"></div>' +
-            '<div class="no-print p-3 mb-4 rounded d-flex justify-content-between align-items-center shadow-sm" style="background: linear-gradient(135deg, #10223D 0%, #1A345C 100%); color: #ffffff; border-bottom: 3px solid #D5AF62;">' +
+            '<div class="no-print p-3 mb-4 rounded d-flex justify-content-between align-items-center shadow-sm" style="background: #10223D; color: #ffffff; border-bottom: 3px solid #D5AF62;">' +
             '  <div>' +
             '    <span class="badge badge-warning text-dark font-weight-bold text-uppercase">Official Hall Ticket Docket</span>' +
             '    <h4 class="font-weight-bold text-white mb-0 mt-1">' + docTitle + '</h4>' +

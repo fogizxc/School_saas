@@ -208,13 +208,13 @@
                             </td>
                             <td class="align-middle font-size-xs">
                                 <div class="font-weight-bold text-dark">{{ $pr->payment ? $pr->payment->title : 'Tuition Fee' }}</div>
-                                <div class="text-muted">Total Billed: ${{ number_format($pr->payment ? $pr->payment->amount : 0, 2) }}</div>
+                                <div class="text-muted">Total Billed: ₹{{ number_format($pr->payment ? $pr->payment->amount : 0, 2) }}</div>
                             </td>
                             <td class="text-center align-middle font-weight-bold text-success font-size-sm">
-                                -${{ number_format($pr->concession_amount, 2) }}
+                                -₹{{ number_format($pr->concession_amount, 2) }}
                             </td>
                             <td class="text-center align-middle font-weight-bold text-danger font-size-sm">
-                                ${{ number_format($pr->balance, 2) }}
+                                ₹{{ number_format($pr->balance, 2) }}
                             </td>
                             <td class="text-center align-middle">
                                 <span class="badge px-3 py-1 font-size-xs font-weight-bold" style="background: {{ $pr->concession_status === 'approved' ? '#E8F5E9' : ($pr->concession_status === 'rejected' ? '#FEE2E2' : '#FEF3C7') }}; color: {{ $pr->concession_status === 'approved' ? '#2E7D32' : ($pr->concession_status === 'rejected' ? '#DC2626' : '#92400E') }}; border-radius: 6px;">

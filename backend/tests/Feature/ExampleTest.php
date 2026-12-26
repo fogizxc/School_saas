@@ -22,7 +22,7 @@ class ExampleTest extends TestCase
         $loginResponse->assertSee('School Management Portal');
         $loginResponse->assertSee('Sign In to Portal');
         $loginResponse->assertSee('LUMORA');
-        $loginResponse->assertSee('Zero Cross-Tenant Leakage');
+        $loginResponse->assertSee('Role-Based School Portal');
     }
     /**
      * Test invalid login credentials redirect back with validation error.

@@ -2,20 +2,27 @@
 
 namespace App\Http\Controllers\SupportTeam;
 
-use App\Helpers\Qs;
 use App\Helpers\Pay;
+use App\Helpers\Qs;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Payment\PaymentCreate;
 use App\Http\Requests\Payment\PaymentUpdate;
+use App\Models\FeeAuditLog;
+use App\Models\OfflineFeeCommission;
+use App\Models\PaymentRecord;
+use App\Models\Receipt;
 use App\Models\Setting;
 use App\Repositories\MyClassRepo;
 use App\Repositories\PaymentRepo;
 use App\Repositories\StudentRepo;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+use App\Services\DocumentStorageService;
+use App\Services\WhatsAppNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Log;
 use PDF;
+use Throwable;
 
 class PaymentController extends Controller
 {
@@ -54,7 +61,11 @@ class PaymentController extends Controller
 
     public function select_year(Request $req)
     {
-        return Qs::goToRoute(['payments.show', $req->year]);
+        $year = trim((string) $req->input('year', ''));
+        if ($year === '') {
+            return redirect()->route('payments.index');
+        }
+        return Qs::goToRoute(['payments.show', $year]);
     }
 
     public function create()
@@ -74,15 +85,12 @@ class PaymentController extends Controller
         if(!$d['sr']) { return back()->with('flash_danger', 'Student record not found.'); }
 
         // Multi-tenant isolation check
-        $userSchoolId = \Illuminate\Support\Facades\Auth::user()->school_id;
-        if ($d['sr']->school_id && $userSchoolId && $d['sr']->school_id != $userSchoolId && !Qs::userIsSuperAdmin()) {
-            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to records belonging to another institution.');
-        }
+        $this->assertSameSchool($d['sr']->school_id);
 
         $pr = $inv->with(['payment', 'receipt'])->get();
         $d['all_records'] = $pr;
-        $d['uncleared'] = $pr->where('paid', 0);
-        $d['cleared'] = $pr->where('paid', 1);
+        $d['uncleared'] = $pr->filter(fn($p) => !$p->paid);
+        $d['cleared'] = $pr->filter(fn($p) => (bool) $p->paid);
         $d['selected_year'] = $year;
         $d['year'] = $year ?: $this->year;
 
@@ -96,74 +104,32 @@ class PaymentController extends Controller
 
     public function receipts($pr_id)
     {
-        if(!$pr_id) {return Qs::goWithDanger();}
-
-        $id = is_numeric($pr_id) ? $pr_id : Qs::decodeHash($pr_id);
-        $pr = $this->pay->getRecord(['id' => $id])->with('receipt')->first();
-
-        if(!$pr) {
-            return back()->with('flash_danger', __('msg.rnf'));
+        $resolved = $this->prepareReceiptViewData($pr_id);
+        if (!is_array($resolved)) {
+            return $resolved;
         }
 
-        // Multi-tenant isolation check
-        $userSchoolId = \Illuminate\Support\Facades\Auth::user()->school_id;
-        if ($pr->school_id && $userSchoolId && $pr->school_id != $userSchoolId && \Illuminate\Support\Facades\Auth::user()->user_type !== 'super_admin') {
-            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to records belonging to another institution.');
-        }
-
-        $d['pr'] = $pr;
-        $d['receipts'] = $pr->receipt;
-        $d['payment'] = $pr->payment;
-        $d['sr'] = $this->student->findByUserId($pr->student_id)->first();
-        $d['s'] = Setting::all()->flatMap(function($s){
-            return [$s->type => $s->description];
-        });
-
-        return view('pages.support_team.payments.receipt', $d);
+        return view('pages.support_team.payments.receipt', $resolved['data']);
     }
 
     public function pdf_receipts($pr_id)
     {
-        if(!$pr_id) {return Qs::goWithDanger();}
-
-        $id = is_numeric($pr_id) ? $pr_id : Qs::decodeHash($pr_id);
-        $pr = $this->pay->getRecord(['id' => $id])->with('receipt')->first();
-
-        if(!$pr) {
-            return back()->with('flash_danger', __('msg.rnf'));
+        $resolved = $this->prepareReceiptViewData($pr_id);
+        if (!is_array($resolved)) {
+            return $resolved;
         }
 
-        // Multi-tenant isolation check
-        $userSchoolId = \Illuminate\Support\Facades\Auth::user()->school_id;
-        if ($pr->school_id && $userSchoolId && $pr->school_id != $userSchoolId && \Illuminate\Support\Facades\Auth::user()->user_type !== 'super_admin') {
-            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to records belonging to another institution.');
-        }
+        $pr = $resolved['pr'];
+        $d = $resolved['data'];
+        $pdf_name = 'Receipt_' . $pr->ref_no . '.pdf';
+        $schoolId = Auth::user()->school_id ?? 1;
+        $storagePath = DocumentStorageService::receiptPath((int) $schoolId, (string) $pr->ref_no);
 
-        $d['pr'] = $pr;
-        $d['receipts'] = $pr->receipt;
-        $d['payment'] = $pr->payment;
-        $d['sr'] = $this->student->findByUserId($pr->student_id)->first();
-        $d['s'] = Setting::all()->flatMap(function($s){
-            return [$s->type => $s->description];
-        });
-
-        $pdf_name = 'Receipt_'.$pr->ref_no . '.pdf';
-        $schoolId = \Illuminate\Support\Facades\Auth::user()->school_id ?? 1;
-        $storagePath = \App\Services\DocumentStorageService::receiptPath((int)$schoolId, (string)$pr->ref_no);
-
-        return \App\Services\DocumentStorageService::serveOrGenerate($storagePath, $pdf_name, function () use ($d) {
+        return DocumentStorageService::serveOrGenerate($storagePath, $pdf_name, function () use ($d) {
             return PDF::loadView('pages.support_team.payments.receipt', $d)
                 ->setPaper('a4', 'portrait')
                 ->output();
         });
-    }
-
-    protected function downloadReceipt($page, $data, $name = NULL){
-        $path = 'receipts/file.html';
-        $disk = Storage::disk('local');
-        $disk->put($path, view($page, $data) );
-        $html = $disk->get($path);
-        return PDF::loadHTML($html)->setPaper('a4', 'portrait')->download($name);
     }
 
     public function pay_now(Request $req, $pr_id)
@@ -172,83 +138,84 @@ class PaymentController extends Controller
             'amt_paid' => 'required|numeric|min:1'
         ], [], ['amt_paid' => 'Amount Paid']);
 
-        $pr = $this->pay->findRecord($pr_id);
-        if (!$pr) {
+        $result = DB::transaction(function () use ($pr_id, $req) {
+            $pr = PaymentRecord::where('id', $pr_id)->lockForUpdate()->first();
+            if (!$pr) {
+                return null;
+            }
+
+            // Multi-tenant isolation check
+            $this->assertSameSchool($pr->school_id);
+
+            $payable = $pr->total_payable;
+            $amt_p = (float)$pr->amt_paid + (float)$req->amt_paid;
+            $bal = max(0, $payable - $amt_p);
+            $is_paid = $bal <= 0 ? 1 : 0;
+            $status = $bal <= 0 ? 'paid' : 'partial';
+
+            $pr->update([
+                'amt_paid' => $amt_p,
+                'balance' => $bal,
+                'paid' => $is_paid,
+                'status' => $status,
+            ]);
+
+            $receipt_no = 'LUM-' . date('Y') . '-REC-' . mt_rand(10000, 99999);
+
+            $rc = Receipt::create([
+                'receipt_no' => $receipt_no,
+                'amt_paid' => $req->amt_paid,
+                'balance' => $bal,
+                'pr_id' => $pr_id,
+                'year' => $this->year,
+                'status' => 'issued',
+                'payment_method' => $req->payment_method ?: 'cash',
+                'transaction_reference' => $req->transaction_reference ?: ('COUNTER-' . mt_rand(100000, 999999)),
+                'verified_by' => Auth::id(),
+                'verified_at' => now(),
+                'school_id' => $pr->school_id,
+                'is_locked' => 1,
+                'locked_reason' => 'Direct counter payment verified and locked against cashier fraud',
+                'whatsapp_dispatched' => 1,
+                'whatsapp_sent_at' => now(),
+            ]);
+
+            FeeAuditLog::create([
+                'school_id' => $pr->school_id,
+                'user_id' => Auth::id(),
+                'payment_record_id' => $pr_id,
+                'receipt_id' => $rc->id,
+                'action' => 'payment_recorded',
+                'amount' => $req->amt_paid,
+                'reference' => $receipt_no,
+                'details' => 'Direct counter payment of ₹' . number_format($req->amt_paid, 2) . ' recorded. Official Receipt ' . $receipt_no . ' issued (Anti-fraud locked).',
+                'ip_address' => $req->ip(),
+            ]);
+
+            return ['pr' => $pr, 'rc' => $rc, 'receipt_no' => $receipt_no, 'bal' => $bal];
+        });
+
+        if (!$result) {
             return back()->with('flash_danger', 'Payment record not found.');
         }
 
-        // Multi-tenant isolation check
-        $userSchoolId = \Illuminate\Support\Facades\Auth::user()->school_id;
-        if ($pr->school_id && $userSchoolId && $pr->school_id != $userSchoolId && \Illuminate\Support\Facades\Auth::user()->user_type !== 'super_admin') {
-            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to records belonging to another institution.');
-        }
+        $pr = $result['pr'];
+        $rc = $result['rc'];
+        $receipt_no = $result['receipt_no'];
+        $bal = $result['bal'];
 
-        $payment = $this->pay->find($pr->payment_id);
-        $payable = $pr->total_payable;
-        $d['amt_paid'] = $amt_p = (float)$pr->amt_paid + (float)$req->amt_paid;
-        $d['balance'] = $bal = max(0, $payable - $amt_p);
-        $d['paid'] = $bal <= 0 ? 1 : 0;
-        $d['status'] = $bal <= 0 ? 'paid' : 'partial';
-
-        $this->pay->updateRecord($pr_id, $d);
-
-        $receipt_no = 'LUM-' . date('Y') . '-REC-' . mt_rand(10000, 99999);
-
-        $d2['receipt_no'] = $receipt_no;
-        $d2['amt_paid'] = $req->amt_paid;
-        $d2['balance'] = $bal;
-        $d2['pr_id'] = $pr_id;
-        $d2['year'] = $this->year;
-        $d2['status'] = 'issued';
-        $d2['payment_method'] = $req->payment_method ?: 'cash';
-        $d2['transaction_reference'] = $req->transaction_reference ?: ('COUNTER-' . mt_rand(100000, 999999));
-        $d2['verified_by'] = \Illuminate\Support\Facades\Auth::id();
-        $d2['verified_at'] = now();
-        $d2['school_id'] = $pr->school_id;
-        $d2['is_locked'] = 1;
-        $d2['locked_reason'] = 'Direct counter payment verified and locked against cashier fraud';
-        $d2['whatsapp_dispatched'] = 1;
-        $d2['whatsapp_sent_at'] = now();
-
-        $rc = $this->pay->createReceipt($d2);
-
-        \App\Models\FeeAuditLog::create([
-            'school_id' => $pr->school_id,
-            'user_id' => \Illuminate\Support\Facades\Auth::id(),
-            'payment_record_id' => $pr_id,
-            'receipt_id' => $rc->id,
-            'action' => 'payment_recorded',
-            'amount' => $req->amt_paid,
-            'reference' => $receipt_no,
-            'details' => 'Direct counter payment of $' . number_format($req->amt_paid, 2) . ' recorded. Official Receipt ' . $receipt_no . ' issued (Anti-fraud locked).',
-            'ip_address' => $req->ip(),
-        ]);
-
-        // Automated WhatsApp receipt transmission to parent
+        // Automated WhatsApp receipt transmission to guardian via shared dispatcher
         try {
-            \App\Models\WhatsAppNotification::create([
-                'school_id' => $pr->school_id ?: 1,
-                'recipient_phone' => $pr->student->phone ?? ($pr->student->student_record->emergency_contact_phone ?? '1234567890'),
-                'recipient_name' => $pr->student->name ?? 'Parent / Guardian',
-                'template_name' => 'payment_receipt_issued',
-                'message_body' => "Official Receipt #{$receipt_no} issued for payment of $" . number_format($req->amt_paid, 2) . ". Remaining balance: $" . number_format($bal, 2) . ".",
-                'receipt_id' => $rc->id,
-                'payload' => json_encode([
-                    'receipt_no' => $receipt_no,
-                    'amount' => $req->amt_paid,
-                    'student_name' => $pr->student->name ?? 'Scholar',
-                    'balance' => $bal,
-                ]),
-                'status' => 'sent',
-                'sent_at' => now(),
-            ]);
-        } catch (\Exception $e) {}
+            WhatsAppNotificationService::queueReceiptNotification($rc, 'payment_receipt_issued');
+        } catch (Throwable $e) {
+            Log::warning('Direct payment WhatsApp receipt notification failed for receipt #' . ($rc->id ?? 0) . ': ' . $e->getMessage());
+        }
 
         if ($req->ajax() || $req->wantsJson()) {
             return Qs::jsonUpdateOk();
         }
 
-        return back()->with('flash_success', 'Direct payment of $' . number_format($req->amt_paid, 2) . ' recorded. Official Receipt ' . $receipt_no . ' issued (Automated WhatsApp slip transmitted & digitally locked against tampering).');
+        return back()->with('flash_success', 'Direct payment of ₹' . number_format($req->amt_paid, 2) . ' recorded. Official Receipt ' . $receipt_no . ' issued (Automated WhatsApp slip transmitted & digitally locked against tampering).');
     }
 
     public function manage($class_id = NULL)
@@ -268,7 +235,7 @@ class PaymentController extends Controller
 
             // Pre-calculate session financial stats for each student
             $studentIds = $students->pluck('user_id');
-            $prs = \App\Models\PaymentRecord::whereIn('student_id', $studentIds)
+            $prs = PaymentRecord::whereIn('student_id', $studentIds)
                 ->where('year', $this->year)
                 ->with('payment')
                 ->get()
@@ -338,7 +305,7 @@ class PaymentController extends Controller
 
         // Audit log creation
         try {
-            \App\Models\FeeAuditLog::logAction(
+            FeeAuditLog::logAction(
                 'fee_schedule_created',
                 auth()->id(),
                 null,
@@ -352,7 +319,9 @@ class PaymentController extends Controller
                     'due_date' => $data['due_date'] ?? null,
                 ]
             );
-        } catch (\Exception $e) {}
+        } catch (Throwable $e) {
+            Log::warning('FeeAuditLog skipped on payment schedule create: ' . $e->getMessage());
+        }
 
         return $req->ajax() ? Qs::jsonStoreOk() : redirect()->route('payments.index')->with('flash_success', __('msg.store_ok'));
     }
@@ -377,20 +346,23 @@ class PaymentController extends Controller
 
         // Audit log update
         try {
-            \App\Models\FeeAuditLog::logAction(
+            FeeAuditLog::logAction(
                 'fee_schedule_updated',
                 auth()->id(),
                 null,
-                $id,
                 null,
-                $data['amount'] ?? 0,
+                null,
+                (float) ($data['amount'] ?? 0),
                 [
+                    'payment_id' => $id,
                     'title' => $data['title'] ?? null,
                     'fee_head' => $data['fee_head'] ?? null,
                     'amount' => $data['amount'] ?? null,
                 ]
             );
-        } catch (\Exception $e) {}
+        } catch (Throwable $e) {
+            Log::warning('FeeAuditLog skipped on payment schedule update: ' . $e->getMessage());
+        }
 
         return $req->ajax() ? Qs::jsonUpdateOk() : redirect()->route('payments.index')->with('flash_success', __('msg.update_ok'));
     }
@@ -414,23 +386,20 @@ class PaymentController extends Controller
         }
 
         // Multi-tenant isolation check
-        $userSchoolId = \Illuminate\Support\Facades\Auth::user()->school_id;
-        if ($pr->school_id && $userSchoolId && $pr->school_id != $userSchoolId && \Illuminate\Support\Facades\Auth::user()->user_type !== 'super_admin') {
-            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to records belonging to another institution.');
-        }
+        $this->assertSameSchool($pr->school_id);
 
         // Anti-Fraud Sentinel: Check if any locked or verified receipts exist
-        $hasLockedReceipts = \App\Models\Receipt::where('pr_id', $id)
+        $hasLockedReceipts = Receipt::where('pr_id', $id)
             ->where(function($q) {
-                $q->where('is_locked', 1)
-                  ->orWhere('whatsapp_dispatched', 1)
+                $q->where('is_locked', true)
+                  ->orWhere('whatsapp_dispatched', true)
                   ->orWhereIn('status', ['verified', 'issued']);
             })->exists();
 
         if ($hasLockedReceipts) {
-            \App\Models\FeeAuditLog::create([
+            FeeAuditLog::create([
                 'school_id' => $pr->school_id ?: 1,
-                'user_id' => \Illuminate\Support\Facades\Auth::id(),
+                'user_id' => Auth::id(),
                 'payment_record_id' => $pr->id,
                 'action' => 'fraudulent_reset_attempt_blocked',
                 'amount' => $pr->amt_paid,
@@ -442,27 +411,77 @@ class PaymentController extends Controller
             return back()->with('flash_danger', 'ANTI-FRAUD SECURITY LOCK: Cannot reset financial record. One or more verified/locked receipts exist for this account. Reversals require School Owner / Board audit authorization.');
         }
 
-        // Only allowed for unverified/pending zero-value drafts
-        $prData['amt_paid'] = $prData['paid'] = $prData['balance'] = 0;
+        // Restore unpaid draft state accurately without wiping student fee liability to 0
+        $prData = [
+            'amt_paid' => 0,
+            'paid' => false,
+            'status' => 'pending',
+            'exam_cleared' => false,
+            'balance' => $pr->total_payable,
+        ];
         $this->pay->updateRecord($id, $prData);
 
-        // Mark unverified draft receipts as cancelled instead of hard-deleting
-        \App\Models\Receipt::where('pr_id', $id)->where('status', 'pending_verification')->update([
+        // Cancel pending submissions and clean up uninvoiced draft commission rows
+        $draftIds = Receipt::where('pr_id', $id)->where('status', 'pending_verification')->pluck('id');
+        Receipt::whereIn('id', $draftIds)->update([
             'status' => 'cancelled',
-            'notes' => 'Draft submission cancelled during ledger reset by ' . (\Illuminate\Support\Facades\Auth::user()->name ?? 'Staff'),
+            'notes' => 'Draft submission cancelled during ledger reset by ' . (Auth::user()->name ?? 'Staff'),
         ]);
+        if ($draftIds->isNotEmpty()) {
+            OfflineFeeCommission::withoutGlobalScopes()
+                ->whereIn('receipt_id', $draftIds)
+                ->whereNull('subscription_invoice_id')
+                ->where('status', 'accrued')
+                ->delete();
+        }
 
-        \App\Models\FeeAuditLog::create([
+        FeeAuditLog::create([
             'school_id' => $pr->school_id ?: 1,
-            'user_id' => \Illuminate\Support\Facades\Auth::id(),
+            'user_id' => Auth::id(),
             'payment_record_id' => $pr->id,
             'action' => 'ledger_draft_reset',
             'amount' => 0,
             'reference' => $pr->ref_no,
-            'details' => 'Ledger draft reset executed by ' . (\Illuminate\Support\Facades\Auth::user()->name ?? 'Staff'),
+            'details' => 'Ledger draft reset executed by ' . (Auth::user()->name ?? 'Staff'),
             'ip_address' => request()->ip(),
         ]);
 
         return back()->with('flash_success', 'Draft record reset successfully.');
+    }
+
+    protected function assertSameSchool(?int $recordSchoolId): void
+    {
+        $user = Auth::user();
+        $userSchoolId = $user?->school_id;
+        if ($recordSchoolId && $userSchoolId && (int) $recordSchoolId !== (int) $userSchoolId && $user?->user_type !== 'super_admin') {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to records belonging to another institution.');
+        }
+    }
+
+    protected function prepareReceiptViewData($prId): mixed
+    {
+        if (!$prId) {
+            return Qs::goWithDanger();
+        }
+
+        $id = is_numeric($prId) ? $prId : Qs::decodeHash($prId);
+        $pr = $this->pay->getRecord(['id' => $id])->with('receipt')->first();
+
+        if (!$pr) {
+            return back()->with('flash_danger', __('msg.rnf'));
+        }
+
+        $this->assertSameSchool($pr->school_id);
+
+        return [
+            'pr'   => $pr,
+            'data' => [
+                'pr'       => $pr,
+                'receipts' => $pr->receipt,
+                'payment'  => $pr->payment,
+                'sr'       => $this->student->findByUserId($pr->student_id)->first(),
+                's'        => Setting::all()->flatMap(fn($s) => [$s->type => $s->description]),
+            ],
+        ];
     }
 }

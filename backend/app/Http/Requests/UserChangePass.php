@@ -21,7 +21,7 @@ class UserChangePass extends FormRequest
     {
         return [
             'current_password' => 'required',
-            'password' => ['required', 'min:8', 'alpha_num', 'confirmed', new \App\Rules\UnpwnedPassword()],
+            'password' => ['required', 'string', 'min:8', 'confirmed', new \App\Rules\UnpwnedPassword()],
         ];
     }
 

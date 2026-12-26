@@ -60,7 +60,7 @@ class Receipt extends Eloquent
         $clean = preg_replace('/^(UTR|TXN|REF|UPI|IMPS|NEFT|RTGS)[\s:\-_.]+/i', '', $clean);
         // Strip all remaining spaces, hyphens, underscores, dots, and colons
         $clean = preg_replace('/[\s\-_.:]+/', '', $clean);
-        return mb_strtoupper($clean);
+        return $clean !== '' ? mb_strtoupper($clean) : null;
     }
 
     protected static function booted()
@@ -72,7 +72,10 @@ class Receipt extends Eloquent
         });
 
         static::created(function ($receipt) {
-            if (\App\Services\Fees\OfflineFeeBillingService::isOfflinePayment($receipt->payment_method)) {
+            if (
+                \App\Services\Fees\OfflineFeeBillingService::isOfflinePayment($receipt->payment_method)
+                && (empty($receipt->status) || in_array($receipt->status, ['verified', 'issued'], true))
+            ) {
                 app(\App\Services\Fees\OfflineFeeBillingService::class)->recordOfflineCommission($receipt);
             }
         });
@@ -85,6 +88,9 @@ class Receipt extends Eloquent
 
     protected $casts = [
         'verified_at' => 'datetime',
+        'is_locked' => 'boolean',
+        'whatsapp_dispatched' => 'boolean',
+        'reversal_requested' => 'boolean',
     ];
 
     public function pr()
@@ -97,9 +103,34 @@ class Receipt extends Eloquent
         return $this->belongsTo(User::class, 'verified_by');
     }
 
+    public function getEvidenceUrlAttribute(): ?string
+    {
+        if (empty($this->evidence_file)) {
+            return null;
+        }
+        if (str_starts_with($this->evidence_file, 'http://') || str_starts_with($this->evidence_file, 'https://')) {
+            return $this->evidence_file;
+        }
+        if (str_starts_with($this->evidence_file, 'private/')) {
+            if (\Illuminate\Support\Facades\Route::has('receipt.evidence') && $this->id) {
+                return route('receipt.evidence', $this->id);
+            }
+            return null;
+        }
+        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($this->evidence_file)) {
+            return \Illuminate\Support\Facades\Storage::disk('public')->url($this->evidence_file);
+        }
+        return asset($this->evidence_file);
+    }
+
     public function audit_logs()
     {
         return $this->hasMany(FeeAuditLog::class, 'receipt_id')->latest();
+    }
+
+    public function reversals()
+    {
+        return $this->hasMany(ReceiptReversal::class, 'receipt_id');
     }
 
 }

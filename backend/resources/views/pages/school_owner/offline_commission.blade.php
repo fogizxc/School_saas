@@ -2,80 +2,28 @@
 @section('page_title', '1% Offline Processing Fee Ledger')
 
 @section('content')
-<div class="teacher-portal-wrapper">
+<div class="content pt-2 pb-5">
 
-    {{-- Flash Notifications --}}
-    @if(session('flash_success'))
-        <div class="alert alert-success alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm" style="background: #E8F5E9; border-color: #4CAF50; color: #1B5E20; border-radius: 12px;">
-            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Success!</span> {{ session('flash_success') }}
-        </div>
-    @endif
-    @if(session('flash_danger'))
-        <div class="alert alert-danger alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm" style="background: #FFEBEE; border-color: #F44336; color: #B71C1C; border-radius: 12px;">
-            <span class="font-weight-semibold"><i class="icon-cancel-circle2 mr-1"></i> Alert:</span> {{ session('flash_danger') }}
-        </div>
-    @endif
+    {{-- Flash & Validation Notifications --}}
+    @include('pages.school_owner.partials.alerts')
 
-    <!-- Top Greeting & Header Bar -->
-    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap" style="gap: 12px;">
+    <!-- Top Header Bar -->
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap" style="gap: 16px;">
         <div>
-            <h1 class="teacher-greeting-title mb-1" style="font-size: 26px; font-weight: 800; color: #10223D; letter-spacing: -0.5px;">
+            <h2 class="font-weight-bold mb-1 text-dark" style="font-size: 24px; letter-spacing: -0.4px;">
                 1% Offline Processing Fee Ledger
-            </h1>
-            <p class="text-muted mb-0 font-size-sm" style="font-weight: 500;">
-                <span class="badge badge-light mr-1" style="color: #4E0D1B; background: #FAF6F0; border: 1px solid rgba(78, 13, 27, 0.1); font-size: 11.5px; font-weight: 600;">
-                    <i class="icon-calendar mr-1"></i> {{ date('l, M j, Y') }}
-                </span>
-                {{ $school->name ?? 'Academy Ledger' }} &bull; 
-                <span class="badge badge-gold-ring ml-1" style="font-size: 11px;">Billing Cycle: {{ $month }}</span>
+            </h2>
+            <p class="text-muted mb-0 font-size-sm">
+                {{ $school->name ?? 'Academy Ledger' }} &bull; Billing Cycle: <span class="badge border font-weight-normal text-muted" style="background: #F8FAFC;">{{ $month }}</span> &bull; Platform VPA: <code class="text-primary font-weight-semibold">lumora.platform@icici</code>
             </p>
         </div>
-        <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+        <div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
             <form method="GET" action="{{ route('owner.offline_commission') }}" class="d-flex align-items-center" style="margin: 0;">
-                <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()" class="form-control" style="border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 13px; height: 38px; color: #10223D; background: #FFFFFF; font-weight: 600;">
+                <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()" class="form-control form-control-sm font-weight-medium" style="border-radius: 6px; border: 1px solid #E2E8F0; font-size: 13px; height: 36px; background: #FFFFFF;">
             </form>
-            <a href="{{ route('owner.dashboard') }}" class="btn btn-outline-dark font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px; background: #FFFFFF; border: 1.5px solid #ECE4D8; color: #10223D;">
-                <i class="icon-meter-fast mr-1"></i> Cockpit
+            <a href="{{ route('owner.dashboard') }}" class="btn btn-light border btn-sm font-weight-medium px-3" style="border-radius: 6px; height: 36px; display: inline-flex; align-items: center;">
+                <i class="icon-arrow-left52 mr-1 text-muted"></i> Dashboard
             </a>
-        </div>
-    </div>
-
-    <!-- Official Institutional Directive Banner -->
-    <div class="alert alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm" style="background: #FFFDF8; border-color: #D5AF62; border-radius: 12px; border-left: 5px solid #4E0D1B !important; padding: 14px 20px;">
-        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 12px;">
-            <div class="d-flex align-items-center">
-                <i class="icon-coins mr-3" style="font-size: 26px; color: #4E0D1B;"></i>
-                <div>
-                    <div class="font-weight-bold text-dark font-size-sm">Offline Counter Billing &amp; 1% Platform Software Commission</div>
-                    <div class="font-size-xs text-muted">Whenever the Bursar collects student fees offline (Cash, Cheque, Bank Draft, Counter Receipt), 1.00% is mathematically accrued for the Software Owner. This ledger details monthly fee totals and your pending settlement bill.</div>
-                </div>
-            </div>
-            <span class="badge badge-gold-ring px-3 py-1 font-size-xs font-weight-bold">
-                Platform Contract: 1.00%
-            </span>
-        </div>
-    </div>
-
-    <!-- Friendly Guide Ribbon -->
-    <div class="lumora-user-guide-ribbon mb-4 shadow-sm" style="background: #FAF6F0; border-radius: 12px; padding: 12px 18px; border: 1px solid #ECE4D8;">
-        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 16px;">
-            <div class="d-flex align-items-center flex-wrap" style="gap: 18px;">
-                <div class="d-flex align-items-center">
-                    <span class="badge badge-pill badge-primary mr-2" style="background: #10223D;">1</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Every offline slip created by Bursar automatically accrues 1%</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="badge badge-pill badge-primary mr-2" style="background: #10223D;">2</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">At month-end, pay the accrued platform bill via your linked portal</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="badge badge-pill badge-primary mr-2" style="background: #10223D;">3</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Receipts are recorded permanently with audit trail</span>
-                </div>
-            </div>
-            <span class="badge badge-light px-3 py-1 font-weight-bold text-dark" style="font-size: 11.5px; border: 1px solid #ECE4D8;">
-                <i class="icon-info22 mr-1 text-primary"></i> Live Billing
-            </span>
         </div>
     </div>
 
@@ -177,9 +125,14 @@
                             <span class="font-weight-bold" style="font-size: 28px; color: #DC2626;">₹{{ number_format($accrual['commission_due'], 2) }}</span>
                         </div>
                         @if($accrual['invoice'] && $accrual['invoice']->status !== 'paid')
-                            <span class="badge badge-warning p-2 font-size-xs font-weight-bold" style="border-radius: 8px;">
-                                <i class="icon-hour-glass2 mr-1"></i> Awaiting Bursary Gateway Payment
-                            </span>
+                            <div>
+                                <span class="badge badge-warning p-2 font-size-xs font-weight-bold d-block mb-2" style="border-radius: 8px;">
+                                    <i class="icon-hour-glass2 mr-1"></i> Awaiting Bursary Gateway Payment
+                                </span>
+                                <button type="button" class="btn btn-sm btn-danger font-weight-bold px-3 py-1.5 shadow-sm" data-toggle="modal" data-target="#settleCommissionModal" style="border-radius: 8px;">
+                                    <i class="icon-qrcode mr-1"></i> Pay via UPI QR &rarr;
+                                </button>
+                            </div>
                         @elseif(!$accrual['invoice'] && $accrual['commission_due'] > 0)
                             <div class="badge badge-light p-2 font-size-xs text-muted">
                                 Software Owner is generating the consolidated bill.
@@ -227,35 +180,54 @@
                                 <thead style="background: #FAF6F0; color: #10223D;">
                                     <tr>
                                         <th class="font-weight-bold">Receipt #</th>
+                                        <th class="font-weight-bold">Student Name &amp; Adm No</th>
                                         <th class="font-weight-bold">Payment Method</th>
                                         <th class="font-weight-bold">Date &amp; Time</th>
-                                        <th class="font-weight-bold text-right">Offline Amount</th>
+                                        <th class="font-weight-bold text-right">Offline Fee Paid</th>
                                         <th class="font-weight-bold text-center">Rate</th>
-                                        <th class="font-weight-bold text-right">Software Owner 1%</th>
+                                        <th class="font-weight-bold text-right">1% Bill per Student</th>
                                         <th class="font-weight-bold text-center">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($accrual['items'] as $item)
+                                        @php
+                                            $student = $item->paymentRecord?->student ?? $item->receipt?->pr?->student;
+                                            $studentRecord = $student?->student_record;
+                                            $admNo = $studentRecord?->adm_no ?? 'ADM-OFFLINE';
+                                            $className = $studentRecord?->my_class?->name ?? 'General Class';
+                                            $secName = $studentRecord?->section?->name ? ('-' . $studentRecord->section->name) : '';
+                                        @endphp
                                         <tr>
                                             <td class="font-weight-semibold">
                                                 <i class="icon-file-text mr-1 text-muted"></i> {{ $item->receipt_no }}
+                                            </td>
+                                            <td>
+                                                @if($student)
+                                                    <div class="font-weight-bold text-dark" style="font-size: 13.5px;">{{ $student->name }}</div>
+                                                    <div class="font-size-xs text-muted d-flex align-items-center mt-0.5">
+                                                        <span class="badge badge-light border text-monospace mr-1.5 px-1 py-0" style="font-size: 10px;">{{ $admNo }}</span>
+                                                        <span><i class="icon-graduation2 mr-0.5" style="font-size: 10px;"></i> {{ $className }}{{ $secName }}</span>
+                                                    </div>
+                                                @else
+                                                    <span class="text-muted font-italic font-size-xs">General / Student Unlinked</span>
+                                                @endif
                                             </td>
                                             <td>
                                                 <span class="badge badge-light text-uppercase font-weight-bold px-2 py-1" style="border: 1px solid #ECE4D8;">
                                                     {{ $item->receipt->payment_method ?? 'Offline Counter' }}
                                                 </span>
                                             </td>
-                                            <td class="text-muted">
+                                            <td class="text-muted font-tabular">
                                                 {{ $item->created_at->format('d M, Y h:i A') }}
                                             </td>
-                                            <td class="text-right font-weight-semibold text-dark">
+                                            <td class="text-right font-weight-semibold text-dark font-tabular">
                                                 ₹{{ number_format($item->offline_amount, 2) }}
                                             </td>
-                                            <td class="text-center font-weight-semibold text-muted">
+                                            <td class="text-center font-weight-semibold text-muted font-tabular">
                                                 {{ number_format($item->commission_rate, 2) }}%
                                             </td>
-                                            <td class="text-right font-weight-bold" style="color: #4E0D1B;">
+                                            <td class="text-right font-weight-bold font-tabular" style="color: #4E0D1B; font-size: 13.5px;">
                                                 ₹{{ number_format($item->commission_amount, 2) }}
                                             </td>
                                             <td class="text-center">
@@ -302,13 +274,13 @@
                                             <td class="font-weight-semibold">
                                                 <i class="icon-file-check mr-1 text-primary"></i> {{ $inv->invoice_number }}
                                             </td>
-                                            <td class="text-muted">
+                                            <td class="text-muted font-tabular">
                                                 {{ $inv->billing_period_start ? \Carbon\Carbon::parse($inv->billing_period_start)->format('M Y') : 'N/A' }}
                                             </td>
-                                            <td class="text-right font-weight-semibold text-dark">
+                                            <td class="text-right font-weight-semibold text-dark font-tabular">
                                                 ₹{{ number_format($inv->offline_fee_collected ?? 0, 2) }}
                                             </td>
-                                            <td class="text-right font-weight-bold" style="color: #4E0D1B;">
+                                            <td class="text-right font-weight-bold font-tabular" style="color: #4E0D1B;">
                                                 ₹{{ number_format($inv->amount, 2) }}
                                             </td>
                                             <td class="text-center">
@@ -328,62 +300,16 @@
                                                     <em>Unsettled</em>
                                                 @endif
                                             </td>
-                                            <td class="text-center">
+                                             <td class="text-center">
                                                 @if($inv->status !== 'paid')
-                                                    <span class="badge badge-warning font-size-xs font-weight-bold px-2 py-1">Pending Bursar</span>
+                                                    <button type="button" class="btn btn-xs btn-outline-danger font-weight-bold px-2.5 py-1" data-toggle="modal" data-target="#settleModal_{{ $inv->id }}" style="border-radius: 6px;">
+                                                        <i class="icon-qrcode mr-1"></i> Settle via UTR
+                                                    </button>
                                                 @else
                                                     <span class="text-success font-weight-bold font-size-xs"><i class="icon-checkmark2"></i> Settled</span>
                                                 @endif
                                             </td>
                                         </tr>
-
-                                        {{-- MODAL FOR HISTORICAL INVOICE --}}
-                                        <div class="modal fade" id="settleModal_{{ $inv->id }}" tabindex="-1" role="dialog" aria-hidden="true">
-                                            <div class="modal-dialog modal-dialog-centered" role="document">
-                                                <div class="modal-content" style="border-radius: 14px;">
-                                                    <form method="POST" action="{{ route('owner.offline_commission.settle', $inv->id) }}">
-                                                        @csrf
-                                                        <div class="modal-header bg-light">
-                                                            <h5 class="modal-title font-weight-bold" style="color: #10223D;">
-                                                                Settle Platform Invoice #{{ $inv->invoice_number }}
-                                                            </h5>
-                                                            <button type="button" class="close" data-dismiss="modal">&times;</button>
-                                                        </div>
-                                                        <div class="modal-body p-4">
-                                                            <div class="p-3 mb-3" style="background: #FAF6F0; border-radius: 10px;">
-                                                                <div class="d-flex justify-content-between mb-1">
-                                                                    <span class="text-muted font-size-sm">Offline Collected:</span>
-                                                                    <span class="font-weight-bold">₹{{ number_format($inv->offline_fee_collected ?? 0, 2) }}</span>
-                                                                </div>
-                                                                <div class="d-flex justify-content-between">
-                                                                    <span class="text-muted font-size-sm">1% Platform Commission Due:</span>
-                                                                    <span class="font-weight-bold text-danger font-size-lg">₹{{ number_format($inv->amount, 2) }}</span>
-                                                                </div>
-                                                            </div>
-                                                            <div class="form-group">
-                                                                <label class="font-weight-bold font-size-sm">Payment Method <span class="text-danger">*</span></label>
-                                                                <select name="payment_method" class="form-control" required style="border-radius: 8px;">
-                                                                    <option value="upi">UPI / QR Code</option>
-                                                                    <option value="bank_transfer">Direct Bank Transfer / NEFT / IMPS</option>
-                                                                    <option value="card">Debit / Credit Card</option>
-                                                                    <option value="netbanking">Net Banking</option>
-                                                                </select>
-                                                            </div>
-                                                            <div class="form-group">
-                                                                <label class="font-weight-bold font-size-sm">Bank UTR / Transaction Reference</label>
-                                                                <input type="text" name="transaction_ref" class="form-control" placeholder="e.g. UTR1234567890" style="border-radius: 8px;">
-                                                            </div>
-                                                        </div>
-                                                        <div class="modal-footer">
-                                                            <button type="button" class="btn btn-light" data-dismiss="modal">Cancel</button>
-                                                            <button type="submit" class="btn btn-primary font-weight-bold" style="background: #10223D;">
-                                                                Confirm Settlement &amp; Record Receipt
-                                                            </button>
-                                                        </div>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                        </div>
                                     @endforeach
                                 </tbody>
                             </table>
@@ -394,6 +320,86 @@
         </div>
     </div>
 </div>
+
+{{-- MODALS FOR HISTORICAL INVOICES (Rendered outside table DOM) --}}
+@php $upiVpa = $platformUpiVpa ?? 'lumora.platform@icici'; @endphp
+@foreach($invoices as $inv)
+    @if($inv->status !== 'paid')
+        <div class="modal fade" id="settleModal_{{ $inv->id }}" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered" role="document">
+                <div class="modal-content" style="border-radius: 14px;">
+                    <form method="POST" action="{{ route('owner.offline_commission.settle', $inv->id) }}">
+                        @csrf
+                        <div class="modal-header bg-light">
+                            <h5 class="modal-title font-weight-bold" style="color: #10223D;">
+                                Settle Platform Invoice #{{ $inv->invoice_number }}
+                            </h5>
+                            <button type="button" class="close" data-dismiss="modal">&times;</button>
+                        </div>
+                        <div class="modal-body p-4">
+                            <div class="p-3 mb-3" style="background: #FAF6F0; border-radius: 10px;">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="text-muted font-size-sm">Offline Collected:</span>
+                                    <span class="font-weight-bold">₹{{ number_format($inv->offline_fee_collected ?? 0, 2) }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span class="text-muted font-size-sm">1% Platform Commission Due:</span>
+                                    <span class="font-weight-bold text-danger font-size-lg">₹{{ number_format($inv->amount, 2) }}</span>
+                                </div>
+                            </div>
+
+                            {{-- Dynamic Instant UPI QR Settlement Box --}}
+                            <div class="p-3 mb-3 text-center border rounded" style="background: #FFFFFF; border-radius: 12px; border-color: #ECE4D8 !important;">
+                                <div class="d-flex align-items-center justify-content-center mb-2">
+                                    <span class="badge px-2 py-0.5 font-size-xs font-weight-bold" style="background: rgba(18, 140, 126, 0.15); color: #128C7E;">
+                                        <i class="icon-qrcode mr-1"></i> Instant Scan &amp; Pay via UPI
+                                    </span>
+                                </div>
+                                @php
+                                    $histUpiAmount = number_format($inv->amount, 2, '.', '');
+                                    $histUpiString = "upi://pay?pa={$upiVpa}&pn=Lumora+Platform&am={$histUpiAmount}&cu=INR&tn=Invoice-{$inv->invoice_number}";
+                                    $histQrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" . urlencode($histUpiString);
+                                @endphp
+                                <div class="my-2 d-inline-block p-2 bg-white border rounded shadow-sm" style="border-radius: 8px;">
+                                    <img src="{{ $histQrUrl }}" alt="UPI QR Code" style="width: 140px; height: 140px; display: block;" onerror="this.onerror=null;this.src='https://chart.googleapis.com/chart?chs=160x160&cht=qr&chl=' + encodeURIComponent('{{ $histUpiString }}');">
+                                </div>
+                                <div class="font-size-xs text-muted mt-1">
+                                    Scan with <strong>Google Pay</strong>, <strong>PhonePe</strong>, <strong>Paytm</strong>, or <strong>BHIM</strong>
+                                </div>
+                                <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-center gap-2">
+                                    <span class="font-weight-semibold font-size-xs text-dark">UPI VPA:</span>
+                                    <code class="font-weight-bold text-primary font-size-xs px-2 py-0.5 bg-light rounded">{{ $upiVpa }}</code>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1.5 ml-1" onclick="navigator.clipboard.writeText('{{ $upiVpa }}'); alert('UPI VPA copied to clipboard!');" title="Copy UPI VPA">
+                                        <i class="icon-copy3 font-size-xs"></i> Copy
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="font-weight-bold font-size-sm">Payment Method <span class="text-danger">*</span></label>
+                                <select name="payment_method" class="form-control" required style="border-radius: 8px;">
+                                    <option value="upi">UPI / QR Code</option>
+                                    <option value="bank_transfer">Direct Bank Transfer / NEFT / IMPS</option>
+                                    <option value="card">Debit / Credit Card</option>
+                                    <option value="netbanking">Net Banking</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="font-weight-bold font-size-sm">Bank UTR / Transaction Reference <span class="text-danger">*</span></label>
+                                <input type="text" name="transaction_ref" class="form-control" required minlength="6" maxlength="100" placeholder="e.g. UTR1234567890 (min 6 chars)" style="border-radius: 8px;">
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary font-weight-bold" style="background: #10223D;">
+                                Confirm Settlement &amp; Record Receipt
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+@endforeach
 
 {{-- MODAL FOR CURRENT MONTH INVOICE SETTLEMENT --}}
 @if($accrual['invoice'] && $accrual['invoice']->status !== 'paid')
@@ -423,6 +429,34 @@
                                 <span class="font-weight-bold text-danger font-size-lg">₹{{ number_format($accrual['commission_due'], 2) }}</span>
                             </div>
                         </div>
+
+                        {{-- Dynamic Instant UPI QR Settlement Box --}}
+                        <div class="p-3 mb-3 text-center border rounded" style="background: #FFFFFF; border-radius: 12px; border-color: #ECE4D8 !important;">
+                            <div class="d-flex align-items-center justify-content-center mb-2">
+                                <span class="badge px-2 py-0.5 font-size-xs font-weight-bold" style="background: rgba(18, 140, 126, 0.15); color: #128C7E;">
+                                    <i class="icon-qrcode mr-1"></i> Instant Scan &amp; Pay via UPI
+                                </span>
+                            </div>
+                            @php
+                                $upiAmount = number_format($accrual['commission_due'], 2, '.', '');
+                                $invNo = $accrual['invoice'] ? $accrual['invoice']->invoice_number : 'INV-' . str_replace('-', '', $month);
+                                $upiString = "upi://pay?pa={$upiVpa}&pn=Lumora+Platform&am={$upiAmount}&cu=INR&tn=Invoice-{$invNo}";
+                                $qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" . urlencode($upiString);
+                            @endphp
+                            <div class="my-2 d-inline-block p-2 bg-white border rounded shadow-sm" style="border-radius: 8px;">
+                                <img src="{{ $qrUrl }}" alt="UPI QR Code" style="width: 140px; height: 140px; display: block;" onerror="this.onerror=null;this.src='https://chart.googleapis.com/chart?chs=160x160&cht=qr&chl=' + encodeURIComponent('{{ $upiString }}');">
+                            </div>
+                            <div class="font-size-xs text-muted mt-1">
+                                Scan with <strong>Google Pay</strong>, <strong>PhonePe</strong>, <strong>Paytm</strong>, or <strong>BHIM</strong>
+                            </div>
+                            <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-center gap-2">
+                                <span class="font-weight-semibold font-size-xs text-dark">UPI VPA:</span>
+                                <code class="font-weight-bold text-primary font-size-xs px-2 py-0.5 bg-light rounded">{{ $upiVpa }}</code>
+                                <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1.5 ml-1" onclick="navigator.clipboard.writeText('{{ $upiVpa }}'); alert('UPI VPA copied to clipboard!');" title="Copy UPI VPA">
+                                    <i class="icon-copy3 font-size-xs"></i> Copy
+                                </button>
+                            </div>
+                        </div>
                         <div class="form-group">
                             <label class="font-weight-bold font-size-sm">Payment Method <span class="text-danger">*</span></label>
                             <select name="payment_method" class="form-control" required style="border-radius: 8px;">
@@ -433,8 +467,8 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label class="font-weight-bold font-size-sm">Bank UTR / Transaction Reference</label>
-                            <input type="text" name="transaction_ref" class="form-control" placeholder="e.g. UTR876543210" style="border-radius: 8px;">
+                            <label class="font-weight-bold font-size-sm">Bank UTR / Transaction Reference <span class="text-danger">*</span></label>
+                            <input type="text" name="transaction_ref" class="form-control" required minlength="6" maxlength="100" placeholder="e.g. UTR876543210 (min 6 chars)" style="border-radius: 8px;">
                         </div>
                     </div>
                     <div class="modal-footer">

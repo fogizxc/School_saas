@@ -49,7 +49,7 @@
         <div class="col-md-3 col-6 mb-3">
             <div class="student-card p-3 text-center">
                 <div class="student-stat-label">Academic Completion</div>
-                <div class="student-stat-kpi" style="color: #10223D;">{{ round((collect($assignments)->where('done', true)->count() / count($assignments)) * 100) }}%</div>
+                <div class="student-stat-kpi" style="color: #10223D;">{{ count($assignments) > 0 ? round((collect($assignments)->where('done', true)->count() / count($assignments)) * 100) : 0 }}%</div>
                 <div class="student-stat-sub">On Track</div>
             </div>
         </div>
@@ -86,7 +86,7 @@
                             <span class="badge badge-light-blue font-weight-bold px-2 py-1">{{ $task['subject'] }}</span>
                             @if($task['done'])
                                 <span class="badge badge-success px-2 py-1 font-size-xs font-weight-bold" style="background: #E8F5E9; color: #2E7D32; border: 1px solid #C8E6C9;">
-                                    <i class="icon-checkmark2 mr-1"></i> Submitted ✓
+                                    <i class="icon-checkmark2 mr-1"></i> Submitted
                                 </span>
                             @elseif($task['priority'] === 'High Priority')
                                 <span class="badge badge-danger-light px-2 py-1 font-weight-bold font-size-xs">

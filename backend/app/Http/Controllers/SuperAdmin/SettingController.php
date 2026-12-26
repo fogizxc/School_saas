@@ -21,9 +21,9 @@ class SettingController extends Controller
     public function index()
     {
         $defaults = collect([
-            'system_name' => 'Lumora Academy',
-            'current_session' => '2026-2027',
-            'system_title' => 'LUMORA',
+            'system_name' => config('app.name', 'School Management System'),
+            'current_session' => Qs::getCurrentSession() ?: (date('Y') . '-' . (date('Y') + 1)),
+            'system_title' => 'SMS',
             'phone' => '',
             'system_email' => '',
             'address' => '',
@@ -51,17 +51,15 @@ class SettingController extends Controller
     {
         $sets = $req->except('_token', '_method', 'logo');
         $sets['lock_exam'] = $sets['lock_exam'] == 1 ? 1 : 0;
-        $keys = array_keys($sets);
-        $values = array_values($sets);
-        for($i=0; $i<count($sets); $i++){
-            $this->setting->update($keys[$i], $values[$i]);
+        foreach ($sets as $key => $value) {
+            $this->setting->update($key, $value);
         }
 
         if($req->hasFile('logo')) {
             $logo = $req->file('logo');
             $f = Qs::getFileMetaData($logo);
             $f['name'] = 'logo.' . $f['ext'];
-            $f['path'] = $logo->storeAs(Qs::getPublicUploadPath(), $f['name']);
+            $f['path'] = $logo->storeAs(Qs::getPublicUploadPath(), $f['name'], 'public');
             $logo_path = asset('storage/' . $f['path']);
             $this->setting->update('logo', $logo_path);
         }

@@ -96,7 +96,7 @@ class PaymentRepo
 
     public function deleteReceipts($data)
     {
-        return Receipt::where($data)->delete();
+        throw new \BadMethodCallException('GAAP Zero-Deletion Policy Violation: Receipts cannot be deleted. Use FinancialReversalService to process reversals.');
     }
 
     public function getReceipt($data)

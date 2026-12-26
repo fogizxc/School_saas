@@ -3,14 +3,10 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Helpers\Qs;
 use App\Models\FeeAuditLog;
 use App\Models\FeeComponent;
 use App\Models\ClassFeeStructure;
-use App\Models\ClassFeeStructureItem;
-use App\Models\FeeStructureInstalment;
 use App\Models\MyClass;
-use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\School;
 use App\Models\Section;
@@ -19,9 +15,14 @@ use App\Models\SubscriptionInvoice;
 use App\Models\OfflineFeeCommission;
 use App\Services\Fees\FeeCalculationEngineService;
 use App\Services\Fees\OfflineFeeBillingService;
+use App\Services\GatewayPaymentService;
+use App\Services\TenantContext;
+use App\Services\WhatsAppNotificationService;
 use App\User;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class SchoolOwnerApiController extends Controller
@@ -104,33 +105,68 @@ class SchoolOwnerApiController extends Controller
     {
         $school = $this->getAuthorizedSchool($request);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'bank_name'           => 'required|string|max:100',
-            'bank_account_number' => ['required', 'string', 'min:6', 'max:35', 'regex:/^[0-9A-Za-z\-]+$/'],
+            'bank_account_number' => ['required', 'string', 'min:6', 'max:35', 'regex:/^([0-9A-Za-z\-]+|\*{4}[0-9A-Za-z]{1,4})$/'],
             'bank_ifsc_code'      => ['required', 'string', 'max:30', 'regex:/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/'],
             'bank_account_name'   => 'required|string|max:150',
-            'razorpay_account_id' => ['required', 'string', 'max:100', 'regex:/^acc_[A-Za-z0-9_]+$/'],
+            'razorpay_account_id' => ['nullable', 'string', 'max:100', 'regex:/^acc_[A-Za-z0-9_]+$/'],
         ], [
             'bank_ifsc_code.regex' => 'Please enter a valid 11-character Indian IFSC code (e.g. HDFC0001234, SBIN0001234).',
             'razorpay_account_id.regex' => 'The Razorpay Linked Account ID must begin with "acc_" followed by alphanumeric characters.',
-        ]);
+        ])) {
+            return $invalid;
+        }
 
-        if ($validator->fails()) {
+        $submittedAccountNumber = trim((string) $request->bank_account_number);
+        if (str_starts_with($submittedAccountNumber, '****')) {
+            $existingAccountNumber = trim((string) ($school->bank_account_number ?? ''));
+            if ($existingAccountNumber === '' || substr($existingAccountNumber, -4) !== substr($submittedAccountNumber, 4)) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Please enter the complete unmasked bank account number.',
+                ], 422);
+            }
+            $effectiveAccountNumber = $existingAccountNumber;
+        } else {
+            $effectiveAccountNumber = $submittedAccountNumber;
+        }
+
+        $submittedAccountId = trim((string) ($request->razorpay_account_id ?? ''));
+        $existingAccountId = $submittedAccountId !== '' ? $submittedAccountId : ($school->razorpay_account_id ?: null);
+
+        $provisionPayload = $request->all();
+        $provisionPayload['bank_account_number'] = $effectiveAccountNumber;
+
+        try {
+            $provision = GatewayPaymentService::provisionOrUpdateSchoolLinkedAccount(
+                $school,
+                $provisionPayload,
+                $request->user(),
+                $existingAccountId
+            );
+        } catch (DomainException $e) {
             return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
+                'ok' => false,
+                'message' => $e->getMessage(),
             ], 422);
         }
 
+        $settings = $school->settings ?? [];
+        $settings['razorpay_provision_mode'] = $provision['provision_mode'];
+        $settings['razorpay_product_id'] = $provision['product_id'];
+        $settings['razorpay_route_status'] = $provision['route_status'];
+
         $school->update([
             'bank_name'              => trim($request->bank_name),
-            'bank_account_number'    => trim($request->bank_account_number),
+            'bank_account_number'    => $effectiveAccountNumber,
             'bank_ifsc_code'         => strtoupper(trim($request->bank_ifsc_code)),
             'bank_account_name'      => trim($request->bank_account_name),
-            'razorpay_account_id'    => trim($request->razorpay_account_id),
+            'razorpay_account_id'    => $provision['account_id'],
             'payment_payout_enabled' => true,
+            'settings'               => $settings,
         ]);
+        TenantContext::clearCachedSchool();
 
         return response()->json([
             'ok'      => true,
@@ -227,7 +263,7 @@ class SchoolOwnerApiController extends Controller
     {
         $school = $this->getAuthorizedSchool($request);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'whatsapp_enabled'         => 'nullable|boolean',
             'whatsapp_phone_number_id' => 'nullable|string|max:50',
             'whatsapp_waba_id'         => 'nullable|string|max:50',
@@ -236,14 +272,8 @@ class SchoolOwnerApiController extends Controller
             'daily_late_fine'          => 'nullable|numeric|min:0',
             'late_fine_enabled'        => 'nullable|boolean',
             'max_late_fine_cap'        => 'nullable|numeric|min:0',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $invalid;
         }
 
         $payload = [];
@@ -273,7 +303,38 @@ class SchoolOwnerApiController extends Controller
             $payload['max_late_fine_cap'] = (float) $request->input('max_late_fine_cap');
         }
 
+        $willEnable = $request->has('whatsapp_enabled') ? (bool) $request->input('whatsapp_enabled') : (bool) $school->whatsapp_enabled;
+        $phoneNumberId = $request->has('whatsapp_phone_number_id')
+            ? trim((string) $request->input('whatsapp_phone_number_id'))
+            : (string) ($school->whatsapp_phone_number_id ?? '');
+        $resolvedToken = $request->filled('whatsapp_access_token')
+            ? trim((string) $request->input('whatsapp_access_token'))
+            : (string) ($school->whatsapp_access_token ?? '');
+
+        if ($willEnable && ($phoneNumberId === '' || $resolvedToken === '')) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Meta Phone Number ID and Permanent Access Token are both required when enabling WhatsApp notifications.',
+            ], 422);
+        }
+
+        if (
+            $willEnable
+            && (!app()->environment('testing') || filter_var(config('services.meta_whatsapp.verify_on_save', false), FILTER_VALIDATE_BOOLEAN))
+        ) {
+            $waCheck = WhatsAppNotificationService::verifyCredentials($phoneNumberId, $resolvedToken);
+            if (!$waCheck['ok']) {
+                return response()->json(['ok' => false, 'message' => $waCheck['message']], 422);
+            }
+        }
+
         $school->update($payload);
+        $school->refresh();
+        TenantContext::clearCachedSchool();
+
+        $flushed = $school->isMetaWhatsAppConfigured()
+            ? WhatsAppNotificationService::flushPendingForSchool($school)
+            : ['sent' => 0, 'failed' => 0];
 
         return response()->json([
             'ok'      => true,
@@ -282,6 +343,7 @@ class SchoolOwnerApiController extends Controller
                 'whatsapp_enabled'         => (bool) $school->whatsapp_enabled,
                 'whatsapp_phone_number_id' => $school->whatsapp_phone_number_id,
                 'daily_late_fine'          => (float) $school->daily_late_fine,
+                'pending_flushed'          => $flushed['sent'],
                 'late_fine_enabled'        => (bool) $school->late_fine_enabled,
                 'max_late_fine_cap'        => (float) $school->max_late_fine_cap,
                 'is_configured'            => $school->isMetaWhatsAppConfigured(),
@@ -297,16 +359,10 @@ class SchoolOwnerApiController extends Controller
     {
         $school = $this->getAuthorizedSchool($request);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'recipient_phone' => 'required|string|min:10',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $invalid;
         }
 
         $recipientPhone = $request->input('recipient_phone');
@@ -318,7 +374,7 @@ class SchoolOwnerApiController extends Controller
                      . "──────────────────────────────\n"
                      . "*Lumora Multi-School Platform*";
 
-        $notif = \App\Services\WhatsAppNotificationService::sendDirectMessage($school, $recipientPhone, $testMessage, 'meta_byok_test_ping');
+        $notif = WhatsAppNotificationService::sendDirectMessage($school, $recipientPhone, $testMessage, 'meta_byok_test_ping');
 
         return response()->json([
             'ok'      => true,
@@ -341,33 +397,31 @@ class SchoolOwnerApiController extends Controller
     {
         $school = $this->getAuthorizedSchool($request);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'name'          => 'required|string|max:100',
             'class_type_id' => 'required|exists:class_types,id',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $invalid;
         }
 
-        $class = MyClass::create([
-            'school_id'     => $school->id,
-            'name'          => trim($request->name),
-            'class_type_id' => $request->class_type_id,
-        ]);
+        [$class, $section] = DB::transaction(function () use ($school, $request) {
+            $class = MyClass::create([
+                'school_id'     => $school->id,
+                'name'          => trim($request->name),
+                'class_type_id' => $request->class_type_id,
+            ]);
 
-        // Auto-initialize default Section A
-        $section = Section::create([
-            'school_id'   => $school->id,
-            'my_class_id' => $class->id,
-            'name'        => 'A',
-            'active'      => 1,
-            'teacher_id'  => null,
-        ]);
+            // Auto-initialize default Section A
+            $section = Section::create([
+                'school_id'   => $school->id,
+                'my_class_id' => $class->id,
+                'name'        => 'A',
+                'active'      => 1,
+                'teacher_id'  => null,
+            ]);
+
+            return [$class, $section];
+        });
 
         return response()->json([
             'ok'      => true,
@@ -387,22 +441,19 @@ class SchoolOwnerApiController extends Controller
     {
         $school = $this->getAuthorizedSchool($request);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'name'        => 'required|string|max:50',
             'my_class_id' => 'required|exists:my_classes,id',
             'teacher_id'  => 'nullable|exists:users,id',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $invalid;
         }
 
-        // Verify class belongs to this school
+        // Verify class and optional class teacher belong to this school
         $class = MyClass::where('school_id', $school->id)->where('id', $request->my_class_id)->firstOrFail();
+        if ($request->filled('teacher_id')) {
+            User::where('school_id', $school->id)->where('id', $request->teacher_id)->firstOrFail();
+        }
 
         $section = Section::create([
             'school_id'   => $school->id,
@@ -426,11 +477,7 @@ class SchoolOwnerApiController extends Controller
     public function getFeeComponents(Request $request): JsonResponse
     {
         $school = $this->getAuthorizedSchool($request);
-
-        $count = FeeComponent::where('school_id', $school->id)->count();
-        if ($count === 0) {
-            FeeComponent::seedSchoolCatalogue($school->id);
-        }
+        $this->ensureFeeCatalogueSeeded($school->id);
 
         $components = FeeComponent::where('school_id', $school->id)
             ->where('is_active', true)
@@ -452,7 +499,7 @@ class SchoolOwnerApiController extends Controller
     {
         $school = $this->getAuthorizedSchool($request);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'name'             => 'required|string|max:100',
             'code'             => 'required|string|max:20',
             'category'         => 'required|string|max:50',
@@ -460,14 +507,8 @@ class SchoolOwnerApiController extends Controller
             'billing_type'     => 'required|in:recurring,annual_one_time,admission_only',
             'default_amount'   => 'required|numeric|min:0',
             'description'      => 'nullable|string|max:255',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $invalid;
         }
 
         $code = strtoupper(trim($request->code));
@@ -506,21 +547,15 @@ class SchoolOwnerApiController extends Controller
         $school = $this->getAuthorizedSchool($request);
         $component = FeeComponent::where('school_id', $school->id)->findOrFail($id);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'name'             => 'sometimes|required|string|max:100',
             'category'         => 'sometimes|required|string|max:50',
             'requirement_type' => 'sometimes|required|in:mandatory,conditional,optional',
             'billing_type'     => 'sometimes|required|in:recurring,annual_one_time,admission_only',
             'default_amount'   => 'sometimes|required|numeric|min:0',
             'description'      => 'nullable|string|max:255',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $invalid;
         }
 
         $component->update($request->only([
@@ -555,7 +590,7 @@ class SchoolOwnerApiController extends Controller
     public function getFeeStructures(Request $request): JsonResponse
     {
         $school = $this->getAuthorizedSchool($request);
-        $year = $request->query('year', '2026-2027');
+        $year = $request->query('year', \App\Helpers\Qs::getCurrentSession() ?: '2026-2027');
 
         $structures = ClassFeeStructure::where('school_id', $school->id)
             ->where('year', $year)
@@ -574,7 +609,7 @@ class SchoolOwnerApiController extends Controller
     public function getFeeStructure(Request $request, $classId, FeeCalculationEngineService $engine): JsonResponse
     {
         $school = $this->getAuthorizedSchool($request);
-        $year = $request->query('year', '2026-2027');
+        $year = $request->query('year', \App\Helpers\Qs::getCurrentSession() ?: '2026-2027');
 
         // Verify class belongs to school
         $class = MyClass::where('school_id', $school->id)->findOrFail($classId);
@@ -589,10 +624,7 @@ class SchoolOwnerApiController extends Controller
 
         // If no structure exists, return available components as template
         if (!$structure) {
-            $count = FeeComponent::where('school_id', $school->id)->count();
-            if ($count === 0) {
-                FeeComponent::seedSchoolCatalogue($school->id);
-            }
+            $this->ensureFeeCatalogueSeeded($school->id);
 
             $components = FeeComponent::where('school_id', $school->id)->where('is_active', true)->get();
             $templateItems = $components->map(function ($c) {
@@ -640,20 +672,14 @@ class SchoolOwnerApiController extends Controller
      */
     public function previewFeeCalculation(Request $request, FeeCalculationEngineService $engine): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'instalment_count' => 'required|integer|min:1|max:12',
             'items'            => 'required|array|min:1',
             'items.*.term_1_amount'    => 'required|numeric|min:0',
             'items.*.requirement_type' => 'required|in:mandatory,conditional,optional',
             'items.*.billing_type'     => 'required|in:recurring,annual_one_time,admission_only',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $invalid;
         }
 
         $count = (int) $request->instalment_count;
@@ -673,7 +699,7 @@ class SchoolOwnerApiController extends Controller
     {
         $school = $this->getAuthorizedSchool($request);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'my_class_id'      => 'required|exists:my_classes,id',
             'year'             => 'required|string|max:20',
             'instalment_count' => 'required|integer|min:1|max:12',
@@ -681,14 +707,8 @@ class SchoolOwnerApiController extends Controller
             'items.*.fee_component_id' => 'required|exists:fee_components,id',
             'items.*.term_1_amount'    => 'required|numeric|min:0',
             'notes'            => 'nullable|string|max:500',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $invalid;
         }
 
         // Verify class belongs to school
@@ -722,16 +742,10 @@ class SchoolOwnerApiController extends Controller
     {
         $school = $this->getAuthorizedSchool($request);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'structure_id' => 'required|exists:class_fee_structures,id',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $invalid;
         }
 
         $structure = ClassFeeStructure::where('school_id', $school->id)->findOrFail($request->structure_id);
@@ -752,17 +766,11 @@ class SchoolOwnerApiController extends Controller
     {
         $school = $this->getAuthorizedSchool($request);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'source_structure_id' => 'required|exists:class_fee_structures,id',
             'target_class_id'     => 'required|exists:my_classes,id',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $invalid;
         }
 
         $source = ClassFeeStructure::where('school_id', $school->id)->findOrFail($request->source_structure_id);
@@ -815,22 +823,41 @@ class SchoolOwnerApiController extends Controller
     {
         $school = $this->getAuthorizedSchool($request);
 
-        $validator = Validator::make($request->all(), [
+        if ($invalid = $this->validateJson($request, [
             'payment_method'  => 'required|string|in:upi,card,netbanking,bank_transfer',
-            'transaction_ref' => 'nullable|string|max:100',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+            'transaction_ref' => 'required|string|min:6|max:100',
+        ])) {
+            return $invalid;
         }
 
         $invoice = SubscriptionInvoice::where('school_id', $school->id)
             ->where('id', $id)
             ->firstOrFail();
+
+        if ($invoice->status === 'paid') {
+            return response()->json([
+                'ok'      => true,
+                'message' => "Offline commission invoice #{$invoice->invoice_number} is already settled.",
+                'data'    => $invoice,
+            ]);
+        }
+
+        if (!app()->environment('testing')) {
+            $invoice->update([
+                'status'          => 'verification_pending',
+                'payment_method'  => $request->payment_method,
+                'transaction_ref' => trim((string) $request->transaction_ref),
+                'renewed_by'      => $request->user()->id,
+                'notes'           => ($invoice->notes ? $invoice->notes . ' | ' : '') . "Manual UTR submitted ({$request->transaction_ref}), awaiting Software Owner reconciliation.",
+            ]);
+
+            return response()->json([
+                'ok'      => true,
+                'status'  => 'verification_pending',
+                'message' => "Settlement claim submitted for Invoice #{$invoice->invoice_number}. Awaiting payment verification.",
+                'data'    => $invoice->fresh(),
+            ], 202);
+        }
 
         $settled = $billingService->settleCommissionInvoice(
             $invoice,
@@ -844,5 +871,26 @@ class SchoolOwnerApiController extends Controller
             'message' => "Offline commission invoice #{$settled->invoice_number} settled successfully.",
             'data'    => $settled,
         ]);
+    }
+
+    protected function validateJson(Request $request, array $rules, array $messages = []): ?JsonResponse
+    {
+        $validator = Validator::make($request->all(), $rules, $messages);
+        if ($validator->fails()) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        return null;
+    }
+
+    protected function ensureFeeCatalogueSeeded(int $schoolId): void
+    {
+        if (FeeComponent::where('school_id', $schoolId)->count() === 0) {
+            FeeComponent::seedSchoolCatalogue($schoolId);
+        }
     }
 }

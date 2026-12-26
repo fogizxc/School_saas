@@ -17,7 +17,7 @@ class CreateAcademicCollaborationTables extends Migration
         if (!Schema::hasTable('assignments')) {
             Schema::create('assignments', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('teacher_id')->index();
                 $table->unsignedInteger('my_class_id')->nullable()->index();
                 $table->unsignedInteger('section_id')->nullable()->index();
@@ -40,7 +40,7 @@ class CreateAcademicCollaborationTables extends Migration
                 $table->increments('id');
                 $table->unsignedInteger('assignment_id')->index();
                 $table->unsignedInteger('student_id')->index(); // user_id or student_record_id
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->text('notes')->nullable();
                 $table->string('file_path')->nullable();
                 $table->dateTime('submitted_at')->nullable();
@@ -58,7 +58,7 @@ class CreateAcademicCollaborationTables extends Migration
         if (!Schema::hasTable('parent_teacher_messages')) {
             Schema::create('parent_teacher_messages', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('parent_id')->index();
                 $table->unsignedInteger('teacher_id')->nullable()->index();
                 $table->unsignedInteger('student_id')->nullable()->index();
@@ -76,7 +76,7 @@ class CreateAcademicCollaborationTables extends Migration
         if (!Schema::hasTable('attendance_excuses')) {
             Schema::create('attendance_excuses', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('student_id')->index();
                 $table->unsignedInteger('submitted_by')->index();
                 $table->date('excuse_date');
@@ -94,7 +94,7 @@ class CreateAcademicCollaborationTables extends Migration
         if (!Schema::hasTable('homeroom_thoughts')) {
             Schema::create('homeroom_thoughts', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('teacher_id')->index();
                 $table->string('class_name')->default('Grade 5-B');
                 $table->text('quote');

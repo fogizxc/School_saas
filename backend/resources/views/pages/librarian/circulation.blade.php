@@ -104,7 +104,14 @@
                             @endif
                         </td>
                         <td class="py-3 px-4 text-right">
-                            @if($l->returned == 0)
+                            @if($l->returned == 0 && in_array($l->status, ['pending', 'reserved']))
+                                <form method="POST" action="{{ route('librarian.reservations.approve', $l->id) }}" style="display: inline-block;">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-outline-primary font-weight-bold" style="border-radius: 8px; font-size: 12px; padding: 5px 12px;">
+                                        <i class="icon-checkmark4 mr-1"></i> Approve &amp; Issue
+                                    </button>
+                                </form>
+                            @elseif($l->returned == 0)
                                 <form method="POST" action="{{ route('librarian.circulation.return', $l->id) }}" style="display: inline-block;">
                                     @csrf
                                     <button type="submit" class="btn btn-sm btn-outline-success font-weight-bold" style="border-radius: 8px; font-size: 12px; padding: 5px 12px;">
@@ -148,7 +155,7 @@
                 <div class="modal-body p-4">
                     <div class="form-group mb-3">
                         <label class="font-weight-bold" style="font-size: 12px; color: #10223D;">Select Book to Loan <span class="text-danger">*</span></label>
-                        <input type="text" id="fast_book_filter" class="form-control form-control-sm mb-1" placeholder="⚡ Scan book barcode or type title..." onkeyup="filterSelectOptions('book_select_elem', this.value)" style="border-radius: 6px;">
+                        <input type="text" id="fast_book_filter" class="form-control form-control-sm mb-1" placeholder="Scan book barcode or type title..." onkeyup="filterSelectOptions('book_select_elem', this.value)" style="border-radius: 6px;">
                         <select name="book_id" id="book_select_elem" required class="form-control" style="border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 13.5px; height: 42px;">
                             <option value="">Select available book…</option>
                             @foreach($books as $bk)
@@ -159,7 +166,7 @@
 
                     <div class="form-group mb-3">
                         <label class="font-weight-bold" style="font-size: 12px; color: #10223D;">Select Scholar / Student <span class="text-danger">*</span></label>
-                        <input type="text" id="fast_student_filter" class="form-control form-control-sm mb-1" placeholder="⚡ Scan student card or type name..." onkeyup="filterSelectOptions('student_select_elem', this.value)" style="border-radius: 6px;">
+                        <input type="text" id="fast_student_filter" class="form-control form-control-sm mb-1" placeholder="Scan student card or type name..." onkeyup="filterSelectOptions('student_select_elem', this.value)" style="border-radius: 6px;">
                         <select name="user_id" id="student_select_elem" required class="form-control" style="border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 13.5px; height: 42px;">
                             <option value="">Select student…</option>
                             @foreach($students as $st)

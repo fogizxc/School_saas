@@ -5,11 +5,9 @@ namespace Tests\Feature;
 use App\Helpers\Qs;
 use App\Models\Exam;
 use App\Models\FeeAuditLog;
-use App\Models\ParentPrincipalInquiry;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\PrincipalAnnouncement;
-use App\Models\PrincipalAppointment;
 use App\Models\PrincipalHonor;
 use App\Models\StaffLeaveRequest;
 use App\Models\StudentRecord;
@@ -34,6 +32,9 @@ class PrincipalPanelTest extends TestCase
     {
         parent::setUp();
         \App\Services\TenantContext::clearOverride();
+        if ($sch = \App\Models\School::find(1)) {
+            \App\Services\TenantContext::syncSchoolTimezone($sch);
+        }
 
         $this->principal = User::whereIn('user_type', ['admin', 'super_admin'])->first() ?? User::create([
             'name' => 'Dr. Eleanor Vance, Ph.D.',
@@ -126,7 +127,7 @@ class PrincipalPanelTest extends TestCase
 
         $dash = $this->get(route('principal.dashboard'));
         $dash->assertStatus(200);
-        $dash->assertSee('Head of School Cockpit');
+        $dash->assertSee('Principal Dashboard');
 
         $comms = $this->get(route('principal.communications'));
         $comms->assertStatus(200);
@@ -516,7 +517,7 @@ class PrincipalPanelTest extends TestCase
         $this->actingAs($this->parent);
         $parentGrades = $this->get(route('parent.grades', ['child' => $this->studentRecord->id]));
         $parentGrades->assertStatus(200);
-        $parentGrades->assertSee('Term Results Under Executive Moderation');
+        $parentGrades->assertSee('Term Results Under Review');
         $parentGrades->assertSee('Principal Clearance Pending');
 
         // Check Student grades - must show locked banner
@@ -637,11 +638,10 @@ class PrincipalPanelTest extends TestCase
         // 4. Verify and print certificate endpoint works with cryptographic code
         $verifyRes = $this->get(route('principal.certificates.verify', $cert->verification_code));
         $verifyRes->assertStatus(200);
-        $verifyRes->assertSee('Lumora Academy of Excellence');
-        $verifyRes->assertSee('OFFICE OF THE HEAD OF SCHOOL');
+        $verifyRes->assertSee('OFFICE OF THE PRINCIPAL');
         $verifyRes->assertSee($this->student->name);
         $verifyRes->assertSee('EXEMPLARY');
-        $verifyRes->assertSee('Dr. Arthur Vance');
+        $verifyRes->assertSee($cert->certificate_no);
         $verifyRes->assertSee($cert->verification_code);
     }
 }

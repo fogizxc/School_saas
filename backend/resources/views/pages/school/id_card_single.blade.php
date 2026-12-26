@@ -322,8 +322,15 @@
             {{ $student->user->name ?? 'Scholar' }} ({{ $student->adm_no ?: $student->id }})
         </div>
         <div style="display: flex; gap: 8px;">
-            <a href="{{ route('school.id_cards', ['class_id' => $student->my_class_id]) }}" class="btn btn-back">
+            @php
+                $idCardBackRoute = Qs::userIsAccountManager() ? route('account_manager.id_cards', ['class_id' => $student->my_class_id]) : (Qs::userIsSchoolOwner() ? route('owner.id_cards', ['class_id' => $student->my_class_id]) : route('school.id_cards', ['class_id' => $student->my_class_id]));
+                $idCardPdfRoute = Qs::userIsAccountManager() ? route('account_manager.id_cards.student.pdf', $student->id) : (Qs::userIsSchoolOwner() ? route('owner.id_cards.student.pdf', $student->id) : route('school.id_cards.student.pdf', $student->id));
+            @endphp
+            <a href="{{ $idCardBackRoute }}" class="btn btn-back">
                 &larr; Return to Studio
+            </a>
+            <a href="{{ $idCardPdfRoute }}" class="btn btn-print" style="background: #4E0D1B; color: #FFFFFF;">
+                Download PDF
             </a>
             <button type="button" class="btn btn-print" onclick="window.print()">
                 Print / Save PVC Badge
@@ -349,14 +356,14 @@
             <div class="cr80-body">
                 <div class="cr80-photo-wrap">
                     @php
-                        $userPhoto = $student->user && $student->user->photo ? $student->user->photo : asset('assets/images/default-avatar.png');
+                        $userPhoto = $student->user && $student->user->photo ? $student->user->photo : Qs::getDefaultUserImage();
                     @endphp
-                    <img src="{{ $userPhoto }}" alt="{{ $student->user->name ?? 'Student' }}" class="cr80-photo" onerror="this.onerror=null;this.src='{{ asset('assets/images/default-avatar.png') }}';">
+                    <img src="{{ $userPhoto }}" alt="{{ $student->user->name ?? 'Student' }}" class="cr80-photo" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                     <div class="cr80-badge-student">STUDENT PASS</div>
                 </div>
 
                 <div class="cr80-details">
-                    <div class="cr80-name">{{ $student->user->name ?? 'Enrolled Scholar' }}</div>
+                    <div class="cr80-name">{{ $student->user->name ?? 'Student' }}</div>
                     <div class="cr80-row">
                         <span class="cr80-lbl">Adm No:</span>
                         <span class="cr80-val">{{ $student->adm_no ?: 'LUM-' . $student->id }}</span>
@@ -383,13 +390,13 @@
             {{-- Footer --}}
             <div class="cr80-footer">
                 <div class="cr80-barcode">
-                    ||| | |||| | ||||| |||| || |
+                    <img src="{{ \App\Helpers\BarcodeSvg::toDataUri($student->adm_no ?: ('STU-' . $student->id), 22, 1.2, '#10223D') }}" alt="Student ID Barcode" style="height: 22px; max-width: 145px; display: block;">
                 </div>
                 <div class="cr80-sig-block">
                     @if($school->principal_signature)
                         <img src="{{ $school->principal_signature }}" alt="Principal Signature" class="cr80-sig-img">
                     @else
-                        <div class="cr80-sig-fallback">Dr. Arthur Vance</div>
+                        <div class="cr80-sig-fallback" style="font-family: inherit; font-size: 9px;">{{ $school->principal_name ?: (\App\Helpers\Qs::getSetting('principal_name', $school->id) ?: 'Principal') }}</div>
                     @endif
                     <div class="cr80-sig-title">HEAD OF SCHOOL</div>
                 </div>
@@ -417,21 +424,21 @@
                 </div>
 
                 <div style="margin-top: 4px;">
-                    <div><strong>Campus Location:</strong> {{ $school->address ?: '142 Academic Boulevard' }}</div>
-                    <div><strong>General Inquiries:</strong> {{ $school->phone ?: '+1 (555) 019-2834' }}</div>
+                    @if($school->address)<div><strong>Campus Location:</strong> {{ $school->address }}</div>@endif
+                    @if($school->phone)<div><strong>Office Phone:</strong> {{ $school->phone }}</div>@endif
                     @if($school->website)
-                        <div><strong>Official Portal:</strong> {{ $school->website }}</div>
+                        <div><strong>Website:</strong> {{ $school->website }}</div>
                     @endif
                 </div>
 
                 <div class="cr80-return-policy">
-                    Property of {{ $school->name }}. This badge is non-transferable and must be presented on campus. If found, please return to the school administration office or call {{ $school->phone }}.
+                    Property of {{ $school->name }}. This badge is non-transferable and must be presented on campus. If found, please return to the school administration office.
                 </div>
             </div>
 
             <div class="cr80-back-footer">
                 <div style="font-size: 7px; color: #166534; font-weight: 700;">
-                    &bull; CRYPTOGRAPHICALLY TAMPER-VERIFIED
+                    &bull; SCHOOL ISSUED ID CARD
                 </div>
                 <div>
                     @if($school->seal_stamp)

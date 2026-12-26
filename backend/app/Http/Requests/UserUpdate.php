@@ -19,13 +19,15 @@ class UserUpdate extends FormRequest
      */
     public function rules()
     {
+        $userId = auth()->id() ?: 'NULL';
+
         return [
             'phone' => 'sometimes|nullable|string|min:6|max:20',
             'phone2' => 'sometimes|nullable|string|min:6|max:20',
-            'email' => 'sometimes|nullable|email|max:100|unique:users,email,' . (auth()->id() ?: 'NULL') . ',id',
-            'username' => 'sometimes|nullable|alpha_dash|min:8|max:100|unique:users',
+            'email' => 'sometimes|nullable|email|max:100|unique:users,email,' . $userId . ',id',
+            'username' => 'sometimes|nullable|alpha_dash|min:8|max:100|unique:users,username,' . $userId . ',id',
             'photo' => 'sometimes|nullable|image|mimes:jpeg,gif,png,jpg|max:2048',
-            'address' => 'required|string|min:6|max:120'
+            'address' => 'sometimes|nullable|string|min:6|max:120'
         ];
     }
 
@@ -34,7 +36,7 @@ class UserUpdate extends FormRequest
         return  [
             'nal_id' => 'Nationality',
             'state_id' => 'State',
-            'lga_id' => 'LGA',
+            'lga_id' => 'District',
             'phone2' => 'Telephone',
         ];
     }

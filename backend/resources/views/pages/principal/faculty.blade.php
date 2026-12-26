@@ -219,25 +219,31 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($attendances as $att)
+                        @php $attByTeacher = $attendances->keyBy('teacher_id'); @endphp
+                        @forelse($all_teachers as $teacher)
+                            @php $att = $attByTeacher->get($teacher->id); @endphp
                             <tr>
                                 <td>
                                     <div class="d-flex align-items-center">
                                         <div class="mr-2">
-                                            <img src="{{ $att->teacher->photo ?: asset('assets/images/teacher-davis.jpg') }}" width="36" height="36" class="rounded-circle border" style="object-fit: cover;">
+                                            <img src="{{ $teacher->photo ?: Qs::getDefaultUserImage() }}" width="36" height="36" class="rounded-circle border" style="object-fit: cover;" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                                         </div>
                                         <div>
-                                            <div class="font-weight-bold text-dark">{{ $att->teacher->name }}</div>
+                                            <div class="font-weight-bold text-dark">{{ $teacher->name }}</div>
                                             <div class="text-muted font-size-xs">Faculty Member</div>
                                         </div>
                                     </div>
                                 </td>
                                 <td>
-                                    <div class="font-size-xs text-dark">{{ $att->teacher->email }}</div>
-                                    <div class="text-muted font-size-xs">Code: #TCH-{{ $att->teacher->id }}</div>
+                                    <div class="font-size-xs text-dark">{{ $teacher->email }}</div>
+                                    <div class="text-muted font-size-xs">Code: #TCH-{{ $teacher->id }}</div>
                                 </td>
                                 <td>
-                                    @if($att->status === 'present')
+                                    @if(!$att)
+                                        <span class="badge badge-light border text-muted font-weight-semibold px-2 py-1" style="border-radius: 6px;">
+                                            <i class="icon-minus2 mr-1"></i> Unmarked Today
+                                        </span>
+                                    @elseif($att->status === 'present')
                                         <span class="badge badge-success font-weight-semibold px-2 py-1" style="border-radius: 6px;">
                                             <i class="icon-checkmark mr-1"></i> Present
                                         </span>
@@ -256,10 +262,10 @@
                                     @endif
                                 </td>
                                 <td>
-                                    <span class="font-size-xs font-weight-semibold text-muted">{{ $att->arrival_time ?: '—' }}</span>
+                                    <span class="font-size-xs font-weight-semibold text-muted">{{ $att && $att->arrival_time ? $att->arrival_time : '—' }}</span>
                                 </td>
                                 <td>
-                                    <span class="font-size-xs text-muted">{{ $att->remarks ?: 'Normal duty' }}</span>
+                                    <span class="font-size-xs text-muted">{{ $att && $att->remarks ? $att->remarks : 'Normal duty' }}</span>
                                 </td>
                                 <td class="text-right pr-4">
                                     <div class="dropdown">
@@ -269,9 +275,10 @@
                                         <div class="dropdown-menu dropdown-menu-right shadow-sm border-0 p-2" style="border-radius: 10px;">
                                             <form method="POST" action="{{ route('principal.faculty.attendance') }}">
                                                 @csrf
-                                                <input type="hidden" name="teacher_id" value="{{ $att->teacher_id }}">
+                                                <input type="hidden" name="teacher_id" value="{{ $teacher->id }}">
                                                 <input type="hidden" name="date" value="{{ $date }}">
                                                 
+
                                                 <button type="submit" name="status" value="present" class="dropdown-item py-2 text-success font-weight-semibold">
                                                     <i class="icon-checkmark mr-2"></i> Mark Present
                                                 </button>
@@ -289,7 +296,11 @@
                                     </div>
                                 </td>
                             </tr>
-                        @endforeach
+                        @empty
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-4">No registered faculty members found for this school.</td>
+                            </tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>

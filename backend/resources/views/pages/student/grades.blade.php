@@ -95,7 +95,7 @@
 
     {{-- Academic Honors Commendation Banner --}}
     @if(isset($studentHonor) && $studentHonor)
-        <div class="card border-0 shadow-sm p-4 mb-4" style="background: linear-gradient(135deg, #FFFDF8 0%, #FEF9EE 100%); border: 2px solid #D5AF62 !important; border-radius: 16px;">
+        <div class="card border-0 shadow-sm p-4 mb-4" style="background: #FFFDF8; border: 2px solid #D5AF62 !important; border-radius: 14px;">
             <div class="d-flex align-items-center justify-content-between flex-wrap">
                 <div class="d-flex align-items-center mb-2 mb-md-0">
                     <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 54px; height: 54px; background: #D5AF62; color: #10223D; font-size: 26px;">
@@ -145,7 +145,7 @@
             </p>
             <div>
                 <span class="badge badge-warning text-dark font-weight-bold px-3 py-1 font-size-xs text-uppercase" style="background: #FEF3C7; color: #92400E; border-radius: 20px;">
-                    <i class="icon-spinner4 spinner mr-1"></i> Executive Moderation Underway
+                    <i class="icon-spinner4 spinner mr-1"></i> Results Pending Review
                 </span>
             </div>
         </div>
@@ -837,7 +837,7 @@
     <div class="modal-dialog modal-fullscreen modal-dialog-scrollable" role="document" style="max-width: 96vw !important; width: 96vw !important; height: 95vh !important; margin: 2.5vh auto !important;">
         <div class="modal-content professional-marksheet-modal" style="height: 95vh !important; max-height: 95vh !important; display: flex !important; flex-direction: column !important; border-radius: 14px !important; overflow: hidden !important; border: 2px solid #D5AF62 !important; box-shadow: 0 25px 80px rgba(0,0,0,0.5) !important; background: #F3EFEA !important;">
             {{-- Modal Top Control Header --}}
-            <div class="modal-header p-3 px-4 d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #10223D 0%, #1A345C 100%); color: #FFFFFF; border-bottom: 3px solid #D5AF62;">
+            <div class="modal-header p-3 px-4 d-flex justify-content-between align-items-center" style="background: #10223D; color: #FFFFFF; border-bottom: 3px solid #D5AF62;">
                 <div class="d-flex align-items-center">
                     <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 48px; height: 48px; background: #D5AF62; color: #10223D; font-size: 24px;">
                         <i class="icon-certificate"></i>

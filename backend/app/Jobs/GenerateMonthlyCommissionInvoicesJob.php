@@ -26,7 +26,7 @@ class GenerateMonthlyCommissionInvoicesJob implements ShouldQueue
      */
     public function __construct(?string $billingMonth = null)
     {
-        $this->billingMonth = $billingMonth ?: now()->format('Y-m');
+        $this->billingMonth = $billingMonth ?: now()->subMonth()->format('Y-m');
         $this->onQueue('billing');
     }
 

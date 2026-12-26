@@ -23,7 +23,7 @@
 </div>
 
 <!-- Scholar Profile & Cumulative Metrics Summary -->
-<div class="card shadow-sm mb-4 border-0" style="border-radius: 14px; background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); color: #fff;">
+<div class="card shadow-sm mb-4 border-0" style="border-radius: 14px; background: #10223D; color: #fff;">
     <div class="card-body p-4">
         <div class="row align-items-center">
             <div class="col-md-7">

@@ -3,18 +3,19 @@
 namespace App\Models;
 
 use App\Traits\BelongsToSchool;
-use App\Traits\SuperAdminDeleteOnly;
 use Illuminate\Database\Eloquent\Model;
 
 class Book extends Model
 {
-    use BelongsToSchool, SuperAdminDeleteOnly;
+    use BelongsToSchool;
 
     protected $fillable = [
         'name',
         'my_class_id',
         'description',
         'author',
+        'isbn',
+        'accession_no',
         'book_type',
         'url',
         'location',
@@ -23,5 +24,8 @@ class Book extends Model
         'school_id',
     ];
 
-    //
+    public function my_class()
+    {
+        return $this->belongsTo(MyClass::class, 'my_class_id');
+    }
 }

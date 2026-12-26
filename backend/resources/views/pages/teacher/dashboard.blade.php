@@ -6,7 +6,7 @@
 
     @if(session('flash_success'))
         <div class="alert alert-success alert-styled-left alert-arrow-left alert-bordered mb-4" style="background: #E8F5E9; border-color: #4CAF50; color: #1B5E20; border-radius: 12px;">
-            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Success!</span> {{ session('flash_success') }}
+            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Saved:</span> {{ session('flash_success') }}
         </div>
     @endif
 
@@ -14,16 +14,19 @@
     <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap" style="gap: 12px;">
         <div>
             <h1 class="teacher-greeting-title mb-1" style="font-size: 26px; font-weight: 800; color: #10223D; letter-spacing: -0.5px;">
-                Good morning, {{ Auth::user()->name ?: 'Mrs. Sarah Davis' }}!
+                Faculty workspace — {{ Auth::user()->name ?: 'Faculty Member' }}
             </h1>
             <p class="text-muted mb-0 font-size-sm" style="font-weight: 500;">
-                Academic Session {{ Qs::getSetting('current_session') ?? '2026-2027' }}@if($isClassTeacher) • Lead Homeroom Advisor: <strong>{{ $classTeacherClass }}</strong>@else • Department Faculty: <strong>Science & Humanities</strong>@endif
+                Academic Session {{ Qs::getSetting('current_session') ?? (date('Y') . '-' . (date('Y') + 1)) }}@if($isClassTeacher && $classTeacherClass) • Lead Homeroom Advisor: <strong>{{ $classTeacherClass }}</strong>@elseif(!empty($activeSubject)) • Subject: <strong>{{ $activeSubject }}</strong>@endif
             </p>
         </div>
         <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
             <a href="{{ route('teacher.classes') }}" class="btn btn-outline-dark font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px;">
                 <i class="icon-users4 mr-1"></i> My Classes & Roll Call
             </a>
+            <button type="button" class="btn btn-outline-dark font-weight-bold px-3 py-2 shadow-sm" data-toggle="modal" data-target="#teacherLeaveModal" style="border-radius: 10px; font-size: 13px;">
+                <i class="icon-calendar mr-1"></i> Request Leave
+            </button>
             @if($isClassTeacher)
             <a href="{{ route('teacher.thoughts') }}" class="btn btn-outline-gold font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px; background: #FFFDF8; border: 1.5px solid #D5AF62; color: #10223D;">
                 <i class="icon-bubble-quote mr-1" style="color: #D5AF62;"></i> Daily Class Thoughts
@@ -166,7 +169,7 @@
 
             {{-- Principal Timetable Substitution Duty Directive --}}
             @if(isset($assignedSubstitutions) && $assignedSubstitutions->count() > 0)
-                <div class="teacher-card p-4 mb-4" style="border: 2px solid #D5AF62; background: linear-gradient(135deg, #FFFDF8 0%, #FEF9EE 100%);">
+                <div class="teacher-card p-4 mb-4" style="border: 2px solid #D5AF62; background: #FFFDF8;">
                     <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap">
                         <div class="d-flex align-items-center">
                             <div class="mr-3 d-flex align-items-center justify-content-center text-white rounded-circle shadow-sm" style="width: 44px; height: 44px; background: #4E0D1B;">
@@ -322,7 +325,7 @@
             @if($isClassTeacher)
             @php $activeThought = Qs::getActiveDailyHomeroomThought(); @endphp
             <!-- Daily Homeroom Thought Quick Desk -->
-            <div class="teacher-card p-4 mb-4" data-lumora-tab="homeroom" style="background: linear-gradient(135deg, #FFFDF8 0%, #FAF6F0 100%); border: 1.5px solid #D5AF62;">
+            <div class="teacher-card p-4 mb-4" data-lumora-tab="homeroom" style="background: #FAF6F0; border: 1.5px solid #D5AF62;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="badge badge-gold-ring px-2 py-1 font-size-xs font-weight-bold" style="background: #10223D; color: #D5AF62;">
                         <i class="icon-stars mr-1"></i> Class Teacher's Daily Thought
@@ -331,10 +334,10 @@
                 </div>
                 <div class="font-size-xs text-muted mb-2">Broadcast to <strong>{{ $classTeacherClass }}</strong> Students & Parents</div>
                 <blockquote class="mb-2 font-italic font-size-xs" style="color: #10223D; border-left: 3px solid #D5AF62; padding-left: 10px; line-height: 1.45;">
-                    "{{ $activeThought['quote'] ?? 'Mistakes are proof that you are trying.' }}"
+                    "{{ $activeThought['quote'] ?? 'Share an inspiring morning note with your homeroom students.' }}"
                 </blockquote>
                 <div class="font-size-xs text-muted font-weight-semibold text-right mb-2">
-                    — {{ $activeThought['quote_author'] ?? 'Mrs. Sarah Davis' }}
+                    — {{ $activeThought['quote_author'] ?? (Auth::user()->name ?: 'Class Teacher') }}
                 </div>
                 <div class="pt-2 border-top d-flex align-items-center justify-content-between">
                     <span class="badge badge-light px-2 py-1 font-size-xs font-weight-bold" style="border: 1px solid #E2E8F0; color: #4A5568;">
@@ -538,6 +541,55 @@
                     <button type="submit" class="btn btn-navy-teacher font-weight-bold px-4">
                         <i class="icon-paperplane mr-1"></i> Publish Assignment to Students
                     </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Request Staff Leave -->
+<div class="modal fade" id="teacherLeaveModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content" style="border-radius: 16px; border: none; overflow: hidden;">
+            <div class="modal-header text-white" style="background: #14243A; border-bottom: 2px solid #D5AF62;">
+                <h5 class="modal-title font-weight-bold">
+                    <i class="icon-calendar mr-2 text-warning"></i> Submit Staff Leave Request
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form method="POST" action="{{ route('teacher.leave_request') }}">
+                @csrf
+                <div class="modal-body p-4" style="background: #FAF6F0;">
+                    <div class="form-group mb-3">
+                        <label class="font-weight-bold font-size-xs text-muted mb-1">Leave Category *</label>
+                        <select name="leave_type" class="form-control" required style="border-radius: 8px;">
+                            <option value="casual">Casual Leave</option>
+                            <option value="medical">Medical Leave</option>
+                            <option value="academic_conference">Academic Conference</option>
+                            <option value="study">Study Leave</option>
+                            <option value="emergency">Emergency Leave</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 form-group mb-3">
+                            <label class="font-weight-bold font-size-xs text-muted mb-1">Start Date *</label>
+                            <input type="date" name="start_date" class="form-control" value="{{ date('Y-m-d') }}" required style="border-radius: 8px;">
+                        </div>
+                        <div class="col-md-6 form-group mb-3">
+                            <label class="font-weight-bold font-size-xs text-muted mb-1">End Date *</label>
+                            <input type="date" name="end_date" class="form-control" value="{{ date('Y-m-d', strtotime('+1 day')) }}" required style="border-radius: 8px;">
+                        </div>
+                    </div>
+                    <div class="form-group mb-0">
+                        <label class="font-weight-bold font-size-xs text-muted mb-1">Reason & Handover Notes *</label>
+                        <textarea name="reason" class="form-control" rows="3" required placeholder="Specify leave reason and lesson coverage notes..." style="border-radius: 8px;"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer p-3" style="background: #FFFFFF; border-top: 1px solid #ECE4D8;">
+                    <button type="button" class="btn btn-outline-secondary font-weight-bold" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-navy-teacher font-weight-bold px-4">Submit Leave Request</button>
                 </div>
             </form>
         </div>

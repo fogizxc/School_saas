@@ -3,23 +3,23 @@
 namespace App\Http\Controllers\SupportTeam;
 
 use App\Helpers\Qs;
+use App\Http\Controllers\Controller;
 use App\Http\Requests\MyClass\ClassCreate;
 use App\Http\Requests\MyClass\ClassUpdate;
+use App\Models\Section;
+use App\Models\StudentRecord;
 use App\Repositories\MyClassRepo;
-use App\Repositories\UserRepo;
-use App\Http\Controllers\Controller;
 
 class MyClassController extends Controller
 {
-    protected $my_class, $user;
+    protected $my_class;
 
-    public function __construct(MyClassRepo $my_class, UserRepo $user)
+    public function __construct(MyClassRepo $my_class)
     {
         $this->middleware('teamSA', ['only' => ['index', 'show']]);
         $this->middleware('school_owner', ['except' => ['index', 'show']]);
 
         $this->my_class = $my_class;
-        $this->user = $user;
     }
 
     public function index()
@@ -72,6 +72,14 @@ class MyClassController extends Controller
         $c = $this->my_class->find($id);
         if (!$c) {
             return back()->with('flash_danger', 'Class not found.');
+        }
+
+        if (StudentRecord::where('my_class_id', $c->id)->where('grad', 0)->exists()) {
+            return back()->with('flash_danger', 'Cannot delete class with active students enrolled. Reassign or graduate students first.');
+        }
+
+        if (Section::where('my_class_id', $c->id)->exists()) {
+            return back()->with('flash_danger', 'Cannot delete class that has active sections. Remove or reassign sections first.');
         }
 
         $c->delete();

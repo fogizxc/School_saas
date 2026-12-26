@@ -1120,7 +1120,7 @@ a:hover {
         font-weight: 800 !important;
     }
 
-    /* 4. Spacious, Unboxed Card Architecture (Unslop 16px Grid) */
+    /* 4. Spacious, Unboxed Card Architecture */
     .card,
     .parent-card,
     .teacher-card,
@@ -2658,71 +2658,71 @@ body.account-manager-portal-theme .parent-portal-nav .nav-link.active i {
    RETRACTED / COLLAPSED STATE (Desktop)
    ========================================================================== */
 /* Expanded State Explicit Defaults */
-body.parent-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
-body.teacher-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
-body.student-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
-body.accountant-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
-body.principal-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
-body.school-owner-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
-body.software-owner-portal-theme:not(.parent-sidebar-retracted) .sidebar-main,
-body.account-manager-portal-theme:not(.parent-sidebar-retracted) .sidebar-main {
+body.parent-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .sidebar-main,
+body.teacher-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .sidebar-main,
+body.student-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .sidebar-main,
+body.accountant-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .sidebar-main,
+body.principal-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .sidebar-main,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .sidebar-main,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .sidebar-main,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .sidebar-main {
     width: 270px !important;
 }
-body.parent-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
-body.teacher-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
-body.student-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
-body.accountant-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
-body.principal-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
-body.school-owner-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
-body.software-owner-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text,
-body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-sidebar-brand-text {
+body.parent-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-sidebar-brand-text,
+body.teacher-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-sidebar-brand-text,
+body.student-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-sidebar-brand-text,
+body.accountant-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-sidebar-brand-text,
+body.principal-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-sidebar-brand-text,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-sidebar-brand-text,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-sidebar-brand-text,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-sidebar-brand-text {
     display: block !important;
     opacity: 1 !important;
 }
-body.parent-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
-body.teacher-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
-body.student-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
-body.accountant-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
-body.principal-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
-body.school-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
-body.software-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span,
-body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link span {
+body.parent-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link span,
+body.teacher-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link span,
+body.student-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link span,
+body.accountant-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link span,
+body.principal-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link span,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link span,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link span,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link span {
     display: inline-block !important;
     opacity: 1 !important;
 }
-body.parent-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
-body.teacher-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
-body.student-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
-body.accountant-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
-body.principal-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
-body.school-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
-body.software-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link,
-body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link {
+body.parent-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link,
+body.teacher-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link,
+body.student-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link,
+body.accountant-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link,
+body.principal-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link {
     justify-content: flex-start !important;
     text-align: left !important;
     padding: 10px 14px !important;
     margin: 4px 12px !important;
 }
-body.parent-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
-body.teacher-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
-body.student-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
-body.accountant-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
-body.principal-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
-body.school-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
-body.software-owner-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i,
-body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-portal-nav .nav-link i {
+body.parent-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link i,
+body.teacher-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link i,
+body.student-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link i,
+body.accountant-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link i,
+body.principal-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link i,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link i,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link i,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-portal-nav .nav-link i {
     margin-right: 12px !important;
     font-size: 18px !important;
     width: 22px !important;
 }
-body.parent-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
-body.teacher-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
-body.student-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
-body.accountant-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
-body.principal-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
-body.school-owner-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
-body.software-owner-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon,
-body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-arrow-icon {
+body.parent-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-toggle-arrow-icon,
+body.teacher-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-toggle-arrow-icon,
+body.student-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-toggle-arrow-icon,
+body.accountant-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-toggle-arrow-icon,
+body.principal-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-toggle-arrow-icon,
+body.school-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-toggle-arrow-icon,
+body.software-owner-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-toggle-arrow-icon,
+body.account-manager-portal-theme:not(.parent-sidebar-retracted):not(.sidebar-xs) .parent-toggle-arrow-icon {
     transform: rotate(0deg) !important;
 }
 
@@ -3290,14 +3290,7 @@ body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-
 
 .timeline-dot.ongoing {
     background: #D5AF62;
-    box-shadow: 0 0 0 3px rgba(213, 175, 98, 0.25);
-    animation: pulseOngoing 2s infinite;
-}
-
-@keyframes pulseOngoing {
-    0% { box-shadow: 0 0 0 0 rgba(213, 175, 98, 0.5); }
-    70% { box-shadow: 0 0 0 6px rgba(213, 175, 98, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(213, 175, 98, 0); }
+    box-shadow: 0 0 0 2px rgba(213, 175, 98, 0.25);
 }
 
 .timeline-dot.upcoming {
@@ -3566,13 +3559,16 @@ body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-
 /* ==========================================================================
    LUMORA TEACHER PORTAL DESIGN SYSTEM (Matches Student & Parent UI Theme)
    ========================================================================== */
-.teacher-portal-wrapper {
+.teacher-portal-wrapper,
+.owner-portal-wrapper,
+.school-owner-subpage-wrapper {
     padding: 6px 4px;
     font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: #10223D;
 }
 
-.teacher-card {
+.teacher-card,
+.owner-card {
     background: #FFFFFF;
     border: 1px solid #ECE4D8;
     border-radius: 18px;
@@ -3580,7 +3576,8 @@ body.account-manager-portal-theme:not(.parent-sidebar-retracted) .parent-toggle-
     transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-.teacher-card:hover {
+.teacher-card:hover,
+.owner-card:hover {
     border-color: rgba(213, 175, 98, 0.45);
     box-shadow: 0 8px 24px rgba(16, 34, 61, 0.08);
 }
@@ -3904,30 +3901,6 @@ body.teacher-portal-theme .sidebar-main {
     border-color: #F3C623 !important;
 }
 
-.instant-filter-pill {
-    background: #FAF6F0;
-    color: #10223D;
-    border: 1.5px solid #ECE4D8;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 12px;
-    padding: 6px 14px;
-    transition: all 0.2s ease;
-    cursor: pointer;
-}
-
-.instant-filter-pill:hover {
-    border-color: #D5AF62;
-    background: #FFFFFF;
-}
-
-.instant-filter-pill.active {
-    background: #10223D !important;
-    color: #FAF6F0 !important;
-    border-color: #D5AF62 !important;
-    box-shadow: 0 2px 8px rgba(16, 34, 61, 0.18) !important;
-}
-
 .ghost-pill-teal {
     background: rgba(20, 184, 166, 0.1);
     color: #0D9488 !important;
@@ -4195,7 +4168,7 @@ body.teacher-portal-theme .sidebar-main {
    REAL-LIFE WORKING EXECUTIVE UTILITIES (Pulsing Dots, Copy Toasts, Instant Pills)
    ========================================================================== */
 
-/* Live Pulsing Status Dot */
+/* Static Institutional Status Indicator Dot */
 .live-pulse-dot {
     display: inline-block;
     width: 8px;
@@ -4208,50 +4181,18 @@ body.teacher-portal-theme .sidebar-main {
 
 .live-pulse-dot.pulse-emerald {
     background: #10B981;
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-    animation: livePulseGreen 1.8s infinite;
 }
 
 .live-pulse-dot.pulse-amber {
     background: #F59E0B;
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
-    animation: livePulseAmber 1.8s infinite;
 }
 
 .live-pulse-dot.pulse-crimson {
     background: #EF4444;
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
-    animation: livePulseRed 1.8s infinite;
 }
 
 .live-pulse-dot.pulse-gold {
     background: #D5AF62;
-    box-shadow: 0 0 0 0 rgba(213, 175, 98, 0.7);
-    animation: livePulseGold 1.8s infinite;
-}
-
-@keyframes livePulseGreen {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-}
-
-@keyframes livePulseAmber {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
-    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
-}
-
-@keyframes livePulseRed {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
-    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-}
-
-@keyframes livePulseGold {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(213, 175, 98, 0.7); }
-    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(213, 175, 98, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(213, 175, 98, 0); }
 }
 
 /* Floating Executive Toast Notification */
@@ -5569,6 +5510,50 @@ body.fixed-chat-active .content {
     border: 1px solid #E9EDEF;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     margin-bottom: 14px;
+}
+
+/* Tabular Numbers & Ledger Typography */
+.font-tabular,
+.font-mono,
+.ledger-amount,
+.table-tabular td,
+.table-tabular th {
+    font-variant-numeric: tabular-nums lining-nums !important;
+}
+.font-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+}
+
+/* Printable Institutional License Tax Docket */
+@media print {
+    body.modal-open > *:not(.modal-backdrop):not(#receiptModal) {
+        display: none !important;
+    }
+    body.modal-open #receiptModal {
+        position: static !important;
+        display: block !important;
+        opacity: 1 !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    body.modal-open #receiptModal .modal-dialog {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    body.modal-open #receiptModal .modal-content {
+        border: none !important;
+        box-shadow: none !important;
+    }
+    body.modal-open #receiptModal .no-print,
+    body.modal-open #receiptModal button {
+        display: none !important;
+    }
+    .modal-backdrop {
+        display: none !important;
+    }
 }
 
 

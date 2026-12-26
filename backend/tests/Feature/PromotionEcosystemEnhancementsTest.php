@@ -51,8 +51,16 @@ class PromotionEcosystemEnhancementsTest extends TestCase
                 'subscription_plan' => 'enterprise',
                 'subscription_status' => 'active',
                 'subscription_expires_at' => now()->addYear(),
+                'current_session' => '2025-2026',
             ]
         );
+        $this->school->update(['current_session' => '2025-2026']);
+        \App\Services\TenantContext::setSchool($this->school);
+        \App\Models\Setting::withoutGlobalScopes()->updateOrCreate(
+            ['school_id' => $this->school->id, 'type' => 'current_session'],
+            ['description' => '2025-2026']
+        );
+        Qs::clearSettingsCache();
 
         $this->principal = User::firstOrCreate(
             ['email' => 'principal_eco@lumora.test'],
@@ -153,7 +161,7 @@ class PromotionEcosystemEnhancementsTest extends TestCase
         );
 
         $this->exam = Exam::firstOrCreate(
-            ['name' => 'Annual Final Exam Eco', 'year' => '2025-2026'],
+            ['name' => 'Annual Final Exam Eco', 'year' => '2025-2026', 'school_id' => $this->school->id],
             [
                 'term' => 3,
                 'is_final' => true,
@@ -377,6 +385,23 @@ class PromotionEcosystemEnhancementsTest extends TestCase
      */
     public function test_student_and_parent_welcome_to_next_grade_transition_kit()
     {
+        Promotion::create([
+            'student_id' => $this->studentUser->id,
+            'from_class' => $this->class1->id,
+            'to_class' => $this->class2->id,
+            'from_section' => $this->secA->id,
+            'to_section' => $this->secB->id,
+            'grad' => 0,
+            'from_session' => '2025-2026',
+            'to_session' => '2026-2027',
+            'status' => 'P',
+            'promotion_type' => 'regular',
+            'promotion_code' => 'PROM-KIT-' . uniqid(),
+            'certificate_issued_at' => now(),
+            'authorized_by' => $this->principal->id,
+            'school_id' => $this->school->id,
+        ]);
+
         Book::create([
             'name' => 'Advanced Calculus & Analytical Geometry',
             'my_class_id' => $this->class2->id,

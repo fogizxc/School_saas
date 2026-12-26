@@ -15,7 +15,7 @@
                         <i class="icon-shield-notice icon-2x mr-3 text-warning"></i>
                         <div>
                             <h6 class="font-weight-bold mb-0 text-dark">Action Required: Change Your Initial Temporary Password</h6>
-                            <p class="mb-0 text-muted font-size-sm">Your account was assigned a temporary password upon initial admission or bulk onboarding. For your security and to unlock all Lumora school portals, please set a strong personal password below.</p>
+                            <p class="mb-0 text-muted font-size-sm">Your account was assigned a temporary password upon initial admission or bulk onboarding. For your security and to access all Lumora school portals, please set a strong personal password below.</p>
                         </div>
                     </div>
                 </div>
@@ -23,9 +23,7 @@
 
             <ul class="nav nav-tabs nav-tabs-highlight">
                 <li class="nav-item"><a href="#change-pass" class="nav-link active" data-toggle="tab">Change Password</a></li>
-                @if(Qs::userIsPTA())
-                    <li class="nav-item"><a href="#edit-profile" class="nav-link" data-toggle="tab"><i class="icon-plus2"></i> Manage Profile</a></li>
-                @endif
+                <li class="nav-item"><a href="#edit-profile" class="nav-link" data-toggle="tab"><i class="icon-plus2"></i> Manage Profile</a></li>
             </ul>
 
             <div class="tab-content">
@@ -65,8 +63,7 @@
                         </div>
                     </div>
                 </div>
-                @if(Qs::userIsPTA())
-                    <div class="tab-pane fade" id="edit-profile">
+                <div class="tab-pane fade" id="edit-profile">
                         <div class="row">
                             <div class="col-md-6">
                                 <form enctype="multipart/form-data" method="post" action="{{ route('my_account.update') }}">
@@ -126,9 +123,9 @@
                                     </div>
 
                                     <div class="form-group row">
-                                        <label for="address" class="col-lg-3 col-form-label font-weight-semibold">Change Photo </label>
+                                        <label for="photo" class="col-lg-3 col-form-label font-weight-semibold">Change Photo </label>
                                         <div class="col-lg-9">
-                                            <input  accept="image/*" type="file" name="photo" class="form-input-styled" data-fouc>
+                                            <input id="photo" accept="image/*" type="file" name="photo" class="form-input-styled" data-fouc>
                                         </div>
                                     </div>
 
@@ -141,7 +138,6 @@
                             </div>
                         </div>
                     </div>
-                @endif
             </div>
         </div>
     </div>

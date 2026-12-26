@@ -11,6 +11,7 @@
     @if(session('flash_success'))
         <div class="alert alert-success alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm" style="background: #E8F5E9; border-color: #4CAF50; color: #1B5E20; border-radius: 12px;">
             <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Success!</span> {{ session('flash_success') }}
+            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Updated:</span> {{ session('flash_success') }}
         </div>
     @endif
 
@@ -29,7 +30,7 @@
             </p>
         </div>
         <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
-            <a href="{{ route('super_admin.schools.create') }}" class="btn btn-navy-teacher font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px;">
+            <a href="{{ route('software_owner.onboard') }}" class="btn btn-navy-teacher font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px;">
                 <i class="icon-plus-circle2 mr-1 text-warning"></i> Onboard School
             </a>
             <a href="{{ route('software_owner.dashboard') }}" class="btn btn-outline-dark font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px; background: #FFFFFF; border: 1.5px solid #ECE4D8; color: #10223D;">
@@ -54,29 +55,6 @@
         </div>
     </div>
 
-    <!-- Friendly Non-Tech Quick Guide Ribbon -->
-    <div class="lumora-user-guide-ribbon mb-4 shadow-sm">
-        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 16px;">
-            <div class="d-flex align-items-center flex-wrap" style="gap: 18px;">
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">1</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;"><strong>Quick Search:</strong> Find any school by name or code</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">2</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;"><strong>Direct Entry:</strong> Click "Enter" to switch into any school workspace</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">3</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;"><strong>License Control:</strong> Suspend or activate institutions anytime</span>
-                </div>
-            </div>
-            <span class="badge badge-light-blue px-3 py-1 font-weight-bold" style="font-size: 11.5px;">
-                <i class="icon-info22 mr-1"></i> Academy Directory Guide
-            </span>
-        </div>
-    </div>
-
     <!-- Filters Toolbar Card (Matches Teacher Card) -->
     <div class="teacher-card p-3 mb-4">
         <form method="GET" class="d-flex flex-wrap align-items-center" style="gap: 10px; margin: 0;">
@@ -94,7 +72,7 @@
 
             <select name="plan" class="form-control" style="width: auto; min-width: 140px; border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 13px; height: 38px; color: #10223D; background: #FFFFFF; font-weight: 500;" onchange="this.form.submit()">
                 <option value="">All Plans</option>
-                @foreach(['starter','growth','premium','mega','ultimate','enterprise'] as $plan)
+                @foreach(['starter','standard','growth','premium','mega','ultimate','enterprise'] as $plan)
                 <option value="{{ $plan }}" {{ request('plan')==$plan?'selected':'' }}>{{ ucfirst($plan) }}</option>
                 @endforeach
             </select>
@@ -208,7 +186,7 @@
                 <i class="icon-office" style="font-size: 48px; display: block; margin-bottom: 16px; color: #D5AF62;"></i>
                 <h5 class="font-weight-bold text-dark mb-1">No organizations match current filters</h5>
                 <p class="text-muted font-size-sm mb-3">Adjust your search parameters or register a new client educational institution.</p>
-                <a href="{{ route('super_admin.schools.create') }}" class="btn btn-navy-teacher font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px;">
+                <a href="{{ route('software_owner.onboard') }}" class="btn btn-navy-teacher font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px;">
                     <i class="icon-plus-circle2 mr-1 text-warning"></i> Onboard New School
                 </a>
             </div>

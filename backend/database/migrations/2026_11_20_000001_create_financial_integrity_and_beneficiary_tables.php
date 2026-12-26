@@ -34,7 +34,7 @@ return new class extends Migration
             Schema::create('beneficiary_transfers', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('subscription_invoice_id')->nullable();
-                $table->unsignedBigInteger('receipt_id')->nullable();
+                $table->unsignedInteger('receipt_id')->nullable();
                 $table->string('gateway_order_id')->nullable()->index();
                 $table->string('beneficiary_type'); // 'software_owner', 'cofounder', 'school'
                 $table->decimal('amount', 12, 2);
@@ -57,8 +57,8 @@ return new class extends Migration
             Schema::create('receipt_reversals', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('school_id');
-                $table->unsignedBigInteger('receipt_id');
-                $table->unsignedBigInteger('reversed_by'); // Bursar or Super Admin user_id
+                $table->unsignedInteger('receipt_id');
+                $table->unsignedInteger('reversed_by'); // Bursar or Super Admin user_id
                 $table->string('reversal_type')->default('full_refund'); // full_refund, partial_adjustment, chargeback, void_correction
                 $table->decimal('original_amount', 12, 2);
                 $table->decimal('refunded_amount', 12, 2);

@@ -10,7 +10,7 @@ class LocationRepo
 {
     public function getStates()
     {
-        return State::all();
+        return State::orderBy('name', 'asc')->get();
     }
 
     public function getAllStates()
@@ -20,12 +20,11 @@ class LocationRepo
 
     public function getAllNationals()
     {
-        return Nationality::orderBy('name', 'asc')->get();
+        return Nationality::orderBy('id', 'asc')->get();
     }
 
     public function getLGAs($state_id)
     {
         return Lga::where('state_id', $state_id)->orderBy('name', 'asc')->get();
     }
-
 }

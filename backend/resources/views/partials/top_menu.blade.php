@@ -1,5 +1,5 @@
 @php
-    $isPortal = Qs::userIsSchoolOwner() || Qs::userIsParent() || Qs::userIsStudent() || Qs::userIsTeacher() || Qs::userIsAccountant() || Qs::userIsPrincipal() || Qs::userIsSoftwareOwner() || Qs::userIsAccountManager();
+    $isPortal = Qs::userIsSchoolOwner() || Qs::userIsParent() || Qs::userIsStudent() || Qs::userIsTeacher() || Qs::userIsAccountant() || Qs::userIsPrincipal() || Qs::userIsSoftwareOwner() || Qs::userIsAccountManager() || Qs::userIsLibrarian();
     $isTeacher = Qs::userIsTeacher();
     $headerIconColor = $isPortal ? '#4E0D1B' : '#FFFFFF';
     $navbarBg = $isPortal ? 'background: #FAF6F0; border-bottom: 1px solid rgba(78, 13, 27, 0.08);' : 'background: #10223D; border-bottom: 1px solid rgba(213, 175, 98, 0.25);';
@@ -8,16 +8,14 @@
 
 <div class="navbar navbar-expand-md {{ $navbarTheme }} lumora-header-navbar position-relative d-flex align-items-center justify-content-between px-3" style="min-height: 70px; height: 70px; {{ $navbarBg }}">
     
-    <!-- 1. EXTREME LEFT: Header Left Zone -->
+    <!-- 1. EXTREME LEFT: Header Left Zone (Universal Sidebar Retract / Extract / Mobile Toggle) -->
     <div class="header-left-zone d-flex align-items-center">
-        @if(!$isPortal)
-            <!-- Desktop Sidebar Toggle Button for Admin/Staff only -->
-            <button type="button" class="btn btn-link p-0 d-none d-md-inline-flex align-items-center justify-content-center" id="parentNavbarToggleBtn" title="Toggle Sidebar (Ctrl+B)" style="width: 38px; height: 38px; border-radius: 8px; transition: all 0.2s; outline: none; text-decoration: none;">
-                <i class="icon-paragraph-justify3" style="font-size: 21px; color: {{ $headerIconColor }};"></i>
-            </button>
-        @endif
+        <!-- Desktop Sidebar Toggle Button (All Portals & Panels) -->
+        <button type="button" class="btn btn-link p-0 d-none d-md-inline-flex align-items-center justify-content-center" id="parentNavbarToggleBtn" title="Toggle Sidebar (Ctrl+B)" style="width: 38px; height: 38px; border-radius: 8px; transition: all 0.2s; outline: none; text-decoration: none; cursor: pointer;">
+            <i class="icon-paragraph-justify3" style="font-size: 21px; color: {{ $headerIconColor }};"></i>
+        </button>
         <!-- Mobile Sidebar Toggle Button -->
-        <button type="button" class="navbar-toggler sidebar-mobile-main-toggle d-md-none p-0 mr-2" style="border: none; outline: none; background: transparent;">
+        <button type="button" class="navbar-toggler sidebar-mobile-main-toggle d-md-none p-0 mr-2" style="border: none; outline: none; background: transparent; cursor: pointer;">
             <i class="icon-paragraph-justify3" style="font-size: 21px; color: {{ $headerIconColor }};"></i>
         </button>
     </div>
@@ -114,6 +112,15 @@
                     <a href="{{ route('account_manager.credentials') }}" class="dropdown-item py-2">
                         <i class="icon-key text-info mr-2"></i> Manage Credentials
                     </a>
+                    <a href="{{ route('account_manager.student_management') }}" class="dropdown-item py-2">
+                        <i class="icon-graduation2 text-primary mr-2"></i> Student Management
+                    </a>
+                    <a href="{{ route('account_manager.id_cards') }}" class="dropdown-item py-2">
+                        <i class="icon-vcard text-warning mr-2"></i> ID Card Studio
+                    </a>
+                    <a href="{{ route('account_manager.nursery_intake') }}" class="dropdown-item py-2">
+                        <i class="icon-user-plus text-success mr-2"></i> Nursery Intake
+                    </a>
                     <a href="{{ route('account_manager.audit_log') }}" class="dropdown-item py-2">
                         <i class="icon-history text-muted mr-2"></i> Operations Log
                     </a>
@@ -123,6 +130,8 @@
                     </a>
                     <a href="{{ route('students.create') }}" class="dropdown-item py-2">
                         <i class="icon-user-plus text-primary mr-2"></i> Admit Student
+                    <a href="{{ route('owner.classes') }}" class="dropdown-item py-2">
+                        <i class="icon-books text-primary mr-2"></i> Classes &amp; Capacity
                     </a>
                     <a href="{{ route('owner.finances') }}" class="dropdown-item py-2">
                         <i class="icon-cash text-muted mr-2"></i> Financial Health
@@ -142,6 +151,13 @@
                     </a>
                     <a href="{{ route('principal.approvals') }}" class="dropdown-item py-2">
                         <i class="icon-checkbox-checked text-success mr-2"></i> Approvals Desk
+                    </a>
+                @elseif(Qs::userIsLibrarian())
+                    <a href="{{ route('librarian.dashboard') }}" class="dropdown-item py-2">
+                        <i class="icon-books text-info mr-2"></i> Librarian Desk
+                    </a>
+                    <a href="{{ route('librarian.books') }}" class="dropdown-item py-2">
+                        <i class="icon-library2 text-primary mr-2"></i> Book Inventory
                     </a>
                 @else
                     <a href="{{ route('users.show', Qs::hash(Auth::user()->id)) }}" class="dropdown-item py-2">

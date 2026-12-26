@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\FeeAuditLog;
 use App\Models\MyClass;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\Receipt;
 use App\Models\StudentRecord;
-use App\Models\WhatsAppNotification;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Http;
@@ -54,11 +52,14 @@ class AccountantPanelTest extends TestCase
         }
         $this->student->update(['school_id' => 1]);
 
-        $classType = \App\Models\ClassType::firstOrCreate(['name' => 'Secondary', 'code' => 'SEC']);
-        $this->myClass = MyClass::first() ?: MyClass::create(['name' => 'Class 1', 'class_type_id' => $classType->id]);
-        $section = \App\Models\Section::first() ?: \App\Models\Section::create(['name' => 'A', 'my_class_id' => $this->myClass->id, 'active' => 1]);
+        $sr = StudentRecord::withoutGlobalScopes()->where('user_id', $this->student->id)->where('school_id', 1)->first();
+        $classType = \App\Models\ClassType::withoutGlobalScopes()->firstOrCreate(['name' => 'Secondary', 'code' => 'SEC']);
+        $this->myClass = ($sr && $sr->my_class_id)
+            ? (MyClass::withoutGlobalScopes()->find($sr->my_class_id) ?: MyClass::withoutGlobalScopes()->where('school_id', 1)->first())
+            : (MyClass::withoutGlobalScopes()->where('school_id', 1)->first() ?: MyClass::create(['name' => 'Class 1', 'class_type_id' => $classType->id, 'school_id' => 1]));
+        $section = \App\Models\Section::withoutGlobalScopes()->where('my_class_id', $this->myClass->id)->first()
+            ?: \App\Models\Section::create(['name' => 'A', 'my_class_id' => $this->myClass->id, 'active' => 1, 'school_id' => 1]);
 
-        $sr = StudentRecord::where('user_id', $this->student->id)->first();
         if (!$sr) {
             StudentRecord::create([
                 'user_id' => $this->student->id,
@@ -75,10 +76,10 @@ class AccountantPanelTest extends TestCase
     {
         $response = $this->actingAs($this->accountant)->get(route('accountant.dashboard'));
         $response->assertStatus(200);
-        $response->assertSee('Financial Desk & Bursar Portal', false);
+        $response->assertSee('Accounts &amp; Fee Collection Register', false);
         $response->assertSee('Daily Till Register');
         $response->assertSee('Counter Cashier');
-        $response->assertSee("Bursar's Daily Fiscal Thought", false);
+        $response->assertSee('Accounts Daily Note', false);
         $response->assertSee('Revenue Summary');
         $response->assertSee('Recent Receipts');
         $response->assertSee('Fiscal Tasks & Deadlines', false);
@@ -181,7 +182,7 @@ class AccountantPanelTest extends TestCase
         $response->assertSee('Physical Cash in Till');
         $response->assertSee('POS Card Settlements');
         $response->assertSee('Bank Transfers & Online', false);
-        $response->assertSee('Cashier / Bursar Officer');
+        $response->assertSee('Accountant');
     }
 
     public function testAuditTrailPageLoads()
@@ -237,6 +238,16 @@ class AccountantPanelTest extends TestCase
     public function testStudentOfflineSlipCreatedInDatabaseAndAppearsInAccountantQueue()
     {
         $studentUser = $this->student;
+        $sr = StudentRecord::withoutGlobalScopes()->where('user_id', $studentUser->id)->first();
+        Payment::create([
+            'title'       => 'Term Tuition Fee',
+            'amount'      => 500.00,
+            'my_class_id' => $sr ? $sr->my_class_id : $this->myClass->id,
+            'year'        => \App\Helpers\Qs::getCurrentSession(),
+            'school_id'   => $sr?->school_id ?: 1,
+            'ref_no'      => 'PAY-ST-OFFLINE-' . uniqid(),
+        ]);
+
         $response = $this->actingAs($studentUser)->post(route('student.fees.submit_offline'), [
             'amount' => 250.00,
             'bank_name' => 'Campus Bursar Deposit',
@@ -346,4 +357,3 @@ class AccountantPanelTest extends TestCase
         ]);
     }
 }
-

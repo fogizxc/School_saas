@@ -14,7 +14,7 @@
     </div>
     <div>
         <button onclick="window.print()" class="btn btn-sm" style="border-radius: 4px; padding: 6px 16px; border: none; font-weight: 700; background: #D5AF62; color: #10223D; cursor: pointer;">
-            🖨️ Print / Save as PDF
+            Print / Save as PDF
         </button>
     </div>
 </div>

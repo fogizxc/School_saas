@@ -16,6 +16,15 @@ class TenantContext
     protected static $cachedSchool = null;
     protected static $cachedSchoolId = null;
 
+    public static function syncSchoolTimezone(?School $school = null): void
+    {
+        $tz = $school ? ($school->timezone ?: 'Asia/Kolkata') : config('app.timezone', 'UTC');
+        if ($tz && @in_array($tz, \DateTimeZone::listIdentifiers())) {
+            date_default_timezone_set($tz);
+            config(['app.timezone' => $tz]);
+        }
+    }
+
     public static function clearCachedSchool(): void
     {
         self::$cachedSchool = null;
@@ -36,8 +45,20 @@ class TenantContext
             return true;
         }
 
+        if (self::$overrideSchoolId !== null) {
+            return false;
+        }
+
+        if (request() && request()->header('X-School-ID')) {
+            return false;
+        }
+
+        if (Session::isStarted() && Session::has(self::SESSION_KEY)) {
+            return false;
+        }
+
         $user = self::getActiveUser();
-        return $user && in_array($user->user_type, ['super_admin', 'software_owner']) && self::$overrideSchoolId === null;
+        return $user && in_array($user->user_type, ['super_admin', 'software_owner']);
     }
 
     public static function runAsPlatform(callable $callback)
@@ -69,6 +90,9 @@ class TenantContext
 
         self::$cachedSchoolId = $id;
         self::$cachedSchool = School::find($id);
+        if (self::$cachedSchool) {
+            self::syncSchoolTimezone(self::$cachedSchool);
+        }
         return self::$cachedSchool;
     }
 

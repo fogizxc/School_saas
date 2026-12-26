@@ -47,7 +47,7 @@
         }
 
         .rc-header {
-            background: linear-gradient(135deg, var(--rc-navy) 0%, #1A365D 100%);
+            background: var(--rc-navy);
             color: #ffffff;
             padding: 24px 30px;
             border-bottom: 3px solid var(--rc-gold);

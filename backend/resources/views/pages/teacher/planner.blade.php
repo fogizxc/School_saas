@@ -33,7 +33,7 @@
                     </div>
                     <div>
                         <h6 class="font-weight-bold mb-0" style="color: #4E0D1B;">Curriculum Pacing Inspection & Principal's Sign-Off</h6>
-                        <span class="text-muted font-size-xs">Moderated by Dr. Arthur Vance (Head of School) • Term 1 Syllabus Benchmarks</span>
+                        <span class="text-muted font-size-xs">Moderated by {{ Qs::getSetting('principal_name') ?: 'Head of School' }} (Principal) • Syllabus Benchmarks</span>
                     </div>
                 </div>
                 <span class="badge badge-light border text-dark font-weight-bold px-3 py-1 font-size-xs">

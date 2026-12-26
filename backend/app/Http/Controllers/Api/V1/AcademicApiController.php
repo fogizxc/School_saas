@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\ClassType;
 use App\Models\Exam;
 use App\Models\Grade;
 use App\Models\MyClass;
 use App\Models\Section;
+use App\Models\State;
 use App\Models\Subject;
+use App\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -34,6 +37,20 @@ class AcademicApiController extends Controller
         })->only(['storeSubject']);
     }
 
+    protected function validateJson(Request $request, array $rules): ?JsonResponse
+    {
+        $validator = Validator::make($request->all(), $rules);
+        if (!$validator->fails()) {
+            return null;
+        }
+
+        return response()->json([
+            'ok'      => false,
+            'message' => 'Validation error',
+            'errors'  => $validator->errors(),
+        ], 422);
+    }
+
     /**
      * GET /api/v1/academic/classes
      */
@@ -51,17 +68,11 @@ class AcademicApiController extends Controller
      */
     public function storeClass(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
+        if ($error = $this->validateJson($request, [
             'name'          => 'required|string|max:100',
             'class_type_id' => 'required|exists:class_types,id',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $error;
         }
 
         $data = $request->only(['name', 'class_type_id']);
@@ -80,15 +91,13 @@ class AcademicApiController extends Controller
      */
     public function sections(Request $request): JsonResponse
     {
-        $classId = $request->input('class_id');
-        $query = Section::with('my_class');
-        if ($classId) {
-            $query->where('my_class_id', $classId);
-        }
+        $sections = Section::with('my_class')
+            ->when($request->input('class_id'), fn($q, $cid) => $q->where('my_class_id', $cid))
+            ->get();
 
         return response()->json([
             'ok'   => true,
-            'data' => $query->get(),
+            'data' => $sections,
         ]);
     }
 
@@ -97,15 +106,13 @@ class AcademicApiController extends Controller
      */
     public function subjects(Request $request): JsonResponse
     {
-        $classId = $request->input('class_id');
-        $query = Subject::with(['my_class', 'teacher']);
-        if ($classId) {
-            $query->where('my_class_id', $classId);
-        }
+        $subjects = Subject::with(['my_class', 'teacher'])
+            ->when($request->input('class_id'), fn($q, $cid) => $q->where('my_class_id', $cid))
+            ->get();
 
         return response()->json([
             'ok'   => true,
-            'data' => $query->get(),
+            'data' => $subjects,
         ]);
     }
 
@@ -114,23 +121,21 @@ class AcademicApiController extends Controller
      */
     public function storeSubject(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
+        if ($error = $this->validateJson($request, [
             'name'        => 'required|string|max:100',
             'slug'        => 'nullable|string|max:50',
             'my_class_id' => 'required|exists:my_classes,id',
             'teacher_id'  => 'nullable|exists:users,id',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Validation error',
-                'errors'  => $validator->errors(),
-            ], 422);
+        ])) {
+            return $error;
         }
 
         $user = $request->user();
         MyClass::where('id', $request->my_class_id)->where('school_id', $user->school_id)->firstOrFail();
+
+        if ($request->filled('teacher_id')) {
+            User::where('id', $request->teacher_id)->where('school_id', $user->school_id)->firstOrFail();
+        }
 
         $data = $request->only(['name', 'slug', 'my_class_id', 'teacher_id']);
         $data['school_id'] = $user->school_id;
@@ -164,6 +169,28 @@ class AcademicApiController extends Controller
         return response()->json([
             'ok'   => true,
             'data' => $grades,
+        ]);
+    }
+
+    /**
+     * GET /api/v1/academic/class-types
+     */
+    public function classTypes(): JsonResponse
+    {
+        return response()->json([
+            'ok'   => true,
+            'data' => ClassType::orderBy('id')->get(['id', 'name', 'code']),
+        ]);
+    }
+
+    /**
+     * GET /api/v1/academic/states
+     */
+    public function states(): JsonResponse
+    {
+        return response()->json([
+            'ok'   => true,
+            'data' => State::orderBy('name')->get(['id', 'name']),
         ]);
     }
 }

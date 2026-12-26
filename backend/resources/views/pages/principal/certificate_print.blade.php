@@ -91,12 +91,12 @@
                             {{ Qs::getSetting('system_name') ?: 'Lumora Academy of Excellence' }}
                         </h2>
                         <span class="text-muted font-size-xs font-weight-semibold" style="letter-spacing: 1px;">
-                            Lumora Academy of Excellence &bull; OFFICE OF THE HEAD OF SCHOOL & REGISTRAR &bull; ACCREDITED INTERNATIONAL COHORT
+                            OFFICE OF THE PRINCIPAL &amp; REGISTRAR &bull; ACCREDITED INSTITUTION
                         </span>
                     </div>
                 </div>
                 <div class="font-size-xs text-muted">
-                    {{ Qs::getSetting('address') ?: '142 Heritage Boulevard, Academic District' }} &bull; Tel: {{ Qs::getSetting('phone') ?: '+1 (555) 382-9900' }} &bull; {{ Qs::getSetting('system_email') ?: 'registrar@lumora.edu' }}
+                    {{ Qs::getSetting('address') ?: '' }} @if(Qs::getSetting('phone')) &bull; Tel: {{ Qs::getSetting('phone') }} @endif @if(Qs::getSetting('system_email')) &bull; {{ Qs::getSetting('system_email') }} @endif
                     @if(Qs::getSchoolWebsite())
                         &bull; {{ Qs::getSchoolWebsite() }}
                     @endif
@@ -170,12 +170,14 @@
                         <div>
                             <div class="font-weight-bold text-dark font-size-xs text-uppercase">Cryptographic Verification</div>
                             <div class="font-mono font-size-xs text-muted" style="letter-spacing: 1px;">{{ $cert->verification_code }}</div>
+                            <img src="{{ \App\Helpers\BarcodeSvg::toDataUri($cert->verification_code) }}" alt="Certificate Verification Barcode" style="max-width: 210px; height: 42px; display: block; margin-top: 6px; margin-bottom: 4px;">
                             <span class="badge badge-light border text-success font-size-xs font-weight-bold mt-1">TAMPER-PROOF DIGITALLY SEALED</span>
                         </div>
                     </div>
                 </div>
 
                 {{-- Principal Signature --}}
+                @php $principalSigner = Qs::getSetting('principal_name') ?: 'Principal'; @endphp
                 <div class="col-6 text-right">
                     <div class="d-inline-block text-center">
                         @if(Qs::getSchoolPrincipalSignatureUrl())
@@ -184,12 +186,12 @@
                             </div>
                         @else
                             <div style="font-family: 'Brush Script MT', 'Dancing Script', cursive; font-size: 26px; color: #4E0D1B; transform: rotate(-3deg);">
-                                Dr. Arthur Vance
+                                {{ $principalSigner }}
                             </div>
                         @endif
                         <div style="width: 190px; border-top: 1.5px solid #10223D; margin-top: 4px; margin-bottom: 4px;"></div>
-                        <div class="font-weight-bold font-size-xs text-dark text-uppercase">Dr. Arthur Vance, Ed.D</div>
-                        <div class="font-size-xs text-muted">Head of School & Principal &bull; Lumora Academy</div>
+                        <div class="font-weight-bold font-size-xs text-dark text-uppercase">{{ $principalSigner }}</div>
+                        <div class="font-size-xs text-muted">Head of School &amp; Principal &bull; {{ Qs::getSetting('system_name') ?: config('app.name', 'School') }}</div>
                     </div>
                 </div>
             </div>

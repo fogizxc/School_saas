@@ -14,7 +14,7 @@
                 <span class="badge badge-light mr-1" style="color: #4E0D1B; background: #FAF6F0; border: 1px solid rgba(78, 13, 27, 0.1); font-size: 11.5px; font-weight: 600;">
                     <i class="icon-calendar mr-1"></i> {{ date('l, M j, Y') }}
                 </span>
-                Immutable Forensic Telemetry &bull; 
+                Immutable Forensic Telemetry &bull;
                 <span class="badge badge-gold-ring ml-1" style="font-size: 11px;">Cross-Organization Audit Trail</span>
             </p>
         </div>
@@ -33,29 +33,6 @@
                 <div class="font-weight-bold text-dark font-size-sm">Multi-Tenant Forensic Security Audit Trail</div>
                 <div class="font-size-xs text-muted">Complete forensic record of user provisioning, password overrides, account deactivations, and credential overrides across all client school organizations.</div>
             </div>
-        </div>
-    </div>
-
-    <!-- Friendly Non-Tech Quick Guide Ribbon -->
-    <div class="lumora-user-guide-ribbon mb-4 shadow-sm">
-        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 16px;">
-            <div class="d-flex align-items-center flex-wrap" style="gap: 18px;">
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">1</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Filter by specific event type (e.g. Password Reset)</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">2</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Isolate activity to a specific school or platform-wide</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">3</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Click user emails below to copy them instantly to clipboard</span>
-                </div>
-            </div>
-            <span class="badge badge-light-blue px-3 py-1 font-weight-bold" style="font-size: 11.5px;">
-                <i class="icon-info22 mr-1"></i> Audit Guide
-            </span>
         </div>
     </div>
 

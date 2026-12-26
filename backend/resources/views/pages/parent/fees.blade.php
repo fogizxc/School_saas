@@ -27,7 +27,7 @@
                 @foreach($children as $ch)
                     @php
                         $isActive = ($selectedChild && $selectedChild->id == $ch->id);
-                        $childPhoto = ($ch && $ch->user && $ch->user->photo) ? $ch->user->photo : asset('assets/images/student-leo.jpg');
+                        $childPhoto = ($ch && $ch->user && $ch->user->photo) ? $ch->user->photo : Qs::getDefaultUserImage();
                     @endphp
                     <a href="{{ route('parent.fees', ['child' => $ch->id]) }}" 
                        class="parent-child-pill {{ $isActive ? 'active' : 'inactive' }}"
@@ -35,7 +35,7 @@
                         @if($isActive)
                             <div class="parent-child-check-badge"><i class="icon-checkmark3" style="font-size: 9px;"></i></div>
                         @endif
-                        <img src="{{ $childPhoto }}" class="rounded-circle mr-2" style="width: 28px; height: 28px; object-fit: cover;" onerror="this.onerror=null;this.src='{{ asset('assets/images/student-leo.jpg') }}';">
+                        <img src="{{ $childPhoto }}" class="rounded-circle mr-2" style="width: 28px; height: 28px; object-fit: cover;" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                         <span style="font-size: 12.5px; font-weight: 700;">{{ $ch->user->name }}</span>
                     </a>
                 @endforeach
@@ -57,10 +57,10 @@
         <div class="parent-card p-4 text-center h-100 d-flex flex-column justify-content-between" style="border-radius: 14px;">
             <div>
                 <div style="color: #6B7280; font-size: 12px; font-weight: 600; text-transform: uppercase;">Total Annual Schedule</div>
-                <div class="font-weight-bold mt-1" style="color: #10223D; font-size: 32px;">${{ number_format($totalFee) }}</div>
+                <div class="font-weight-bold mt-1" style="color: #10223D; font-size: 32px;">₹{{ number_format($totalFee) }}</div>
             </div>
             <div class="mt-2">
-                <span class="badge badge-light border px-2 py-1 font-size-xs">Session 2026-2027 &bull; 4 Installments</span>
+                <span class="badge badge-light border px-2 py-1 font-size-xs">Session {{ Qs::getSetting('current_session') ?? (date('Y') . '-' . (date('Y') + 1)) }} &bull; {{ $wholeYearSchedule->count() }} Installments</span>
             </div>
         </div>
     </div>
@@ -68,7 +68,7 @@
         <div class="parent-card p-4 text-center h-100 d-flex flex-column justify-content-between" style="border-radius: 14px;">
             <div>
                 <div style="color: #6B7280; font-size: 12px; font-weight: 600; text-transform: uppercase;">Total Paid to Date</div>
-                <div class="font-weight-bold mt-1 text-success" style="font-size: 32px;">${{ number_format($totalPaid) }}</div>
+                <div class="font-weight-bold mt-1 text-success" style="font-size: 32px;">₹{{ number_format($totalPaid) }}</div>
             </div>
             <div class="mt-2">
                 <span class="badge badge-success px-2 py-1 font-size-xs"><i class="icon-shield-check mr-1"></i> Verified Credits</span>
@@ -86,7 +86,7 @@
                     Outstanding Balance Due
                 </div>
                 <div class="font-weight-bold mt-1" style="color: {{ $totalPending > 0 ? '#4E0D1B' : '#10B981' }}; font-size: 32px;">
-                    ${{ number_format($totalPending) }}
+                    ₹{{ number_format($totalPending) }}
                 </div>
             </div>
             <div class="mt-2">
@@ -123,7 +123,7 @@
                         @if($examHallTicket['is_cleared'])
                             Admit Card Docket #<strong>{{ $examHallTicket['admit_card_no'] }}</strong> &bull; Cleared & Authorized for {{ $examHallTicket['exam_term'] }} by {{ $examHallTicket['verified_by'] }}.
                         @else
-                            Outstanding tuition balance of <strong>${{ number_format($totalPending, 2) }}</strong>. Please complete payment or submit offline slip to release candidate Hall Ticket.
+                            Outstanding tuition balance of <strong>₹{{ number_format($totalPending, 2) }}</strong>. Please complete payment or submit offline slip to release candidate Hall Ticket.
                         @endif
                     </div>
                 </div>
@@ -188,7 +188,7 @@
                                 </span>
                             </td>
                             <td class="text-right font-weight-bold font-size-xs" style="color: #DC2626;">
-                                ${{ number_format($df->fine_amount, 2) }}
+                                ₹{{ number_format($df->fine_amount, 2) }}
                             </td>
                             <td class="text-center">
                                 @if($df->fine_status === 'paid')
@@ -213,17 +213,19 @@
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center">
             <div class="mb-3 mb-md-0">
                 <h5 class="font-weight-bold mb-1" style="color: #10223D;">
-                    <i class="icon-credit-card mr-2" style="color: #4E0D1B;"></i> Settle Outstanding Term Balance (${{ number_format($totalPending) }})
+                    <i class="icon-credit-card mr-2" style="color: #4E0D1B;"></i> Settle Outstanding Term Balance (₹{{ number_format($totalPending) }})
                 </h5>
                 <p class="text-muted mb-0 font-size-sm">Choose instant digital checkout (Credit/Debit Cards, UPI, NetBanking) or submit an offline bank wire slip.</p>
             </div>
             <div class="d-flex flex-wrap" style="gap: 10px;">
-                <button type="button" class="btn font-weight-bold shadow-sm text-white" style="background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%); border-radius: 8px; padding: 10px 18px;" data-toggle="modal" data-target="#instantUpiQrModal">
-                    <i class="icon-qrcode mr-1 text-warning"></i> ⚡ Instant UPI / BharatQR
+                <button type="button" class="btn font-weight-bold shadow-sm text-white" style="background: #0369A1; border-radius: 8px; padding: 10px 18px;" data-toggle="modal" data-target="#instantUpiQrModal">
+                    <i class="icon-qrcode mr-1 text-warning"></i> Instant UPI / BharatQR
                 </button>
-                <a href="{{ route('gateway.checkout', $activePrId ?? 1) }}" class="btn font-weight-bold shadow-sm" style="background: #10223D; color: #FFFFFF; border-radius: 8px; padding: 10px 20px;">
-                    <i class="icon-shield-check mr-1 text-warning"></i> Pay ${{ number_format($totalPending) }} Online
-                </a>
+                @if(!empty($activePrId))
+                    <a href="{{ route('gateway.checkout', $activePrId) }}" class="btn font-weight-bold shadow-sm" style="background: #10223D; color: #FFFFFF; border-radius: 8px; padding: 10px 20px;">
+                        <i class="icon-shield-check mr-1 text-warning"></i> Pay ₹{{ number_format($totalPending) }} Online
+                    </a>
+                @endif
                 <button type="button" class="btn font-weight-bold shadow-sm" style="background: #4E0D1B; color: #FFFFFF; border-radius: 8px; padding: 10px 20px;" data-toggle="modal" data-target="#offlineFeeModal">
                     <i class="icon-upload mr-1"></i> Submit Wire / Slip
                 </button>
@@ -299,18 +301,18 @@
                                 <td>
                                     <div class="font-size-xs text-muted" style="max-width: 260px;">
                                         @foreach($inst['heads'] as $h)
-                                            <span class="d-inline-block mr-2">&bull; {{ $h['name'] }} (${{ number_format($h['amount']) }})</span>
+                                            <span class="d-inline-block mr-2">&bull; {{ $h['name'] }} (₹{{ number_format($h['amount']) }})</span>
                                         @endforeach
                                     </div>
                                 </td>
                                 <td class="text-right font-weight-bold" style="color: #10223D; font-size: 14.5px;">
-                                    ${{ number_format($inst['amount']) }}
+                                    ₹{{ number_format($inst['amount']) }}
                                 </td>
                                 <td class="text-right text-success font-weight-bold" style="font-size: 14.5px;">
-                                    ${{ number_format($inst['paid']) }}
+                                    ₹{{ number_format($inst['paid']) }}
                                 </td>
                                 <td class="text-right font-weight-bold" style="font-size: 14.5px; color: {{ $inst['balance'] > 0 ? '#4E0D1B' : '#10B981' }};">
-                                    ${{ number_format($inst['balance']) }}
+                                    ₹{{ number_format($inst['balance']) }}
                                 </td>
                                 <td class="text-center">
                                     @if($isFuture)
@@ -351,10 +353,10 @@
                                 <td class="font-weight-bold" style="color: #10223D;">{{ $head['name'] }}</td>
                                 <td>{{ $head['term'] }}</td>
                                 <td class="text-muted font-size-xs">Core Institutional Instruction</td>
-                                <td class="text-right font-weight-semibold">${{ number_format($head['amount']) }}</td>
-                                <td class="text-right text-success font-weight-semibold">${{ number_format($head['paid']) }}</td>
+                                <td class="text-right font-weight-semibold">₹{{ number_format($head['amount']) }}</td>
+                                <td class="text-right text-success font-weight-semibold">₹{{ number_format($head['paid']) }}</td>
                                 <td class="text-right font-weight-bold" style="color: {{ $head['balance'] > 0 ? '#4E0D1B' : '#6B7280' }};">
-                                    ${{ number_format($head['balance']) }}
+                                    ₹{{ number_format($head['balance']) }}
                                 </td>
                                 <td class="text-center">
                                     @if($head['status'] === 'Paid')
@@ -375,9 +377,9 @@
                         <td colspan="3" class="text-right text-uppercase" style="color: #10223D;">
                             Whole Year Session Total (All 4 Installments):
                         </td>
-                        <td class="text-right font-weight-bold" style="color: #10223D; font-size: 15px;">$8,300</td>
-                        <td class="text-right text-success font-weight-bold" style="font-size: 15px;">${{ number_format($totalPaid) }}</td>
-                        <td class="text-right font-weight-bold" style="color: #4E0D1B; font-size: 15px;">${{ number_format($totalPending) }}</td>
+                        <td class="text-right font-weight-bold" style="color: #10223D; font-size: 15px;">₹{{ number_format(($totalPaid ?? 0) + ($totalPending ?? 0)) }}</td>
+                        <td class="text-right text-success font-weight-bold" style="font-size: 15px;">₹{{ number_format($totalPaid) }}</td>
+                        <td class="text-right font-weight-bold" style="color: #4E0D1B; font-size: 15px;">₹{{ number_format($totalPending) }}</td>
                         <td class="text-center" colspan="2">
                             <span class="badge badge-dark px-2 py-1 font-size-xs" style="background: #10223D;">Bursar Authorized Plan</span>
                         </td>
@@ -407,7 +409,7 @@
                         <th style="color: #FFFFFF !important; background: #10223D !important;">Receipt Reference</th>
                         <th style="color: #FFFFFF !important; background: #10223D !important;">Date Settled</th>
                         <th style="color: #FFFFFF !important; background: #10223D !important;">Payment Channel</th>
-                        <th style="color: #FFFFFF !important; background: #10223D !important;" class="text-right">Amount ($)</th>
+                        <th style="color: #FFFFFF !important; background: #10223D !important;" class="text-right">Amount (₹)</th>
                         <th style="color: #FFFFFF !important; background: #10223D !important;" class="text-center">Audit Status</th>
                         <th style="color: #FFFFFF !important; background: #10223D !important;" class="text-center">Official Voucher</th>
                     </tr>
@@ -420,7 +422,7 @@
                             </td>
                             <td>{{ $pay['date'] }}</td>
                             <td>{{ $pay['method'] }}</td>
-                            <td class="text-right font-weight-bold text-success" style="font-size: 14.5px;">${{ number_format($pay['amount']) }}</td>
+                            <td class="text-right font-weight-bold text-success" style="font-size: 14.5px;">₹{{ number_format($pay['amount']) }}</td>
                             <td class="text-center">
                                 <span class="badge badge-success px-2 py-1 font-size-xs font-weight-bold">{{ $pay['status'] }}</span>
                             </td>
@@ -450,7 +452,7 @@
     <div class="modal-dialog modal-fullscreen modal-dialog-scrollable" role="document" style="max-width: 96vw !important; width: 96vw !important; height: 95vh !important; margin: 2.5vh auto !important;">
         <div class="modal-content professional-admit-card-modal" style="height: 95vh !important; max-height: 95vh !important; display: flex !important; flex-direction: column !important; border-radius: 14px !important; overflow: hidden !important; border: 2px solid #D5AF62 !important; box-shadow: 0 25px 80px rgba(0,0,0,0.5) !important; background: #F3EFEA !important;">
             {{-- Modal Header --}}
-            <div class="modal-header p-3 px-4 d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #10223D 0%, #1A345C 100%); color: #FFFFFF; border-bottom: 3px solid #D5AF62;">
+            <div class="modal-header p-3 px-4 d-flex justify-content-between align-items-center" style="background: #10223D; color: #FFFFFF; border-bottom: 3px solid #D5AF62;">
                 <div class="d-flex align-items-center">
                     <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 48px; height: 48px; background: #D5AF62; color: #10223D; font-size: 24px;">
                         <i class="icon-certificate"></i>
@@ -525,9 +527,9 @@
                         <div class="row align-items-center mb-4 p-3 rounded" style="background: #FAF6F0; border: 1.5px solid #10223D;">
                             <div class="col-md-3 text-center mb-3 mb-md-0">
                                 @php
-                                    $studPhoto = ($selectedChild && $selectedChild->user && $selectedChild->user->photo) ? $selectedChild->user->photo : asset('assets/images/student-leo.jpg');
+                                    $studPhoto = ($selectedChild && $selectedChild->user && $selectedChild->user->photo) ? $selectedChild->user->photo : Qs::getDefaultUserImage();
                                 @endphp
-                                <img src="{{ $studPhoto }}" class="rounded shadow-sm" style="width: 110px; height: 125px; object-fit: cover; border: 3px solid #D5AF62;" onerror="this.onerror=null;this.src='{{ asset('assets/images/student-leo.jpg') }}';">
+                                <img src="{{ $studPhoto }}" class="rounded shadow-sm" style="width: 110px; height: 125px; object-fit: cover; border: 3px solid #D5AF62;" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                                 <div class="font-size-xs text-muted mt-1 font-weight-bold">PASSPORT BIO-ID</div>
                             </div>
                             <div class="col-md-9">
@@ -681,14 +683,14 @@
                 <p class="text-muted font-size-sm mx-auto mb-4" style="max-width: 420px; line-height: 1.5;">
                     An official examination admit card has not yet been authorized for <strong>{{ $selectedChild->user->name ?? 'Student' }}</strong>.
                     <br><br>
-                    <strong>Outstanding Balance:</strong> <span class="font-weight-bold" style="color: #4E0D1B;">${{ number_format($totalPending, 2) }}</span>
+                    <strong>Outstanding Balance:</strong> <span class="font-weight-bold" style="color: #4E0D1B;">₹{{ number_format($totalPending, 2) }}</span>
                     <br>
                     Per school bursary regulations, examination hall tickets are released automatically once outstanding term assessments and fees are cleared.
                 </p>
                 <div class="d-flex justify-content-center flex-wrap" style="gap: 10px;">
                     @if($totalPending > 0)
                         <button type="button" class="btn font-weight-bold px-4 py-2 text-white shadow-sm" style="background: #4E0D1B; border-radius: 8px;" onclick="$('#noAdmitCardModal').modal('hide'); handleBalanceDueClick();">
-                            <i class="icon-credit-card mr-1 text-warning"></i> Settle ${{ number_format($totalPending) }} Balance
+                            <i class="icon-credit-card mr-1 text-warning"></i> Settle ₹{{ number_format($totalPending) }} Balance
                         </button>
                     @endif
                     <button type="button" class="btn btn-outline-dark font-weight-bold px-4 py-2" data-dismiss="modal" style="border-radius: 8px;">
@@ -713,23 +715,30 @@
             <div class="modal-body p-4" style="background: #FAF6F0;">
                 <div class="p-3 rounded mb-4 text-center" style="background: #FFFFFF; border: 1.5px solid #D5AF62;">
                     <div style="font-size: 11.5px; font-weight: 700; color: #6B7280; text-transform: uppercase;">Total Balance Due For {{ $selectedChild->user->name ?? 'Student' }}</div>
-                    <div class="font-weight-bold mt-1" style="font-size: 34px; color: #4E0D1B;">${{ number_format($totalPending, 2) }}</div>
+                    <div class="font-weight-bold mt-1" style="font-size: 34px; color: #4E0D1B;">₹{{ number_format($totalPending, 2) }}</div>
                     <span class="badge badge-danger px-2 py-0 font-size-xs">Installment 2 Outstanding</span>
                 </div>
 
                 <h6 class="font-weight-bold text-dark mb-2 font-size-sm">Choose Payment Method:</h6>
                 
                 {{-- Option 1: Instant Gateway Checkout --}}
-                <a href="{{ route('gateway.checkout', $activePrId ?? 1) }}" class="d-flex align-items-center p-3 mb-3 rounded shadow-sm text-decoration-none" style="background: #FFFFFF; border: 1.5px solid #10223D; transition: all 0.2s ease;">
-                    <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center text-white" style="width: 44px; height: 44px; background: #10223D; font-size: 20px;">
-                        <i class="icon-shield-check text-warning"></i>
+                @if(!empty($activePrId))
+                    <a href="{{ route('gateway.checkout', $activePrId) }}" class="d-flex align-items-center p-3 mb-3 rounded shadow-sm text-decoration-none" style="background: #FFFFFF; border: 1.5px solid #10223D; transition: all 0.2s ease;">
+                        <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center text-white" style="width: 44px; height: 44px; background: #10223D; font-size: 20px;">
+                            <i class="icon-shield-check text-warning"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <strong class="text-dark d-block" style="font-size: 14.5px;">Instant Digital Checkout (Gateway)</strong>
+                            <span class="text-muted font-size-xs">Credit/Debit Cards, UPI, NetBanking &bull; Instant Admit Card Release</span>
+                        </div>
+                        <i class="icon-arrow-right8 text-dark font-size-lg"></i>
+                    </a>
+                @else
+                    <div class="d-flex align-items-center p-3 mb-3 rounded bg-light border text-muted">
+                        <i class="icon-info22 mr-2"></i>
+                        <span class="font-size-xs">Digital gateway checkout is available once an official term fee invoice is issued.</span>
                     </div>
-                    <div class="flex-grow-1">
-                        <strong class="text-dark d-block" style="font-size: 14.5px;">Instant Digital Checkout (Gateway)</strong>
-                        <span class="text-muted font-size-xs">Credit/Debit Cards, UPI, NetBanking &bull; Instant Admit Card Release</span>
-                    </div>
-                    <i class="icon-arrow-right8 text-dark font-size-lg"></i>
-                </a>
+                @endif
 
                 {{-- Option 2: Instant BharatQR / UPI QR Code --}}
                 <a href="javascript:void(0)" class="d-flex align-items-center p-3 mb-3 rounded shadow-sm text-decoration-none" style="background: #F0F9FF; border: 1.5px solid #0284C7; transition: all 0.2s ease;" onclick="$('#payBalanceDueModal').modal('hide'); $('#instantUpiQrModal').modal('show');">
@@ -737,7 +746,7 @@
                         <i class="icon-qrcode text-warning"></i>
                     </div>
                     <div class="flex-grow-1">
-                        <strong class="text-dark d-block" style="font-size: 14.5px;">⚡ Instant UPI / BharatQR Scan & Pay</strong>
+                        <strong class="text-dark d-block" style="font-size: 14.5px;">Instant UPI / BharatQR Scan &amp; Pay</strong>
                         <span class="text-muted font-size-xs">PhonePe, GPay, Paytm, BHIM &bull; Instant 5-sec Mobile Payment</span>
                     </div>
                     <i class="icon-arrow-right8 text-dark font-size-lg"></i>
@@ -826,7 +835,7 @@
                         <span class="text-muted">Class & Section:</span> <strong>{{ $selectedChild->my_class->name ?? 'Nursery 1' }} - {{ $selectedChild->section->name ?? 'Gold' }}</strong>
                     </div>
                     <div class="col-sm-6 mb-2">
-                        <span class="text-muted">Payable Amount:</span> <strong style="color: #4E0D1B; font-size: 16px;">${{ number_format($totalPending > 0 ? $totalPending : 2100, 2) }}</strong>
+                        <span class="text-muted">Payable Amount:</span> <strong style="color: #4E0D1B; font-size: 16px;">₹{{ number_format($totalPending, 2) }}</strong>
                     </div>
                 </div>
 
@@ -902,7 +911,7 @@
                     </div>
                     <div class="col-sm-6 mb-2">
                         <span class="text-muted font-size-xs d-block">Amount Verified:</span>
-                        <strong class="text-success font-size-base" id="pv-amt">$0.00</strong>
+                        <strong class="text-success font-size-base" id="pv-amt">₹0.00</strong>
                     </div>
                 </div>
 
@@ -943,7 +952,7 @@
 <div class="modal fade" id="instantUpiQrModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document" style="max-width: 480px;">
         <div class="modal-content" style="border-radius: 16px; border: 2px solid #0284C7; overflow: hidden; box-shadow: 0 20px 60px rgba(2, 132, 199, 0.25);">
-            <div class="modal-header d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #10223D 0%, #0369A1 100%); color: #ffffff; border-bottom: 2px solid #D5AF62; padding: 16px 20px;">
+            <div class="modal-header d-flex justify-content-between align-items-center" style="background: #10223D; color: #ffffff; border-bottom: 2px solid #D5AF62; padding: 16px 20px;">
                 <div>
                     <h5 class="modal-title font-weight-bold mb-0 text-white" style="font-size: 17px;">
                         <i class="icon-qrcode text-warning mr-2"></i> Instant UPI / BharatQR Scan & Pay
@@ -1236,7 +1245,7 @@
         document.getElementById('pv-adm').textContent = adm;
         document.getElementById('pv-method').textContent = method;
         document.getElementById('pv-date').textContent = date;
-        document.getElementById('pv-amt').textContent = '$' + parseFloat(amount).toLocaleString();
+        document.getElementById('pv-amt').textContent = '₹' + parseFloat(amount).toLocaleString();
         document.getElementById('pv-direct-link').href = '/accountant/receipt-voucher/' + id;
 
         var $modal = $('#receiptVoucherPreviewModal');
@@ -1265,7 +1274,7 @@
             '<meta charset="UTF-8">' +
             '<title>' + docTitle + '</title>' +
             '<link rel="stylesheet" href="{{ asset("assets/css/bootstrap.min.css") }}">' +
-            '<link rel="stylesheet" href="{{ asset("global_assets/css/icons/icomoon/styles.min.css") }}">' +
+            '<link rel="stylesheet" href="{{ asset("global_assets/css/icons/icomoon/styles.css") }}">' +
             '<style>' +
             'body { background: #FFFDF8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #10223D; padding: 25px; margin: 0; }' +
             '.badge { font-size: 11px; padding: 4px 8px; border-radius: 4px; }' +
@@ -1284,7 +1293,7 @@
             '</head>' +
             '<body>' +
             '<div class="page-watermark"><img src="{{ asset(Qs::getSetting("logo") ?: "assets/images/lumora-badge-512.png") }}" alt="Watermark"></div>' +
-            '<div class="no-print p-3 mb-4 rounded d-flex justify-content-between align-items-center shadow-sm" style="background: linear-gradient(135deg, #10223D 0%, #1A345C 100%); color: #ffffff; border-bottom: 3px solid #D5AF62;">' +
+            '<div class="no-print p-3 mb-4 rounded d-flex justify-content-between align-items-center shadow-sm" style="background: #10223D; color: #ffffff; border-bottom: 3px solid #D5AF62;">' +
             '  <div>' +
             '    <span class="badge badge-warning text-dark font-weight-bold text-uppercase">Official Hall Ticket Docket</span>' +
             '    <h4 class="font-weight-bold text-white mb-0 mt-1">' + docTitle + '</h4>' +

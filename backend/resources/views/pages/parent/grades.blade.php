@@ -27,7 +27,7 @@
                 @foreach($children as $ch)
                     @php
                         $isActive = ($selectedChild && $selectedChild->id == $ch->id);
-                        $childPhoto = $ch->user->photo ?: asset('assets/images/student-leo.jpg');
+                        $childPhoto = $ch->user->photo ?: Qs::getDefaultUserImage();
                     @endphp
                     <a href="{{ route('parent.grades', ['child' => $ch->id]) }}" 
                        class="parent-child-pill {{ $isActive ? 'active' : 'inactive' }}"
@@ -35,7 +35,7 @@
                         @if($isActive)
                             <div class="parent-child-check-badge"><i class="icon-checkmark3" style="font-size: 9px;"></i></div>
                         @endif
-                        <img src="{{ $childPhoto }}" class="rounded-circle mr-2" style="width: 28px; height: 28px; object-fit: cover;" onerror="this.onerror=null;this.src='{{ asset('assets/images/student-leo.jpg') }}';">
+                        <img src="{{ $childPhoto }}" class="rounded-circle mr-2" style="width: 28px; height: 28px; object-fit: cover;" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                         <span style="font-size: 12.5px; font-weight: 700;">{{ $ch->user->name }}</span>
                     </a>
                 @endforeach
@@ -111,9 +111,9 @@
         <div class="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center" style="width: 64px; height: 64px; background: rgba(78, 13, 27, 0.08); color: #4E0D1B;">
             <i class="icon-lock5" style="font-size: 32px;"></i>
         </div>
-        <h4 class="font-weight-bold text-dark mb-1" style="font-size: 20px;">Term Results Under Executive Moderation</h4>
+        <h4 class="font-weight-bold text-dark mb-1" style="font-size: 20px;">Term Results Under Review</h4>
         <p class="text-muted mx-auto mb-3" style="max-width: 580px; font-size: 13.5px;">
-            Official report cards and final grade marksheets for {{ $summary['term'] ?? 'Current Term' }} are currently undergoing moderation and executive clearance by the Head of School. Scores will be unlocked immediately upon publication sign-off.
+            Official report cards and final grade marksheets for {{ $summary['term'] ?? 'Current Term' }} are currently undergoing Principal review. Principal Clearance Pending — scores will appear automatically once released.
         </p>
         <div>
             <span class="badge badge-warning text-dark font-weight-bold px-3 py-1 font-size-xs text-uppercase" style="background: #FEF3C7; color: #92400E; border-radius: 20px;">
@@ -124,7 +124,7 @@
 @else
     {{-- Golden Distinction banner if awarded by Principal --}}
     @if(isset($principalHonor) && $principalHonor)
-        <div class="card border-0 shadow-sm p-4 mb-4" style="background: linear-gradient(135deg, #FFFDF8 0%, #FEF9EE 100%); border: 2px solid #D5AF62 !important; border-radius: 16px;">
+        <div class="card border-0 shadow-sm p-4 mb-4" style="background: #FFFDF8; border: 2px solid #D5AF62 !important; border-radius: 14px;">
             <div class="d-flex align-items-center justify-content-between flex-wrap">
                 <div class="d-flex align-items-center">
                     <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 54px; height: 54px; background: #D5AF62; color: #10223D; font-size: 26px;">
@@ -757,7 +757,7 @@
     <div class="modal-dialog modal-fullscreen modal-dialog-scrollable" role="document" style="max-width: 96vw !important; width: 96vw !important; height: 95vh !important; margin: 2.5vh auto !important;">
         <div class="modal-content professional-marksheet-modal" style="height: 95vh !important; max-height: 95vh !important; display: flex !important; flex-direction: column !important; border-radius: 14px !important; overflow: hidden !important; border: 2px solid #D5AF62 !important; box-shadow: 0 25px 80px rgba(0,0,0,0.5) !important; background: #F3EFEA !important;">
             {{-- Modal Top Control Header --}}
-            <div class="modal-header p-3 px-4 d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #10223D 0%, #1A345C 100%); color: #FFFFFF; border-bottom: 3px solid #D5AF62;">
+            <div class="modal-header p-3 px-4 d-flex justify-content-between align-items-center" style="background: #10223D; color: #FFFFFF; border-bottom: 3px solid #D5AF62;">
                 <div class="d-flex align-items-center">
                     <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 48px; height: 48px; background: #D5AF62; color: #10223D; font-size: 24px;">
                         <i class="icon-certificate"></i>

@@ -41,7 +41,7 @@ Phase 19.1 systematically resolved every one of these issues, providing independ
   * Extension Audit: Only `plpgsql` (1.0) active; `pg_trgm` is not installed.
   * Advisory Evaluation: Verified that the PostgreSQL 16.16 release-note advisory regarding `pg_trgm` GiST index search anomalies does not affect Lumora. No disruptive `REINDEX DATABASE` operations were required.
   * Block Integrity Check: `amcheck` verified clean B-tree structures on all core tables (`users`, `payments`, `schools`).
-* **Deliverable:** [PHASE_19_1_POSTGRESQL_16_16_UPGRADE_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_POSTGRESQL_16_16_UPGRADE_REPORT.md)
+* **Deliverable:** [PHASE_19_1_POSTGRESQL_16_16_UPGRADE_REPORT.md](./PHASE_19_1_POSTGRESQL_16_16_UPGRADE_REPORT.md)
 
 ### Workstream B: Authenticated Backup Cryptography (AES-256-GCM AEAD)
 * **Encryption Primitive:** `AES-256-GCM` with a 128-bit authentication tag and Authenticated Associated Data (AAD).
@@ -56,7 +56,7 @@ Phase 19.1 systematically resolved every one of these issues, providing independ
   * 1-bit modified authentication tag (Code 4)
   * Database identifier mismatch (Code 3)
   * Truncated backup envelope (Code 2).
-* **Deliverable:** [PHASE_19_1_BACKUP_CRYPTOGRAPHY_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_BACKUP_CRYPTOGRAPHY_REPORT.md)
+* **Deliverable:** [PHASE_19_1_BACKUP_CRYPTOGRAPHY_REPORT.md](./PHASE_19_1_BACKUP_CRYPTOGRAPHY_REPORT.md)
 
 ### Workstream C & D: True Physical PITR & Honest RPO / Full-Service RTO
 * **Dual-Path Strategy:**
@@ -87,8 +87,8 @@ Phase 19.1 systematically resolved every one of these issues, providing independ
   * Measured Staging RPO: **0.00 seconds** (zero committed data loss up to recovery target).
   * Post-Crash Asynchronous Risk: Bounded by `archive_timeout` (60 seconds) under single-node hosting. Fully qualified without misleading zero-RPO production claims.
 * **Deliverables:**
-  * [PHASE_19_1_PITR_VERIFICATION.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_PITR_VERIFICATION.md)
-  * [PHASE_19_1_RPO_RTO_FINAL_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_RPO_RTO_FINAL_REPORT.md)
+  * [PHASE_19_1_PITR_VERIFICATION.md](./PHASE_19_1_PITR_VERIFICATION.md)
+  * [PHASE_19_1_RPO_RTO_FINAL_REPORT.md](./PHASE_19_1_RPO_RTO_FINAL_REPORT.md)
 
 ### Workstream E: Authenticated Multi-School Load Testing
 * **Disaggregated Reporting:** Replaced the invalid 3,146.89 RPS rate-limiter benchmark with real authenticated business workload testing.
@@ -102,34 +102,34 @@ Phase 19.1 systematically resolved every one of these issues, providing independ
   * p99 Latency: **129.93 ms**
   * Intentional Security Probes (401s and 429s): Accurately segregated and reported separately.
   * In-Kernel Microbenchmark: 115.40 ops/sec, p50: 2.81 ms, average: 3.41 ms.
-* **Deliverable:** [PHASE_19_1_AUTHENTICATED_LOAD_TEST_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_AUTHENTICATED_LOAD_TEST_REPORT.md)
+* **Deliverable:** [PHASE_19_1_AUTHENTICATED_LOAD_TEST_REPORT.md](./PHASE_19_1_AUTHENTICATED_LOAD_TEST_REPORT.md)
 
 ### Workstream F: Honest High Availability Analysis
 * **Topology Reality:** Single physical host / VM. 6 containers on 1 host do not constitute 6 failure domains.
 * **Target Multi-AZ Blueprint:** Multi-AZ PHP-FPM stateless compute, Managed Multi-AZ PostgreSQL with synchronous standby, Managed Redis Cluster, and S3 durable object storage.
-* **Deliverable:** [PHASE_19_1_HIGH_AVAILABILITY_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_HIGH_AVAILABILITY_REPORT.md)
+* **Deliverable:** [PHASE_19_1_HIGH_AVAILABILITY_REPORT.md](./PHASE_19_1_HIGH_AVAILABILITY_REPORT.md)
 
 ### Workstream G: Cloudflare Tunnel & Origin Ingress Security
 * **Origin Hardening:** Zero public inbound listening ports. PostgreSQL and Redis bind strictly to `127.0.0.1` and private Docker networks.
 * **Ingress Model Separation:** Cloudflare Tunnel (`cloudflared.yml`) designated as the primary outbound-only ingress architecture. Authenticated Origin Pull (AOP) retained as an alternative document and explicitly marked INACTIVE.
 * **Live Connector Status:** Classified honestly as **EXTERNALLY BLOCKED** pending cloud account activation.
-* **Deliverable:** [PHASE_19_1_CLOUDFLARE_ORIGIN_VERIFICATION.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_CLOUDFLARE_ORIGIN_VERIFICATION.md)
+* **Deliverable:** [PHASE_19_1_CLOUDFLARE_ORIGIN_VERIFICATION.md](./PHASE_19_1_CLOUDFLARE_ORIGIN_VERIFICATION.md)
 
 ### Workstream H: Test Reconciliation & Repeatability
 * **Discrepancy Resolved:** The 4 skips in SQLite mode were traced to `PostgresStagingPaymentConcurrencyTest.php`, which gracefully skips when PostgreSQL is offline.
 * **Test Group 1 (SQLite Regression):** 284 tests, 1,708 assertions, 4 skipped, 0 failures, 0 errors.
 * **Test Group 2 (PostgreSQL 16.16 Integration):** 284 tests, 1,724 assertions, **0 skipped**, 0 failures, 0 errors.
 * **Repeatability:** Verified over 3 consecutive runs with 100% deterministic green passes.
-* **Deliverable:** [PHASE_19_1_TEST_RECONCILIATION.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_TEST_RECONCILIATION.md)
+* **Deliverable:** [PHASE_19_1_TEST_RECONCILIATION.md](./PHASE_19_1_TEST_RECONCILIATION.md)
 
 ### Workstream I: End-to-End Cold Disaster Recovery
 * **Verification Drill:** Simulated outage, authenticated V2 backup decryption, PostgreSQL restoration, Redis validation, private file storage check, user authentication, multi-tenant isolation across 7 schools, financial transaction parity, and 9-portal smoke check.
 * **Measured Cold Full-Service RTO:** **0.89 seconds**.
-* **Deliverable:** [PHASE_19_1_END_TO_END_RECOVERY_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_END_TO_END_RECOVERY_REPORT.md)
+* **Deliverable:** [PHASE_19_1_END_TO_END_RECOVERY_REPORT.md](./PHASE_19_1_END_TO_END_RECOVERY_REPORT.md)
 
 ### Workstream J & K: Production Architecture Decision Record (ADR)
 * **Decision:** Adopt Hardened Option 1 (Single-Instance VM with Cloudflare Tunnel & Continuous PITR) for initial launch (up to 50–75 schools); trigger transition to Option 2 (Managed Multi-AZ Services) when student enrollment exceeds 10,000 active users.
-* **Deliverable:** [PHASE_19_1_PRODUCTION_ARCHITECTURE_DECISION.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_PRODUCTION_ARCHITECTURE_DECISION.md)
+* **Deliverable:** [PHASE_19_1_PRODUCTION_ARCHITECTURE_DECISION.md](./PHASE_19_1_PRODUCTION_ARCHITECTURE_DECISION.md)
 
 ---
 
@@ -137,17 +137,17 @@ Phase 19.1 systematically resolved every one of these issues, providing independ
 
 All eleven required Phase 19.1 deliverables are finalized inside `backend/docs/`:
 
-1. [PHASE_19_1_FINAL_ENGINEERING_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_FINAL_ENGINEERING_REPORT.md) (This Master Document)
-2. [PHASE_19_1_POSTGRESQL_16_16_UPGRADE_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_POSTGRESQL_16_16_UPGRADE_REPORT.md)
-3. [PHASE_19_1_BACKUP_CRYPTOGRAPHY_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_BACKUP_CRYPTOGRAPHY_REPORT.md)
-4. [PHASE_19_1_PITR_VERIFICATION.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_PITR_VERIFICATION.md)
-5. [PHASE_19_1_RPO_RTO_FINAL_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_RPO_RTO_FINAL_REPORT.md)
-6. [PHASE_19_1_AUTHENTICATED_LOAD_TEST_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_AUTHENTICATED_LOAD_TEST_REPORT.md)
-7. [PHASE_19_1_HIGH_AVAILABILITY_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_HIGH_AVAILABILITY_REPORT.md)
-8. [PHASE_19_1_CLOUDFLARE_ORIGIN_VERIFICATION.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_CLOUDFLARE_ORIGIN_VERIFICATION.md)
-9. [PHASE_19_1_TEST_RECONCILIATION.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_TEST_RECONCILIATION.md)
-10. [PHASE_19_1_END_TO_END_RECOVERY_REPORT.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_END_TO_END_RECOVERY_REPORT.md)
-11. [PHASE_19_1_PRODUCTION_ARCHITECTURE_DECISION.md](file:///Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/backend/docs/PHASE_19_1_PRODUCTION_ARCHITECTURE_DECISION.md)
+1. [PHASE_19_1_FINAL_ENGINEERING_REPORT.md](./PHASE_19_1_FINAL_ENGINEERING_REPORT.md) (This Master Document)
+2. [PHASE_19_1_POSTGRESQL_16_16_UPGRADE_REPORT.md](./PHASE_19_1_POSTGRESQL_16_16_UPGRADE_REPORT.md)
+3. [PHASE_19_1_BACKUP_CRYPTOGRAPHY_REPORT.md](./PHASE_19_1_BACKUP_CRYPTOGRAPHY_REPORT.md)
+4. [PHASE_19_1_PITR_VERIFICATION.md](./PHASE_19_1_PITR_VERIFICATION.md)
+5. [PHASE_19_1_RPO_RTO_FINAL_REPORT.md](./PHASE_19_1_RPO_RTO_FINAL_REPORT.md)
+6. [PHASE_19_1_AUTHENTICATED_LOAD_TEST_REPORT.md](./PHASE_19_1_AUTHENTICATED_LOAD_TEST_REPORT.md)
+7. [PHASE_19_1_HIGH_AVAILABILITY_REPORT.md](./PHASE_19_1_HIGH_AVAILABILITY_REPORT.md)
+8. [PHASE_19_1_CLOUDFLARE_ORIGIN_VERIFICATION.md](./PHASE_19_1_CLOUDFLARE_ORIGIN_VERIFICATION.md)
+9. [PHASE_19_1_TEST_RECONCILIATION.md](./PHASE_19_1_TEST_RECONCILIATION.md)
+10. [PHASE_19_1_END_TO_END_RECOVERY_REPORT.md](./PHASE_19_1_END_TO_END_RECOVERY_REPORT.md)
+11. [PHASE_19_1_PRODUCTION_ARCHITECTURE_DECISION.md](./PHASE_19_1_PRODUCTION_ARCHITECTURE_DECISION.md)
 
 ---
 

@@ -38,6 +38,8 @@ class PaymentRecord extends Eloquent
         'contact_recipient_phone',
         'notification_status',
         'notification_sent_at',
+        'source_type',
+        'source_id',
     ];
 
     protected $casts = [
@@ -52,6 +54,7 @@ class PaymentRecord extends Eloquent
         'concession_amount' => 'decimal:2',
         'late_fee_amount' => 'decimal:2',
         'paid' => 'boolean',
+        'exam_cleared' => 'boolean',
     ];
 
     public function payment()
@@ -102,13 +105,20 @@ class PaymentRecord extends Eloquent
             return $base;
         }
 
-        return $this->payment ? (float) $this->payment->amount : 0.0;
+        $payment = $this->payment ?: ($this->payment_id ? Payment::withoutGlobalScopes()->find($this->payment_id) : null);
+
+        if ($payment && $payment->title === 'Outstanding Arrears (B/F)' && (float) $payment->amount <= 0) {
+            return (float) ($this->amt_paid + $this->balance);
+        }
+
+        return $payment ? (float) $payment->amount : 0.0;
     }
 
     public function getTotalPayableAttribute()
     {
         $base = $this->getBasePayableAmount();
-        return max(0, $base - (float) $this->concession_amount + (float) $this->late_fee_amount);
+        $approvedConcession = (($this->concession_status ?? 'approved') === 'approved') ? (float) $this->concession_amount : 0.0;
+        return max(0, $base - $approvedConcession + (float) $this->late_fee_amount);
     }
 
     public function fee_structure_instalment()

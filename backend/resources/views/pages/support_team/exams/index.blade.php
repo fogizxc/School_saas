@@ -69,7 +69,7 @@
                                                 @if(Qs::userIsTeamSA())
                                                     <a href="{{ route('exams.edit', $ex->id) }}" class="dropdown-item"><i class="icon-pencil"></i> Edit Formula</a>
                                                 @endif
-                                                @if(Qs::userIsSchoolOwner() || Qs::userIsSuperAdmin())
+                                                @if(Qs::userIsSuperAdmin())
                                                     <a id="{{ $ex->id }}" onclick="confirmDelete(this.id)" href="#" class="dropdown-item text-danger"><i class="icon-trash"></i> Delete</a>
                                                     <form method="post" id="item-delete-{{ $ex->id }}" action="{{ route('exams.destroy', $ex->id) }}" class="hidden">@csrf @method('delete')</form>
                                                 @endif

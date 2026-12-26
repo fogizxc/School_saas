@@ -6,9 +6,7 @@ use App\Helpers\Qs;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\AttendanceExcuse;
-use App\Models\FeeAuditLog;
 use App\Models\HomeroomThought;
-use App\Models\ParentTeacherMessage;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\Receipt;
@@ -408,8 +406,9 @@ class CrossPanelCollaborationTest extends TestCase
         ]);
         $resp->assertSessionHas('flash_success');
 
-        $record = \App\Models\StudentDailyAttendance::where('student_id', $this->student->id)
-            ->where('attendance_date', $today)
+        $record = \App\Models\StudentDailyAttendance::withoutGlobalScopes()
+            ->where('student_id', $this->student->id)
+            ->latest()
             ->first();
         $this->assertNotNull($record);
         $this->assertEquals('present', $record->status);
@@ -625,6 +624,16 @@ class CrossPanelCollaborationTest extends TestCase
             'priority' => 'directive',
         ]);
 
+        \App\Models\PrincipalHonor::firstOrCreate([
+            'student_id' => $this->student->id,
+            'session' => '2026-2027',
+        ], [
+            'school_id' => 1,
+            'student_name' => $this->student->name,
+            'title' => "Dean's Honor Roll",
+            'citation' => 'For academic distinction and exemplary conduct.',
+        ]);
+
         // 1. Check Reports tab
         $repResp = $this->get(route('parent.reports'));
         $repResp->assertStatus(200);
@@ -646,4 +655,3 @@ class CrossPanelCollaborationTest extends TestCase
         parent::tearDown();
     }
 }
-

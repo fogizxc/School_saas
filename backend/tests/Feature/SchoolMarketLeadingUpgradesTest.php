@@ -12,9 +12,7 @@ use App\Models\Subject;
 use App\Models\TimeSlot;
 use App\Models\TimeTable;
 use App\Models\TimeTableRecord;
-use App\Services\ReportCardService;
 use App\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class SchoolMarketLeadingUpgradesTest extends TestCase
@@ -152,7 +150,7 @@ class SchoolMarketLeadingUpgradesTest extends TestCase
         $resp->assertStatus(200);
         $resp->assertSee('Authorized Student Dismissal Protocol');
         $resp->assertSee('LUM-PASS-');
-        $resp->assertSee('Gate Sentinel protocol active');
+        $resp->assertSee('Gate verification protocol active');
     }
 
     /**
@@ -171,10 +169,18 @@ class SchoolMarketLeadingUpgradesTest extends TestCase
         $viewResp->assertSee('Official Terminal Evaluation Dossier');
 
         // Verify gate pickup pass
+        // Verify gate pickup pass using valid generated pass token and reject forged token
+        $validToken = Qs::generateDailyPickupToken((int) $this->studentRecord->id, (int) $this->parent->id);
         $gateResp = $this->post(route('principal.gate.verify_pickup'), [
             'pass_code' => 'LUM-PASS-20261108-TESTPASS',
+            'pass_code' => $validToken,
         ]);
         $gateResp->assertSessionHas('flash_success');
+
+        $invalidGateResp = $this->post(route('principal.gate.verify_pickup'), [
+            'pass_code' => 'LUM-PASS-20261108-FAKE9999',
+        ]);
+        $invalidGateResp->assertSessionHas('flash_danger');
     }
 
     /**

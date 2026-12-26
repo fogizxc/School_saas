@@ -8,6 +8,7 @@ use App\Models\MyClass;
 use App\Models\School;
 use App\Models\Setting;
 use App\Models\StudentRecord;
+use App\Services\DocumentStorageService;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,7 @@ class SchoolSettingController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
-        $this->middleware('teamSA'); // Super Admin, School Owner, or School Admin
+        $this->middleware('teamSA', ['except' => ['idCards', 'printStudentIdCard', 'printBulkIdCards', 'downloadStudentIdCardPdf', 'downloadBulkIdCardsPdf']]);
     }
 
     /**
@@ -29,14 +30,20 @@ class SchoolSettingController extends Controller
     protected function resolveTargetSchool(): ?School
     {
         $user = Auth::user();
-        if (!Qs::userIsSuperAdmin()) {
-            if (!$user->school_id) {
-                return null;
-            }
-            return School::findOrFail($user->school_id);
+        if ($user && $user->school_id) {
+            return School::find($user->school_id);
         }
 
-        return TenantContext::getSchool() ?: ($user->school_id ? School::find($user->school_id) : School::first());
+        $tenantSchool = TenantContext::getSchool();
+        if ($tenantSchool) {
+            return $tenantSchool;
+        }
+
+        if (Qs::userIsSuperAdmin() || Qs::userIsSoftwareOwner()) {
+            return School::first();
+        }
+
+        return null;
     }
 
     /**
@@ -83,11 +90,11 @@ class SchoolSettingController extends Controller
             'theme_color' => ['nullable', 'string', 'regex:/^#[a-fA-F0-9]{6}$/'],
             'watermark_opacity' => 'nullable|numeric|min:0.01|max:100',
             'watermark_text' => 'nullable|string|max:150',
-            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
-            'favicon' => 'nullable|mimes:ico,png,jpg,svg|max:512',
-            'principal_signature' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:1024',
-            'bursar_signature' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:1024',
-            'seal_stamp' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:1024',
+            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'favicon' => 'nullable|mimes:ico,png,jpg,webp|max:512',
+            'principal_signature' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:1024',
+            'bursar_signature' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:1024',
+            'seal_stamp' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:1024',
         ]);
 
         $opacity = 6;
@@ -115,14 +122,18 @@ class SchoolSettingController extends Controller
             'watermark_text' => $request->watermark_text,
         ];
 
-        // 1. Handle Logo Upload
+        // 1. Handle Logo Upload (Strictly restricted to SaaS Platform Software Owner / Super Admin)
         if ($request->hasFile('logo')) {
+            if (!Qs::userIsSoftwareOwner() && !Qs::userIsSuperAdmin()) {
+                abort(403, 'Institutional Crest Governance Policy: Only the SaaS Platform Software Owner can upload or alter the official school logo.');
+            }
+
             $this->deleteStoredFile($school->logo);
             $logo = $request->file('logo');
             $f = Qs::getFileMetaData($logo);
             $filename = 'school_' . $school->id . '_logo_' . time() . '.' . $f['ext'];
             $path = $logo->storeAs('schools/' . $school->id, $filename, 'public');
-            $logoUrl = asset('storage/' . $path);
+            $logoUrl = '/storage/' . $path;
             $schoolData['logo'] = $logoUrl;
 
             Setting::updateOrCreate(
@@ -131,8 +142,12 @@ class SchoolSettingController extends Controller
             );
         }
 
-        // 2. Handle Browser Favicon Upload
+        // 2. Handle Browser Favicon Upload (Strictly restricted to SaaS Platform Software Owner / Super Admin)
         if ($request->hasFile('favicon')) {
+            if (!Qs::userIsSoftwareOwner() && !Qs::userIsSuperAdmin()) {
+                abort(403, 'Institutional Brand Governance Policy: Only the SaaS Platform Software Owner can upload or alter the application favicon.');
+            }
+
             $this->deleteStoredFile($school->favicon);
             $favicon = $request->file('favicon');
             $f = Qs::getFileMetaData($favicon);
@@ -141,34 +156,20 @@ class SchoolSettingController extends Controller
             $schoolData['favicon'] = asset('storage/' . $path);
         }
 
-        // 3. Handle Principal Signature Upload
-        if ($request->hasFile('principal_signature')) {
-            $this->deleteStoredFile($school->principal_signature);
-            $sig = $request->file('principal_signature');
-            $f = Qs::getFileMetaData($sig);
-            $filename = 'school_' . $school->id . '_principal_sig_' . time() . '.' . $f['ext'];
-            $path = $sig->storeAs('schools/' . $school->id, $filename, 'public');
-            $schoolData['principal_signature'] = asset('storage/' . $path);
-        }
-
-        // 4. Handle Bursar / Accountant Signature Upload
-        if ($request->hasFile('bursar_signature')) {
-            $this->deleteStoredFile($school->bursar_signature);
-            $sig = $request->file('bursar_signature');
-            $f = Qs::getFileMetaData($sig);
-            $filename = 'school_' . $school->id . '_bursar_sig_' . time() . '.' . $f['ext'];
-            $path = $sig->storeAs('schools/' . $school->id, $filename, 'public');
-            $schoolData['bursar_signature'] = asset('storage/' . $path);
-        }
-
-        // 5. Handle Official Seal / Stamp Upload
-        if ($request->hasFile('seal_stamp')) {
-            $this->deleteStoredFile($school->seal_stamp);
-            $seal = $request->file('seal_stamp');
-            $f = Qs::getFileMetaData($seal);
-            $filename = 'school_' . $school->id . '_seal_stamp_' . time() . '.' . $f['ext'];
-            $path = $seal->storeAs('schools/' . $school->id, $filename, 'public');
-            $schoolData['seal_stamp'] = asset('storage/' . $path);
+        // 3–5. Handle Private Institutional Signatures & Seal Uploads
+        $privateAssets = [
+            'principal_signature' => 'principal_sig',
+            'bursar_signature'    => 'bursar_sig',
+            'seal_stamp'          => 'seal_stamp',
+        ];
+        foreach ($privateAssets as $field => $slug) {
+            if ($request->hasFile($field)) {
+                $this->deleteStoredFile($school->{$field});
+                $file = $request->file($field);
+                $f = Qs::getFileMetaData($file);
+                $filename = "school_{$school->id}_{$slug}_" . time() . '.' . $f['ext'];
+                $schoolData[$field] = $file->storeAs("schools/{$school->id}/private", $filename, 'local');
+            }
         }
 
         $school->update($schoolData);
@@ -199,7 +200,9 @@ class SchoolSettingController extends Controller
 
         Qs::clearSettingsCache();
 
-        return redirect()->route('school.settings')->with('flash_success', 'School identity, signatures, branding, and document policies updated successfully.');
+        $redirectRoute = request()->routeIs('owner.*') ? 'owner.settings' : 'school.settings';
+
+        return redirect()->route($redirectRoute)->with('flash_success', 'School identity, signatures, branding, and document policies updated successfully.');
     }
 
     /**
@@ -233,6 +236,12 @@ class SchoolSettingController extends Controller
             return back()->with('flash_danger', 'Invalid branding asset identifier specified.');
         }
 
+        if ($asset === 'logo' || $asset === 'favicon') {
+            if (!Qs::userIsSoftwareOwner() && !Qs::userIsSuperAdmin()) {
+                abort(403, 'Institutional Brand Governance Policy: Only the SaaS Platform Software Owner can remove or alter application branding assets.');
+            }
+        }
+
         // Delete stored asset file from disk
         $this->deleteStoredFile($school->{$asset});
 
@@ -245,16 +254,17 @@ class SchoolSettingController extends Controller
 
         Qs::clearSettingsCache();
 
-        return redirect()->route('school.settings')->with('flash_success', "{$allowedAssets[$asset]} has been removed successfully.");
+        $redirectRoute = request()->routeIs('owner.*') ? 'owner.settings' : 'school.settings';
+
+        return redirect()->route($redirectRoute)->with('flash_success', "{$allowedAssets[$asset]} has been removed successfully.");
     }
 
     /**
-     * ID Cards Generator Studio.
+     * ID Cards Generator Studio (Exclusively Managed by Account Manager / Accountant).
      */
     public function idCards(Request $request)
     {
-        $school = $this->resolveTargetSchool();
-        if (!$school) abort(403);
+        $school = $this->resolveAuthorizedIdCardSchool();
 
         $classes = MyClass::where('school_id', $school->id)->with('sections')->get();
         $selectedClassId = $request->get('class_id', $classes->first()?->id);
@@ -271,19 +281,52 @@ class SchoolSettingController extends Controller
     }
 
     /**
+     * Enforce role & tenant access for ID card studio & exports.
+     */
+    protected function resolveAuthorizedIdCardSchool(): School
+    {
+        $user = Auth::user();
+        if ($user && $user->user_type === 'school_owner') {
+            abort(403, 'Institutional Access Notice: ID Card Studio is exclusively managed by the Account Manager.');
+        }
+        if (!$user || !in_array($user->user_type, ['account_manager', 'accountant', 'admin', 'super_admin', 'software_owner', 'principal'])) {
+            abort(403, 'Unauthorized.');
+        }
+
+        $school = $this->resolveTargetSchool();
+        if (!$school) {
+            abort(403);
+        }
+
+        return $school;
+    }
+
+    /**
      * Single Student ID Card Printable View.
      */
     public function printStudentIdCard(Request $request, $id)
     {
-        $school = $this->resolveTargetSchool();
-        if (!$school) abort(403);
-
-        $student = StudentRecord::where('school_id', $school->id)
-            ->where('id', $id)
-            ->with(['user', 'my_class', 'section'])
-            ->firstOrFail();
+        $school = $this->resolveAuthorizedIdCardSchool();
+        $student = $this->findAuthorizedIdCardStudent($school, $id);
 
         return view('pages.school.id_card_single', compact('school', 'student'));
+    }
+
+    /**
+     * Single Student CR80 ID Card PDF Download.
+     */
+    public function downloadStudentIdCardPdf(Request $request, $id)
+    {
+        $school = $this->resolveAuthorizedIdCardSchool();
+        $student = $this->findAuthorizedIdCardStudent($school, $id);
+
+        $code = preg_replace('/[^A-Za-z0-9_-]/', '_', $student->adm_no ?: ('STU_' . $student->id));
+
+        return DocumentStorageService::downloadPdf(
+            'pages.school.id_cards_pdf',
+            ['mode' => 'single', 'school' => $school, 'student' => $student, 'students' => collect([$student])],
+            "ID_Card_{$code}.pdf"
+        );
     }
 
     /**
@@ -291,20 +334,75 @@ class SchoolSettingController extends Controller
      */
     public function printBulkIdCards(Request $request)
     {
-        $school = $this->resolveTargetSchool();
-        if (!$school) abort(403);
-
-        $classId = $request->get('class_id');
-        $students = StudentRecord::where('school_id', $school->id)
-            ->when($classId, fn($q) => $q->where('my_class_id', $classId))
-            ->with(['user', 'my_class', 'section'])
-            ->get();
+        $school = $this->resolveAuthorizedIdCardSchool();
+        $students = $this->getBulkIdCardStudents($school, $request);
 
         return view('pages.school.id_cards_bulk', compact('school', 'students'));
     }
 
     /**
-     * Helper to safely remove existing stored file from public storage disk.
+     * Bulk Student CR80 ID Cards PDF Download.
+     */
+    public function downloadBulkIdCardsPdf(Request $request)
+    {
+        $school = $this->resolveAuthorizedIdCardSchool();
+        $students = $this->getBulkIdCardStudents($school, $request);
+
+        return DocumentStorageService::downloadPdf(
+            'pages.school.id_cards_pdf',
+            ['mode' => 'bulk', 'school' => $school, 'student' => null, 'students' => $students],
+            'Student_ID_Cards_Batch.pdf'
+        );
+    }
+
+    protected function findAuthorizedIdCardStudent(School $school, $id): StudentRecord
+    {
+        return StudentRecord::where('school_id', $school->id)
+            ->where('id', $id)
+            ->with(['user', 'my_class', 'section', 'my_parent'])
+            ->firstOrFail();
+    }
+
+    protected function getBulkIdCardStudents(School $school, Request $request)
+    {
+        $classId = $request->get('class_id');
+
+        return StudentRecord::where('school_id', $school->id)
+            ->when($classId, fn($q) => $q->where('my_class_id', $classId))
+            ->with(['user', 'my_class', 'section', 'my_parent'])
+            ->get();
+    }
+
+    public function servePrivateAsset(Request $request, int $schoolId, string $asset, string $file)
+    {
+        $user = Auth::user();
+        if (!$user || (!Qs::userIsSuperAdmin() && (int) ($user->school_id ?: TenantContext::getSchoolId()) !== $schoolId)) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized institutional asset access.');
+        }
+
+        $school = School::findOrFail($schoolId);
+        if (!in_array($asset, ['principal_signature', 'bursar_signature', 'seal_stamp'], true)) {
+            abort(404);
+        }
+
+        $stored = $school->{$asset};
+        $safeBase = basename($file);
+        if (empty($stored) || basename($stored) !== $safeBase || str_contains($safeBase, '..')) {
+            abort(404);
+        }
+
+        if (Storage::disk('local')->exists($stored)) {
+            return response()->file(Storage::disk('local')->path($stored));
+        }
+        if (Storage::disk('public')->exists($stored)) {
+            return response()->file(Storage::disk('public')->path($stored));
+        }
+
+        abort(404);
+    }
+
+    /**
+     * Helper to safely remove existing stored file from private or public storage disk.
      */
     protected function deleteStoredFile(?string $url): void
     {
@@ -317,6 +415,7 @@ class SchoolSettingController extends Controller
         } elseif (str_starts_with($url, 'storage/')) {
             Storage::disk('public')->delete(substr($url, 8));
         } elseif (str_starts_with($url, 'schools/')) {
+            Storage::disk('local')->delete($url);
             Storage::disk('public')->delete($url);
         }
     }

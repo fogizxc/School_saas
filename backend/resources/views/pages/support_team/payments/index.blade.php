@@ -18,6 +18,8 @@
     --amber-50: #FFFBEB;
     --indigo-600: #4F46E5;
     --indigo-50: #EEF2FF;
+    --teal-700: #0F766E;
+    --teal-50: #F0FDFA;
 }
 
 .fee-card {
@@ -88,7 +90,7 @@
 {{-- TOP HEADER BAR --}}
 <div class="row mb-3">
     <div class="col-12">
-        <div class="fee-card p-4 d-flex justify-content-between align-items-center flex-wrap" style="background: linear-gradient(135deg, #10223D 0%, #1A365D 100%); color: #FFFFFF;">
+        <div class="fee-card p-4 d-flex justify-content-between align-items-center flex-wrap" style="background: #10223D; color: #FFFFFF;">
             <div>
                 <div class="d-flex align-items-center mb-1">
                     <span class="badge px-2 py-0 mr-2" style="background: rgba(213, 175, 98, 0.25); color: #F5E6C8; font-weight: 700; font-size: 11px;">
@@ -187,9 +189,11 @@
             @csrf
             <span class="text-muted small mr-2">Session:</span>
             <select name="year" class="form-control form-control-sm" style="width: 140px; border-radius: 6px;" onchange="this.form.submit()">
-                @foreach($years as $yr)
+                @forelse($years as $yr)
                     <option {{ ($selected && $year == $yr->year) ? 'selected' : '' }} value="{{ $yr->year }}">{{ $yr->year }}</option>
-                @endforeach
+                @empty
+                    <option value="{{ $year }}" selected>{{ $year }}</option>
+                @endforelse
             </select>
         </form>
     </div>
@@ -240,6 +244,7 @@
                                 </span>
                             @elseif(in_array($head, ['laboratory', 'technology', 'library']))
                                 <span class="badge px-2 py-1 mr-2 font-size-xs" style="background: rgba(79, 70, 229, 0.1); color: #4F46E5; font-weight: 700;">
+                                <span class="badge px-2 py-1 mr-2 font-size-xs" style="background: rgba(15, 118, 110, 0.1); color: #0F766E; font-weight: 700;">
                                     {{ strtoupper($head) }}
                                 </span>
                             @elseif(in_array($head, ['examination']))

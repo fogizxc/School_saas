@@ -3,38 +3,30 @@
 namespace App\Services;
 
 use App\Events\SecurityAlertTriggered;
+use App\Mail\SecurityAlertMailable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Throwable;
 
 class SecurityAlertService
 {
-    // Severity Levels
-    const SEV_LOW = 'LOW';
-    const SEV_MEDIUM = 'MEDIUM';
-    const SEV_HIGH = 'HIGH';
-    const SEV_CRITICAL = 'CRITICAL';
+    public const SEV_LOW = 'LOW';
+    public const SEV_MEDIUM = 'MEDIUM';
+    public const SEV_HIGH = 'HIGH';
+    public const SEV_CRITICAL = 'CRITICAL';
 
-    // Aliases for compatibility
-    const SEVERITY_LOW = self::SEV_LOW;
-    const SEVERITY_MEDIUM = self::SEV_MEDIUM;
-    const SEVERITY_HIGH = self::SEV_HIGH;
-    const SEVERITY_CRITICAL = self::SEV_CRITICAL;
+    // Legacy constant aliases kept for existing callers.
+    public const SEVERITY_LOW = self::SEV_LOW;
+    public const SEVERITY_MEDIUM = self::SEV_MEDIUM;
+    public const SEVERITY_HIGH = self::SEV_HIGH;
+    public const SEVERITY_CRITICAL = self::SEV_CRITICAL;
 
-    // Sensitive field patterns to redact automatically
-    private static $sensitivePatterns = [
-        '/password/i',
-        '/secret/i',
-        '/token/i',
-        '/api_key/i',
-        '/credit_card/i',
-        '/card_number/i',
-        '/cvv/i',
-        '/authorization/i',
-    ];
+    private const SENSITIVE_KEY_PATTERN = '/password|secret|token|api_key|credit_card|card_number|cvv|authorization/i';
 
     /**
      * Dispatch an auditable security event with automatic deduplication, redaction, and multi-channel delivery.
@@ -97,20 +89,12 @@ class SecurityAlertService
         ];
 
         // 4. Log to structured application logs
-        switch ($severity) {
-            case self::SEV_CRITICAL:
-                Log::emergency("[SECURITY ALERT - CRITICAL] {$message}", $eventData);
-                break;
-            case self::SEV_HIGH:
-                Log::alert("[SECURITY ALERT - HIGH] {$message}", $eventData);
-                break;
-            case self::SEV_MEDIUM:
-                Log::warning("[SECURITY ALERT - MEDIUM] {$message}", $eventData);
-                break;
-            default:
-                Log::info("[SECURITY ALERT - LOW] {$message}", $eventData);
-                break;
-        }
+        match ($severity) {
+            self::SEV_CRITICAL => Log::emergency("[SECURITY ALERT - CRITICAL] {$message}", $eventData),
+            self::SEV_HIGH => Log::alert("[SECURITY ALERT - HIGH] {$message}", $eventData),
+            self::SEV_MEDIUM => Log::warning("[SECURITY ALERT - MEDIUM] {$message}", $eventData),
+            default => Log::info("[SECURITY ALERT - LOW] {$message}", $eventData),
+        };
 
         $deliveredChannels = ['log'];
 
@@ -127,67 +111,24 @@ class SecurityAlertService
                 'updated_at' => now(),
             ]);
             $deliveredChannels[] = 'database_audit';
-        } catch (\Throwable $e) {
-            Log::error("Failed to persist security alert to database: " . $e->getMessage());
+        } catch (Throwable $e) {
+            Log::error('Failed to persist security alert to database: ' . $e->getMessage());
         }
 
         // 6. Real Alert Delivery for HIGH and CRITICAL severities
-        if (in_array($severity, [self::SEV_HIGH, self::SEV_CRITICAL])) {
-            // (a) Email Delivery
-            $securityEmail = config('mail.security_alerts_to', env('SECURITY_ALERT_EMAIL'));
-            if ($securityEmail) {
-                try {
-                    Mail::to($securityEmail)->send(new \App\Mail\SecurityAlertMailable(
-                        $severity,
-                        $incidentId,
-                        $eventType,
-                        $message,
-                        $eventData
-                    ));
-                    $deliveredChannels[] = 'email';
-                } catch (\Throwable $e) {
-                    Log::warning("Failed to dispatch security alert email: " . $e->getMessage());
-                }
-            }
-
-            // (b) Webhook / SIEM Delivery
-            $webhookUrl = config('services.security_webhook.url', env('SECURITY_WEBHOOK_URL'));
-            if ($webhookUrl) {
-                try {
-                    Http::timeout(3)->post($webhookUrl, $eventData);
-                    $deliveredChannels[] = 'webhook';
-                } catch (\Throwable $e) {
-                    Log::warning("Failed to dispatch security alert webhook: " . $e->getMessage());
-                }
-            }
-
-            // (c) WhatsApp Alert Record for CRITICAL severity
-            if ($severity === self::SEV_CRITICAL) {
-                try {
-                    $adminPhone = config('services.security.admin_phone', env('SECURITY_ALERT_PHONE'));
-                    if ($adminPhone && DB::getSchemaBuilder()->hasTable('whatsapp_notifications')) {
-                        DB::table('whatsapp_notifications')->insert([
-                            'phone' => $adminPhone,
-                            'message' => "🚨 [CRITICAL SECURITY ALERT] Incident {$incidentId}: {$message}. IP: {$eventData['source_ip']}",
-                            'status' => 'pending',
-                            'school_id' => $context['school_id'] ?? 1,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-                        $deliveredChannels[] = 'whatsapp_queue';
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning("Failed to queue security alert whatsapp: " . $e->getMessage());
-                }
-            }
+        if (in_array($severity, [self::SEV_HIGH, self::SEV_CRITICAL], true)) {
+            $deliveredChannels = array_merge(
+                $deliveredChannels,
+                self::dispatchEscalatedChannels($severity, $incidentId, $eventType, $message, $eventData, $context)
+            );
         }
 
         // 7. Dispatch Event for custom event listeners
         try {
             event(new SecurityAlertTriggered($eventData));
             $deliveredChannels[] = 'event_bus';
-        } catch (\Throwable $e) {
-            Log::warning("Failed to dispatch SecurityAlertTriggered event: " . $e->getMessage());
+        } catch (Throwable $e) {
+            Log::warning('Failed to dispatch SecurityAlertTriggered event: ' . $e->getMessage());
         }
 
         return [
@@ -197,6 +138,64 @@ class SecurityAlertService
             'payload' => $eventData,
             'delivered_channels' => $deliveredChannels,
         ];
+    }
+
+    /**
+     * Deliver escalated alerts via email, webhook, and critical admin WhatsApp queue.
+     *
+     * @return string[]
+     */
+    private static function dispatchEscalatedChannels(
+        string $severity,
+        string $incidentId,
+        string $eventType,
+        string $message,
+        array $eventData,
+        array $context
+    ): array {
+        $channels = [];
+
+        if ($securityEmail = config('mail.security_alerts_to')) {
+            try {
+                Mail::to($securityEmail)->send(new SecurityAlertMailable($severity, $incidentId, $eventType, $message, $eventData));
+                $channels[] = 'email';
+            } catch (Throwable $e) {
+                Log::warning('Failed to dispatch security alert email: ' . $e->getMessage());
+            }
+        }
+
+        if ($webhookUrl = config('services.security_webhook.url')) {
+            try {
+                Http::timeout(3)->post($webhookUrl, $eventData);
+                $channels[] = 'webhook';
+            } catch (Throwable $e) {
+                Log::warning('Failed to dispatch security alert webhook: ' . $e->getMessage());
+            }
+        }
+
+        if ($severity === self::SEV_CRITICAL) {
+            try {
+                $adminPhone = config('services.security.admin_phone');
+                if ($adminPhone && Schema::hasTable('whatsapp_notifications')) {
+                    DB::table('whatsapp_notifications')->insert([
+                        'school_id'       => $context['school_id'] ?? null,
+                        'recipient_phone' => $adminPhone,
+                        'recipient_name'  => 'Security Administrator',
+                        'template_name'   => 'security_alert',
+                        'message_body'    => "[CRITICAL SECURITY ALERT] Incident {$incidentId}: {$message}. IP: {$eventData['source_ip']}",
+                        'status'          => 'queued',
+                        'attempts'        => 0,
+                        'created_at'      => now(),
+                        'updated_at'      => now(),
+                    ]);
+                    $channels[] = 'whatsapp_queue';
+                }
+            } catch (Throwable $e) {
+                Log::warning('Failed to queue security alert whatsapp: ' . $e->getMessage());
+            }
+        }
+
+        return $channels;
     }
 
     /**
@@ -219,15 +218,7 @@ class SecurityAlertService
     {
         $sanitized = [];
         foreach ($data as $key => $value) {
-            $isSensitive = false;
-            foreach (self::$sensitivePatterns as $pattern) {
-                if (preg_match($pattern, (string) $key)) {
-                    $isSensitive = true;
-                    break;
-                }
-            }
-
-            if ($isSensitive) {
+            if (preg_match(self::SENSITIVE_KEY_PATTERN, (string) $key) === 1) {
                 $sanitized[$key] = '[REDACTED_BY_SECURITY_POLICY]';
             } elseif (is_array($value)) {
                 $sanitized[$key] = self::redactSensitiveData($value);
@@ -235,6 +226,7 @@ class SecurityAlertService
                 $sanitized[$key] = $value;
             }
         }
+
         return $sanitized;
     }
 }

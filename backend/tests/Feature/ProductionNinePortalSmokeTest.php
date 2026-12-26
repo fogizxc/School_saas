@@ -3,12 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\School;
-use App\Models\StudentRecord;
 use App\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ProductionNinePortalSmokeTest extends TestCase

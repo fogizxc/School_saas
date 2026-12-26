@@ -29,6 +29,7 @@
                                 </span>
                             @elseif(in_array($head, ['laboratory', 'technology', 'library']))
                                 <span class="badge px-2 py-1 mr-2 font-size-xs" style="background: rgba(79, 70, 229, 0.1); color: #4F46E5; font-weight: 700;">
+                                <span class="badge px-2 py-1 mr-2 font-size-xs" style="background: rgba(15, 118, 110, 0.1); color: #0F766E; font-weight: 700;">
                                     {{ strtoupper($head) }}
                                 </span>
                             @elseif(in_array($head, ['examination']))

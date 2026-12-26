@@ -23,53 +23,63 @@ class Mk extends Qs
     /** ADD ORDINAL SUFFIX TO POSITION **/
     public static function getSuffix($number)
     {
-        if($number < 1){ return NULL;}
+        if ($number < 1) {
+            return null;
+        }
 
-        $ends = array('th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th');
-        if ((($number % 100) >= 11) && (($number % 100) <= 13))
-            return $number . '<sup>th</sup>';
-        else
-            return $number . '<sup>' . $ends[$number % 10] . '</sup>';
+        $ends = ['th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th'];
+        $suffix = ($number % 100 >= 11 && $number % 100 <= 13) ? 'th' : $ends[$number % 10];
+
+        return $number . '<sup>' . $suffix . '</sup>';
     }
 
     /*Get Subject Total Per Term*/
     public static function getSubTotalTerm($st_id, $sub_id, $term, $class_id, $year)
     {
-        $d = ['student_id' => $st_id, 'subject_id' => $sub_id, 'my_class_id' => $class_id, 'year' => $year];
+        $tex = 'tex' . $term;
+        $val = Mark::where(['student_id' => $st_id, 'subject_id' => $sub_id, 'my_class_id' => $class_id, 'year' => $year])
+            ->where($tex, '>', 0)
+            ->value($tex);
 
-        $tex = 'tex'.$term;
-        $sub_total = Mark::where($d)->select($tex)->get()->where($tex, '>', 0);
-        return $sub_total->count() > 0 ? $sub_total->first()->$tex : '-';
+        return $val !== null ? $val : '-';
+    }
+
+    private static function countByGradePrefixes(Collection $marks, array $prefixes): int
+    {
+        $like = Qs::likeOperator();
+        $gradeIds = Grade::where(function ($q) use ($like, $prefixes) {
+            foreach ($prefixes as $prefix) {
+                $q->orWhere('name', $like, $prefix);
+            }
+        })->pluck('id')->all();
+
+        return self::markGradeFilter($marks, $gradeIds);
     }
 
     public static function countDistinctions(Collection $marks)
     {
-        $gradeIDS = Grade::where('name', 'LIKE', 'A%')->orWhere('name', 'LIKE', 'B%')->get()->pluck('id')->toArray();
-        return self::markGradeFilter($marks, $gradeIDS);
+        return self::countByGradePrefixes($marks, ['A%', 'B%']);
     }
 
     public static function countPasses(Collection $marks)
     {
-        $gradeIDS = Grade::where('name', 'LIKE', 'D%')->orWhere('name', 'LIKE', 'E%')->get()->pluck('id')->toArray();
-        return self::markGradeFilter($marks, $gradeIDS);
+        return self::countByGradePrefixes($marks, ['D%', 'E%']);
     }
 
     public static function countCredits(Collection $marks)
     {
-        $gradeIDS = Grade::where('name', 'LIKE', 'C%')->get()->pluck('id')->toArray();
-        return self::markGradeFilter($marks, $gradeIDS);
+        return self::countByGradePrefixes($marks, ['C%']);
     }
 
     public static function countFailures(Collection $marks)
     {
-        $gradeIDS = Grade::where('name', 'LIKE', 'F%')->get()->pluck('id')->toArray();
-        return self::markGradeFilter($marks, $gradeIDS);
+        return self::countByGradePrefixes($marks, ['F%']);
     }
 
     public static function countStudents($exam_id, $class_id, $section_id, $year)
     {
         $d = ['exam_id' => $exam_id, 'my_class_id' => $class_id, 'section_id' => $section_id, 'year' => $year];
-        return Mark::where($d)->select('student_id')->distinct()->get()->count();
+        return Mark::where($d)->distinct()->count('student_id');
     }
 
     protected static function markGradeFilter(Collection $marks, $gradeIDS)
@@ -146,10 +156,9 @@ class Mk extends Qs
         $d = ['student_id' => $st_id, 'year' => self::getCurrentSession()];
 
         $marks = Mark::where('my_class_id', '<>', $class_id)->where($d);
-        if($marks->get()->count() > 0){
-            $exr = ExamRecord::where('my_class_id', '<>', $class_id)->where($d);
+        if ((clone $marks)->exists()) {
+            ExamRecord::where('my_class_id', '<>', $class_id)->where($d)->delete();
             $marks->delete();
-            $exr->delete();
         }
         return true;
     }

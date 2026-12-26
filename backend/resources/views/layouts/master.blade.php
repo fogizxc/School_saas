@@ -30,83 +30,40 @@
     </script>
 </head>
 
+@php
+    $isDedicatedPortal = Qs::userIsSchoolOwner() || Qs::userIsParent() || Qs::userIsStudent() || Qs::userIsTeacher() || Qs::userIsAccountant() || Qs::userIsPrincipal() || Qs::userIsAccountManager() || Qs::userIsSoftwareOwner() || Qs::userIsLibrarian();
+    $urgentAlert = ($isDedicatedPortal || Auth::check()) ? Qs::getActiveUrgentAnnouncement() : null;
+@endphp
+
 <body class="{{ Qs::portalTheme() }} {{ in_array(Route::currentRouteName(), ['payments.invoice', 'marks.tabulation', 'marks.show', 'ttr.manage', 'ttr.show']) ? 'sidebar-xs' : '' }}">
 
-    @if(Qs::userIsSchoolOwner() || Qs::userIsParent() || Qs::userIsStudent() || Qs::userIsTeacher() || Qs::userIsAccountant() || Qs::userIsPrincipal() || Qs::userIsAccountManager() || Qs::userIsSoftwareOwner())
+    @if($isDedicatedPortal || Auth::check())
+        @if(!$isDedicatedPortal)
+            @include('partials.top_menu')
+        @endif
         <div class="page-content">
             @include('partials.menu')
             <div class="sidebar-mobile-backdrop" id="sidebarMobileBackdrop" aria-hidden="true"></div>
             <div class="content-wrapper">
-                @include('partials.top_menu')
+                @if($isDedicatedPortal)
+                    @include('partials.top_menu')
+                @else
+                    @include('partials.header')
+                @endif
 
-                <div class="content lumora-main-content">
+                <div class="{{ $isDedicatedPortal ? 'content lumora-main-content' : 'content' }}">
+                    @include('partials.flash_alerts')
                     {{--Error Alert Area--}}
                     @if($errors->any())
                         <div class="alert alert-danger border-0 alert-dismissible">
                             <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
-
                             @foreach($errors->all() as $er)
                                 <span><i class="icon-arrow-right5"></i> {{ $er }}</span> <br>
                             @endforeach
-
                         </div>
                     @endif
                     <div id="ajax-alert" style="display: none"></div>
 
-                    @php
-                        $urgentAlert = \App\Models\PrincipalAnnouncement::where('priority', 'urgent')
-                            ->where('is_active', true)
-                            ->latest()
-                            ->first();
-                    @endphp
-                    @if($urgentAlert)
-                        <div class="alert alert-danger border-0 d-flex align-items-center justify-content-between p-3 mb-4 shadow-sm" style="background: #4E0D1B; color: #FAF6F0; border-radius: 12px; border-left: 4px solid #D5AF62;">
-                            <div class="d-flex align-items-center">
-                                <div class="mr-3 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; min-width: 40px; border-radius: 8px; background: rgba(255,255,255,0.12);">
-                                    <i class="icon-warning22 text-white font-size-lg"></i>
-                                </div>
-                                <div>
-                                    <span class="badge badge-warning text-dark font-weight-bold px-2 py-1 mr-2" style="font-size: 10px; border-radius: 4px;">HEAD OF SCHOOL DIRECTIVE</span>
-                                    <strong class="font-weight-semibold text-white mr-2">{{ $urgentAlert->title }}</strong>
-                                    <span class="text-white opacity-90 font-size-sm">{{ $urgentAlert->message }}</span>
-                                </div>
-                            </div>
-                            <button type="button" class="close text-white opacity-75" data-dismiss="alert" style="outline: none;"><span>&times;</span></button>
-                        </div>
-                    @endif
-
-                    @yield('content')
-                </div>
-            </div>
-        </div>
-    @elseif(Auth::check())
-        @include('partials.top_menu')
-        <div class="page-content">
-            @include('partials.menu')
-            <div class="sidebar-mobile-backdrop" id="sidebarMobileBackdrop" aria-hidden="true"></div>
-            <div class="content-wrapper">
-                @include('partials.header')
-
-                <div class="content">
-                    {{--Error Alert Area--}}
-                    @if($errors->any())
-                        <div class="alert alert-danger border-0 alert-dismissible">
-                            <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
-
-                            @foreach($errors->all() as $er)
-                                <span><i class="icon-arrow-right5"></i> {{ $er }}</span> <br>
-                            @endforeach
-
-                        </div>
-                    @endif
-                    <div id="ajax-alert" style="display: none"></div>
-
-                    @php
-                        $urgentAlert = \App\Models\PrincipalAnnouncement::where('priority', 'urgent')
-                            ->where('is_active', true)
-                            ->latest()
-                            ->first();
-                    @endphp
                     @if($urgentAlert)
                         <div class="alert alert-danger border-0 d-flex align-items-center justify-content-between p-3 mb-4 shadow-sm" style="background: #4E0D1B; color: #FAF6F0; border-radius: 12px; border-left: 4px solid #D5AF62;">
                             <div class="d-flex align-items-center">

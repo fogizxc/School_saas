@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\FeeAuditLog;
 use App\Models\OfflineFeeCommission;
 use App\Models\Payment;
 use App\Models\PaymentRecord;

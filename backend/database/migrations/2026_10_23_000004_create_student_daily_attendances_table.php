@@ -16,7 +16,7 @@ class CreateStudentDailyAttendancesTable extends Migration
         if (!Schema::hasTable('student_daily_attendances')) {
             Schema::create('student_daily_attendances', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('student_id')->index(); // user_id or student_record_id
                 $table->unsignedInteger('student_record_id')->nullable()->index();
                 $table->date('attendance_date')->index();

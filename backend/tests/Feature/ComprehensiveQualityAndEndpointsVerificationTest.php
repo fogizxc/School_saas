@@ -4,9 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Book;
 use App\Models\BookRequest;
-use App\Models\Payment;
-use App\Models\PaymentRecord;
-use App\Models\Receipt;
 use App\Models\School;
 use App\Repositories\PaymentRepo;
 use App\Services\TenantContext;

@@ -42,16 +42,20 @@ class FeeAuditLog extends Eloquent
 
     public static function logAction($action, $userId, $studentId = null, $paymentRecordId = null, $receiptId = null, $amount = 0, $metadata = [])
     {
-        $ref = is_array($metadata) && isset($metadata['receipt_no']) 
-            ? $metadata['receipt_no'] 
+        $ref = is_array($metadata) && isset($metadata['receipt_no'])
+            ? $metadata['receipt_no']
             : (is_array($metadata) && isset($metadata['class']) ? $metadata['class'] : 'AUDIT-' . strtoupper(substr(md5(uniqid()), 0, 8)));
 
-        $details = is_array($metadata) 
-            ? 'Action: ' . $action . ' | ' . json_encode($metadata) 
+        $details = is_array($metadata)
+            ? 'Action: ' . $action . ' | ' . json_encode($metadata)
             : (string) $metadata;
 
+        $resolvedSchoolId = \App\Services\TenantContext::getSchoolId()
+            ?: (auth()->check() ? auth()->user()->school_id : null)
+            ?: ($paymentRecordId ? PaymentRecord::withoutGlobalScopes()->where('id', $paymentRecordId)->value('school_id') : null);
+
         return self::create([
-            'school_id' => \App\Services\TenantContext::getSchoolId() ?: 1,
+            'school_id' => $resolvedSchoolId,
             'user_id' => $userId,
             'payment_record_id' => $paymentRecordId,
             'receipt_id' => $receiptId,

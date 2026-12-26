@@ -11,8 +11,12 @@ DB_NAME="${DB_NAME:-lumora_staging}"
 DB_USER="${DB_USER:-$(whoami)}"
 DB_HOST="${DB_HOST:-127.0.0.1}"
 DB_PORT="${DB_PORT:-5432}"
-ENCRYPTION_KEY="${BACKUP_ENCRYPTION_KEY:-LumoraSecretBackupKey2026!Protected}"
-PHP_BIN="${PHP_BIN:-/opt/homebrew/opt/php@8.5/bin/php}"
+ENCRYPTION_KEY="${BACKUP_ENCRYPTION_KEY:?BACKUP_ENCRYPTION_KEY must be set before running encrypted backups}"
+PHP_BIN="${PHP_BIN:-$(command -v php || true)}"
+if [ -z "$PHP_BIN" ]; then
+    echo "ERROR: PHP CLI binary not found in PATH. Set PHP_BIN explicitly." >&2
+    exit 1
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CRYPTO_HELPER="$SCRIPT_DIR/lumora_backup_crypto.php"

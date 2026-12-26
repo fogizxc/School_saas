@@ -80,7 +80,7 @@
 
         /* Receipt Header */
         .receipt-header {
-            background: linear-gradient(135deg, var(--lumora-navy) 0%, #1e3656 100%);
+            background: var(--lumora-navy);
             color: #fff;
             padding: 35px 40px 25px;
             border-bottom: 4px solid var(--lumora-gold);

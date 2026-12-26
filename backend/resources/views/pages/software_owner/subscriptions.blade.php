@@ -11,6 +11,7 @@
     @if(session('flash_success'))
         <div class="alert alert-success alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm" style="background: #E8F5E9; border-color: #4CAF50; color: #1B5E20; border-radius: 12px;">
             <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Success!</span> {{ session('flash_success') }}
+            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Updated:</span> {{ session('flash_success') }}
         </div>
     @endif
 
@@ -53,29 +54,6 @@
             </div>
             <span class="badge badge-gold-ring px-3 py-1 font-size-xs font-weight-bold">
                 {{ $invoices->total() }} Invoices Logged
-            </span>
-        </div>
-    </div>
-
-    <!-- Friendly Non-Tech Quick Guide Ribbon -->
-    <div class="lumora-user-guide-ribbon mb-4 shadow-sm">
-        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 16px;">
-            <div class="d-flex align-items-center flex-wrap" style="gap: 18px;">
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">1</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;"><strong>Search or Filter:</strong> Find invoices by academy name, invoice #, or ref</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">2</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;"><strong>1-Click Status:</strong> Mark paid or flag overdue with instant ledger update</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">3</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;"><strong>Record Invoices:</strong> Dynamic preview calculates tier pricing automatically</span>
-                </div>
-            </div>
-            <span class="badge badge-light-blue px-3 py-1 font-weight-bold" style="font-size: 11.5px;">
-                <i class="icon-info22 mr-1"></i> Billing Guide
             </span>
         </div>
     </div>
@@ -130,7 +108,7 @@
                     </select>
                     <select name="plan" class="form-control" style="border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 12.5px; height: 36px; color: #10223D; background: #FFFFFF; font-weight: 500;" onchange="this.form.submit()">
                         <option value="">All Plans</option>
-                        @foreach(['starter','growth','premium','mega','ultimate','enterprise'] as $plan)
+                        @foreach(['starter','standard','growth','premium','mega','ultimate','enterprise'] as $plan)
                         <option value="{{ $plan }}" {{ request('plan')==$plan?'selected':'' }}>{{ ucfirst($plan) }}</option>
                         @endforeach
                     </select>

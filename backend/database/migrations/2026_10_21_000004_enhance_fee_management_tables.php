@@ -40,7 +40,7 @@ class EnhanceFeeManagementTables extends Migration
         // 4. Create fee_audit_logs table
         Schema::create('fee_audit_logs', function (Blueprint $table) {
             $table->increments('id');
-            $table->unsignedInteger('school_id')->nullable();
+            $table->unsignedBigInteger('school_id')->nullable();
             $table->unsignedInteger('user_id')->nullable(); // user who initiated action (accountant, parent, admin)
             $table->unsignedInteger('payment_record_id')->nullable();
             $table->unsignedInteger('receipt_id')->nullable();

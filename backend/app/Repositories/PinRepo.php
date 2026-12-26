@@ -10,7 +10,7 @@ class PinRepo
 {
     protected function getSchoolId()
     {
-        return Auth::check() ? (Auth::user()->school_id ?: 1) : 1;
+        return \App\Services\TenantContext::getSchoolId() ?: (Auth::check() ? Auth::user()->school_id : null);
     }
 
     public function create($data)

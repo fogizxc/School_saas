@@ -19,13 +19,16 @@ class AjaxController extends Controller
 
     public function get_lga($state_id)
     {
-//        $state_id = Qs::decodeHash($state_id);
-//        return ['id' => Qs::hash($q->id), 'name' => $q->name];
+        if (empty($state_id)) {
+            return response()->json([]);
+        }
 
         $lgas = $this->loc->getLGAs($state_id);
-        return $data = $lgas->map(function($q){
+        $data = $lgas->map(function($q){
             return ['id' => $q->id, 'name' => $q->name];
-        })->all();
+        })->values()->all();
+
+        return response()->json($data);
     }
 
     public function get_class_sections($class_id)

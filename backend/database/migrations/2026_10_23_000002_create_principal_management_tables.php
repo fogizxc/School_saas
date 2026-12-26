@@ -17,7 +17,7 @@ class CreatePrincipalManagementTables extends Migration
         if (!Schema::hasTable('principal_announcements')) {
             Schema::create('principal_announcements', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('author_id')->nullable()->index();
                 $table->string('author_name')->default('Dr. Arthur Vance (Principal)');
                 $table->string('title');
@@ -35,7 +35,7 @@ class CreatePrincipalManagementTables extends Migration
         if (!Schema::hasTable('parent_principal_inquiries')) {
             Schema::create('parent_principal_inquiries', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('parent_id')->nullable()->index();
                 $table->string('parent_name')->nullable();
                 $table->unsignedInteger('student_id')->nullable()->index();
@@ -55,7 +55,7 @@ class CreatePrincipalManagementTables extends Migration
         if (!Schema::hasTable('principal_appointments')) {
             Schema::create('principal_appointments', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('parent_id')->nullable()->index();
                 $table->string('parent_name')->nullable();
                 $table->unsignedInteger('student_id')->nullable()->index();
@@ -74,7 +74,7 @@ class CreatePrincipalManagementTables extends Migration
         if (!Schema::hasTable('principal_honors')) {
             Schema::create('principal_honors', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('student_id')->index();
                 $table->string('student_name');
                 $table->string('class_name')->nullable()->default('Grade 5-B');
@@ -93,7 +93,7 @@ class CreatePrincipalManagementTables extends Migration
         if (!Schema::hasTable('term_result_releases')) {
             Schema::create('term_result_releases', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('exam_id')->nullable()->index();
                 $table->string('exam_name');
                 $table->string('term', 50)->default('First Term');
@@ -110,7 +110,7 @@ class CreatePrincipalManagementTables extends Migration
         if (!Schema::hasTable('staff_leave_requests')) {
             Schema::create('staff_leave_requests', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('teacher_id')->index();
                 $table->string('teacher_name');
                 $table->string('leave_type', 40)->default('casual'); // medical, casual, maternity, study, emergency

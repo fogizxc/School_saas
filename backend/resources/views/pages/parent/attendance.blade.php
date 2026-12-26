@@ -17,9 +17,9 @@
             @foreach($children as $ch)
                 @php
                     $isActive = ($selectedChild && $selectedChild->id == $ch->id);
-                    $childPhoto = $ch->user->photo ?: asset('assets/images/student-leo.jpg');
+                    $childPhoto = $ch->user->photo ?: \App\Helpers\Qs::getDefaultUserImage();
                 @endphp
-                <a href="{{ route('parent.attendance', ['child' => $ch->id]) }}" 
+                <a href="{{ route('parent.attendance', ['child' => $ch->id]) }}"
                    class="parent-child-pill {{ $isActive ? 'active' : 'inactive' }}">
                     <img src="{{ $childPhoto }}" class="rounded-circle mr-2" style="width: 24px; height: 24px; object-fit: cover;">
                     <span style="font-size: 12.5px; font-weight: 600;">{{ $ch->user->name }}</span>
@@ -281,11 +281,11 @@
             </div>
             <form method="post" action="{{ route('parent.attendance.excuse') }}">
                 @csrf
-                <input type="hidden" name="student_id" value="{{ $selectedChild->id }}">
+                <input type="hidden" name="student_id" value="{{ $selectedChild?->id }}">
                 <div class="modal-body p-4">
                     <div class="form-group mb-3">
                         <label class="font-size-xs text-muted font-weight-semibold mb-1">Student</label>
-                        <input type="text" class="form-control form-control-sm" value="{{ $selectedChild->user->name }} ({{ $selectedChild->my_class->name ?? '' }})" disabled>
+                        <input type="text" class="form-control form-control-sm" value="{{ $selectedChild?->user?->name ?? 'No Child Linked' }} ({{ $selectedChild?->my_class?->name ?? '' }})" disabled>
                     </div>
                     <div class="form-group mb-3">
                         <label class="font-size-xs text-muted font-weight-semibold mb-1">Date of Absence *</label>

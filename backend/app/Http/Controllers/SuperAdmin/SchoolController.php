@@ -2,10 +2,16 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Helpers\Qs;
 use App\Http\Controllers\Controller;
+use App\Models\CredentialAuditLog;
 use App\Models\School;
+use App\Models\Setting;
+use App\Models\State;
+use App\Services\InstitutionalOnboardingService;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
 class SchoolController extends Controller
@@ -32,14 +38,25 @@ class SchoolController extends Controller
      */
     public function create()
     {
-        return view('pages.super_admin.schools.create');
+        $states = State::orderBy('name')->get();
+        return view('pages.software_owner.onboard', compact('states'));
     }
 
     /**
      * Store a new school in database.
      */
-    public function store(Request $request)
+    public function store(Request $request, InstitutionalOnboardingService $onboardingService)
     {
+        if ($request->filled('school_owner_name')) {
+            $data = $request->all();
+            if ($request->hasFile('logo')) {
+                $data['logo'] = $request->file('logo');
+            }
+            $result = $onboardingService->provisionInstitution($data, auth()->user());
+            return view('pages.software_owner.onboard_success', $result)
+                ->with('flash_success', "School '{$result['school']->name}' created successfully with dual credentials.");
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'code' => 'nullable|string|max:50|unique:schools,code',
@@ -96,9 +113,10 @@ class SchoolController extends Controller
             'status' => 'required|in:active,suspended,trial,inactive',
             'subscription_plan' => 'required|in:starter,standard,premium,enterprise',
             'subscription_status' => 'required|in:active,trial,past_due,canceled',
+            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
         ]);
 
-        $school->update([
+        $updateData = [
             'name' => $request->name,
             'email' => $request->email,
             'phone' => $request->phone,
@@ -107,7 +125,23 @@ class SchoolController extends Controller
             'subscription_plan' => $request->subscription_plan,
             'subscription_status' => $request->subscription_status,
             'current_session' => $request->current_session ?: $school->current_session,
-        ]);
+        ];
+
+        if ($request->hasFile('logo')) {
+            $logo = $request->file('logo');
+            $f = Qs::getFileMetaData($logo);
+            $filename = 'school_' . $school->id . '_logo_' . time() . '.' . $f['ext'];
+            $path = $logo->storeAs('schools/' . $school->id, $filename, 'public');
+            $logoUrl = '/storage/' . $path;
+            $updateData['logo'] = $logoUrl;
+
+            Setting::updateOrCreate(
+                ['type' => 'logo', 'school_id' => $school->id],
+                ['description' => $logoUrl]
+            );
+        }
+
+        $school->update($updateData);
 
         return redirect()->route('super_admin.schools.index')->with('flash_success', "School '{$school->name}' updated successfully.");
     }
@@ -119,6 +153,12 @@ class SchoolController extends Controller
     {
         $school = School::findOrFail($id);
         TenantContext::setSchool($school->id);
+        CredentialAuditLog::log([
+            'performed_by' => Auth::id(),
+            'school_id' => $school->id,
+            'action' => 'tenant_context_switched',
+            'details' => "Platform admin switched active tenant context to {$school->name} (#{$school->id}).",
+        ]);
 
         return redirect()->route('dashboard')->with('flash_success', "Switched into school context: '{$school->name}'. All views are now scoped to this school.");
     }
@@ -128,7 +168,16 @@ class SchoolController extends Controller
      */
     public function exitSchoolSwitch()
     {
+        $prevId = TenantContext::getSchoolId();
         TenantContext::clearOverride();
+        if ($prevId) {
+            CredentialAuditLog::log([
+                'performed_by' => Auth::id(),
+                'school_id' => $prevId,
+                'action' => 'tenant_context_exited',
+                'details' => "Platform admin exited tenant context for school #{$prevId}.",
+            ]);
+        }
 
         return redirect()->route('super_admin.schools.index')->with('flash_success', 'Exited school context. Operating at Platform Super Admin level.');
     }

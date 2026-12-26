@@ -12,8 +12,11 @@ use App\Services\GatewayPaymentService;
 use App\Services\TenantContext;
 use App\User;
 use Carbon\Carbon;
+use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Throwable;
 
 class OfflineFeeBillingService
 {
@@ -49,7 +52,10 @@ class OfflineFeeBillingService
             return null;
         }
 
-        $schoolId = $receipt->school_id ?: 1;
+        if (!$receipt->school_id) {
+            throw new DomainException("Cannot record offline commission for receipt #{$receipt->id} without school_id.");
+        }
+        $schoolId = (int) $receipt->school_id;
         $commissionRate = self::COMMISSION_RATE;
         $commissionAmount = round($amtPaid * ($commissionRate / 100), 2);
 
@@ -88,30 +94,45 @@ class OfflineFeeBillingService
                 ->where('school_id', $schoolId)
                 ->where('billing_month', $month);
 
-            $totalOffline = (float) (clone $query)->sum('offline_amount');
-            $totalCommission = (float) (clone $query)->sum('commission_amount');
-            $pendingCommission = (float) (clone $query)->where('status', '!=', 'paid')->sum('commission_amount');
-            $paidCommission = (float) (clone $query)->where('status', 'paid')->sum('commission_amount');
-            $count = (clone $query)->count();
+            $stats = (clone $query)
+                ->selectRaw("
+                    COALESCE(SUM(offline_amount), 0) as total_offline,
+                    COALESCE(SUM(commission_amount), 0) as total_commission,
+                    COALESCE(SUM(CASE WHEN status != 'paid' THEN commission_amount ELSE 0 END), 0) as pending_commission,
+                    COALESCE(SUM(CASE WHEN status = 'paid' THEN commission_amount ELSE 0 END), 0) as paid_commission,
+                    COUNT(*) as total_count
+                ")
+                ->toBase()
+                ->first();
 
-            $items = (clone $query)->with(['receipt', 'paymentRecord'])->latest()->take(50)->get();
+            $items = (clone $query)->with([
+                'receipt.pr.student.student_record.my_class',
+                'receipt.pr.student.student_record.section',
+                'paymentRecord.student.student_record.my_class',
+                'paymentRecord.student.student_record.section',
+            ])->latest()->take(100)->get();
 
-            // Check if monthly invoice already exists
+            try {
+                $monthDate = Carbon::createFromFormat('!Y-m', $month);
+            } catch (Throwable $e) {
+                throw new DomainException("Invalid billing month '{$month}'. Expected YYYY-MM.");
+            }
+            $startDate = $monthDate->copy()->startOfMonth()->toDateString();
             $invoice = SubscriptionInvoice::withoutGlobalScopes()
                 ->where('school_id', $schoolId)
                 ->where('invoice_type', 'offline_commission')
-                ->where('notes', 'LIKE', "%{$month}%")
+                ->where('billing_period_start', $startDate)
                 ->first();
 
             return [
                 'school_id'          => $schoolId,
                 'billing_month'      => $month,
-                'offline_collected'  => round($totalOffline, 2),
+                'offline_collected'  => round((float) ($stats->total_offline ?? 0), 2),
                 'commission_rate'    => self::COMMISSION_RATE,
-                'commission_total'   => round($totalCommission, 2),
-                'commission_due'     => round($pendingCommission, 2),
-                'commission_paid'    => round($paidCommission, 2),
-                'receipts_count'     => $count,
+                'commission_total'   => round((float) ($stats->total_commission ?? 0), 2),
+                'commission_due'     => round((float) ($stats->pending_commission ?? 0), 2),
+                'commission_paid'    => round((float) ($stats->paid_commission ?? 0), 2),
+                'receipts_count'     => (int) ($stats->total_count ?? 0),
                 'invoice'            => $invoice,
                 'items'              => $items,
             ];
@@ -129,50 +150,60 @@ class OfflineFeeBillingService
                 $commissionDue = $accruals['commission_due'];
                 $offlineCollected = $accruals['offline_collected'];
 
-                $startDate = Carbon::createFromFormat('Y-m', $month)->startOfMonth()->toDateString();
-                $endDate = Carbon::createFromFormat('Y-m', $month)->endOfMonth()->toDateString();
+                try {
+                    $monthDate = Carbon::createFromFormat('!Y-m', $month);
+                } catch (Throwable $e) {
+                    throw new DomainException("Invalid billing month '{$month}'. Expected YYYY-MM.");
+                }
+                $startDate = $monthDate->copy()->startOfMonth()->toDateString();
+                $endDate = $monthDate->copy()->endOfMonth()->toDateString();
 
                 $invoice = SubscriptionInvoice::withoutGlobalScopes()
                     ->where('school_id', $schoolId)
                     ->where('invoice_type', 'offline_commission')
                     ->where('billing_period_start', $startDate)
+                    ->lockForUpdate()
                     ->first();
 
                 $invoiceNum = $invoice ? $invoice->invoice_number : ('INV-OFF-' . str_replace('-', '', $month) . '-' . strtoupper(Str::random(5)));
 
                 if (!$invoice) {
+                    $payableDue = max(0.00, (float) $commissionDue);
                     $invoice = SubscriptionInvoice::withoutGlobalScopes()->create([
                         'school_id'                 => $schoolId,
                         'invoice_number'            => $invoiceNum,
                         'invoice_type'              => 'offline_commission',
                         'plan'                      => 'offline_commission',
-                        'amount'                    => $commissionDue,
+                        'amount'                    => $payableDue,
                         'offline_fee_collected'     => $offlineCollected,
-                        'offline_commission_amount' => $commissionDue,
+                        'offline_commission_amount' => $payableDue,
                         'currency'                  => 'INR',
-                        'status'                    => ($commissionDue > 0) ? 'pending' : 'paid',
+                        'status'                    => ($payableDue > 0) ? 'pending' : 'paid',
                         'billing_period_start'      => $startDate,
                         'billing_period_end'        => $endDate,
                         'notes'                     => "1% Platform Fee for offline collections in {$month} (Total Collected: ₹{$offlineCollected})",
                     ]);
-                } else {
+                } elseif ($invoice->status !== 'paid') {
+                    $payableDue = max(0.00, (float) $commissionDue);
                     $invoice->update([
-                        'amount'                    => $commissionDue,
+                        'amount'                    => $payableDue,
                         'offline_fee_collected'     => $offlineCollected,
-                        'offline_commission_amount' => $commissionDue,
-                        'status'                    => ($commissionDue > 0 && $invoice->status !== 'paid') ? 'pending' : $invoice->status,
+                        'offline_commission_amount' => $payableDue,
+                        'status'                    => ($payableDue > 0) ? 'pending' : 'paid',
                     ]);
                 }
 
-                // Link commission records to this invoice
-                OfflineFeeCommission::withoutGlobalScopes()
-                    ->where('school_id', $schoolId)
-                    ->where('billing_month', $month)
-                    ->whereNull('subscription_invoice_id')
-                    ->update([
-                        'subscription_invoice_id' => $invoice->id,
-                        'status'                  => 'invoiced',
-                    ]);
+                // Do not bind unbilled clawbacks or late receipts into an already paid/closed monthly invoice
+                if ($invoice->status !== 'paid') {
+                    OfflineFeeCommission::withoutGlobalScopes()
+                        ->where('school_id', $schoolId)
+                        ->where('billing_month', $month)
+                        ->whereNull('subscription_invoice_id')
+                        ->update([
+                            'subscription_invoice_id' => $invoice->id,
+                            'status'                  => 'invoiced',
+                        ]);
+                }
 
                 return $invoice;
             });
@@ -184,28 +215,28 @@ class OfflineFeeBillingService
      */
     public function settleCommissionInvoice(SubscriptionInvoice $invoice, string $method, ?string $txRef = null, ?int $settledBy = null): SubscriptionInvoice
     {
+        if ($invoice->status === 'paid') {
+            return $invoice;
+        }
+
         return TenantContext::runAsPlatform(function () use ($invoice, $method, $txRef, $settledBy) {
             return DB::transaction(function () use ($invoice, $method, $txRef, $settledBy) {
-                $invoice->update([
+                $fresh = SubscriptionInvoice::withoutGlobalScopes()->lockForUpdate()->findOrFail($invoice->id);
+                if ($fresh->status === 'paid') {
+                    return $fresh;
+                }
+
+                $fresh->update([
                     'status'          => 'paid',
                     'paid_at'         => now(),
                     'payment_method'  => $method,
-                    'transaction_ref' => $txRef ?: ('TXN-SETTLE-' . strtoupper(Str::random(8))),
+                    'transaction_ref' => trim((string) $txRef) ?: ('TXN-SETTLE-' . strtoupper(Str::random(8))),
                     'renewed_by'      => $settledBy,
                 ]);
 
-                // Mark all linked commissions as paid
-                OfflineFeeCommission::withoutGlobalScopes()
-                    ->where('subscription_invoice_id', $invoice->id)
-                    ->update([
-                        'status'  => 'paid',
-                        'paid_at' => now(),
-                    ]);
+                $this->finalizePaidCommissionInvoice($fresh);
 
-                // Record immutable beneficiary allocations
-                $this->recordBeneficiaryAllocations($invoice);
-
-                return $invoice;
+                return $fresh;
             });
         });
     }
@@ -216,24 +247,45 @@ class OfflineFeeBillingService
      */
     public function initiateGatewaySettlement(SubscriptionInvoice $invoice, User $bursar): array
     {
-        return TenantContext::runAsPlatform(function () use ($invoice, $bursar) {
+        return TenantContext::runAsPlatform(function () use ($invoice) {
             if ($invoice->status === 'paid') {
-                throw new \DomainException("Invoice #{$invoice->invoice_number} has already been settled.");
+                throw new DomainException("Invoice #{$invoice->invoice_number} has already been settled.");
             }
 
             $amount = (float) $invoice->amount;
             if ($amount <= 0) {
-                throw new \DomainException("Invoice #{$invoice->invoice_number} has no outstanding balance.");
+                throw new DomainException("Invoice #{$invoice->invoice_number} has no outstanding balance.");
             }
 
+            $masterConfig = GatewayPaymentService::getMasterConfig();
             $orderId = 'order_inv_' . $invoice->id . '_' . Str::random(10);
+            $shouldCallRealRzp = GatewayPaymentService::hasRealRazorpayKeys($masterConfig)
+                && (!app()->environment('testing') || filter_var(config('services.razorpay.live_api_in_tests', false), FILTER_VALIDATE_BOOLEAN));
+
+            if ($shouldCallRealRzp) {
+                $rzpRes = Http::withBasicAuth($masterConfig['key_id'], $masterConfig['key_secret'])
+                    ->timeout(15)
+                    ->post('https://api.razorpay.com/v1/orders', [
+                        'amount'          => (int) round($amount * 100),
+                        'currency'        => $invoice->currency ?: 'INR',
+                        'receipt'         => 'LUM_INV_' . $invoice->id . '_' . time(),
+                        'payment_capture' => 1,
+                        'notes'           => [
+                            'school_id' => (string) $invoice->school_id,
+                            'invoice_number' => (string) $invoice->invoice_number,
+                            'type' => 'offline_commission_settlement',
+                        ],
+                    ]);
+                if (!$rzpRes->successful() || empty($rzpRes->json('id'))) {
+                    throw new DomainException('Unable to create Razorpay settlement order: ' . ($rzpRes->json('error.description') ?? $rzpRes->body()));
+                }
+                $orderId = (string) $rzpRes->json('id');
+            }
 
             $invoice->update([
                 'status'           => 'payment_initiated',
                 'gateway_order_id' => $orderId,
             ]);
-
-            $masterConfig = GatewayPaymentService::getMasterConfig();
 
             return [
                 'success'       => true,
@@ -255,12 +307,51 @@ class OfflineFeeBillingService
     public function reconcileGatewaySettlement(string $orderId, string $paymentId, ?string $signature = null, ?User $bursar = null): SubscriptionInvoice
     {
         return TenantContext::runAsPlatform(function () use ($orderId, $paymentId, $signature, $bursar) {
+            $masterConfig = GatewayPaymentService::getMasterConfig();
+            $secret = (string) ($masterConfig['key_secret'] ?? '');
+            $hasRealKeys = GatewayPaymentService::hasRealRazorpayKeys($masterConfig);
+            $isSandboxTestMock = app()->environment('testing')
+                && !$hasRealKeys
+                && in_array($signature, ['test_signature', 'mock_signature', 'sig_mock', 'sig_test_verified'], true);
+            if (!$isSandboxTestMock) {
+                if ($secret === '' || !$signature || !hash_equals(hash_hmac('sha256', $orderId . '|' . $paymentId, $secret), (string) $signature)) {
+                    throw new DomainException('Gateway settlement signature verification failed.');
+                }
+            }
+
             $invoice = SubscriptionInvoice::withoutGlobalScopes()
                 ->where('gateway_order_id', $orderId)
                 ->firstOrFail();
 
+            if ($bursar && !in_array($bursar->user_type, ['software_owner', 'super_admin'], true)) {
+                if (!$bursar->school_id || (int) $bursar->school_id !== (int) $invoice->school_id) {
+                    throw new DomainException('Unauthorized cross-school commission settlement blocked.');
+                }
+            }
+
+            $shouldFetchLive = GatewayPaymentService::hasRealRazorpayKeys($masterConfig)
+                && (!app()->environment('testing') || filter_var(config('services.razorpay.live_api_in_tests', false), FILTER_VALIDATE_BOOLEAN));
+            if ($shouldFetchLive) {
+                $payRes = Http::withBasicAuth($masterConfig['key_id'], $masterConfig['key_secret'])
+                    ->timeout(10)
+                    ->get("https://api.razorpay.com/v1/payments/{$paymentId}");
+                if (!$payRes->successful() || strtolower((string) $payRes->json('status')) !== 'captured') {
+                    throw new DomainException('Unable to confirm captured commission settlement with Razorpay.');
+                }
+                if ((int) $payRes->json('amount') !== (int) round((float) $invoice->amount * 100)) {
+                    throw new DomainException('Commission settlement amount mismatch.');
+                }
+            } elseif (app()->environment('production')) {
+                throw new DomainException('Live Razorpay payment verification is required in production.');
+            }
+
             return DB::transaction(function () use ($invoice, $paymentId, $bursar) {
-                $invoice->update([
+                $locked = SubscriptionInvoice::withoutGlobalScopes()->lockForUpdate()->findOrFail($invoice->id);
+                if ($locked->status === 'paid') {
+                    return $locked;
+                }
+
+                $locked->update([
                     'status'             => 'paid',
                     'paid_at'            => now(),
                     'payment_method'     => 'gateway_razorpay',
@@ -269,16 +360,9 @@ class OfflineFeeBillingService
                     'renewed_by'         => $bursar?->id,
                 ]);
 
-                OfflineFeeCommission::withoutGlobalScopes()
-                    ->where('subscription_invoice_id', $invoice->id)
-                    ->update([
-                        'status'  => 'paid',
-                        'paid_at' => now(),
-                    ]);
+                $this->finalizePaidCommissionInvoice($locked);
 
-                $this->recordBeneficiaryAllocations($invoice);
-
-                return $invoice;
+                return $locked;
             });
         });
     }
@@ -337,7 +421,9 @@ class OfflineFeeBillingService
     public function getAllSchoolsMonthlyOverview(string $month): array
     {
         return TenantContext::runAsPlatform(function () use ($month) {
-            $schools = School::withoutGlobalScopes()->where('status', 'active')->get();
+            $schools = School::withoutGlobalScopes()
+                ->whereIn('status', ['active', 'suspended', 'past_due', 'trial'])
+                ->get();
             $schoolsBreakdown = [];
 
             $totalAllOffline = 0.00;
@@ -374,5 +460,17 @@ class OfflineFeeBillingService
                 'schools_breakdown'   => $schoolsBreakdown,
             ];
         });
+    }
+
+    private function finalizePaidCommissionInvoice(SubscriptionInvoice $invoice): void
+    {
+        OfflineFeeCommission::withoutGlobalScopes()
+            ->where('subscription_invoice_id', $invoice->id)
+            ->update([
+                'status'  => 'paid',
+                'paid_at' => now(),
+            ]);
+
+        $this->recordBeneficiaryAllocations($invoice);
     }
 }

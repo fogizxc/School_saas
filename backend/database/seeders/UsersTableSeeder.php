@@ -1,17 +1,16 @@
 <?php
+
 namespace Database\Seeders;
 
+use App\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use App\Helpers\Qs;
-use Illuminate\Support\Str;
 
 class UsersTableSeeder extends Seeder
 {
-
     /**
-     * Run the database seeds.
+     * Run the database seeds with clean, essential accounts.
      *
      * @return void
      */
@@ -23,153 +22,143 @@ class UsersTableSeeder extends Seeder
 
         DB::table('users')->delete();
 
-        $this->createNewUsers();
-        $this->createManyUsers(3);
-    }
+        $password = Hash::make('lumora123'); // Universal testing password
 
-    protected function createNewUsers()
-    {
-        $password = Hash::make('lumora123'); // Default user password
-
-        $d = [
-
+        $users = [
+            // 1. Software Owner / Super Admin
             [
+                'id' => 1,
                 'name' => 'Raghav Sharma',
                 'email' => 'raghav@lumoracluster.com',
                 'username' => 'raghav',
                 'password' => $password,
                 'user_type' => 'super_admin',
                 'school_id' => null,
-                'code' => strtoupper(Str::random(10)),
-                'remember_token' => Str::random(10),
+                'code' => 'SWO-RAGHAV',
+                'must_change_password' => false,
             ],
-
             [
-                'name' => 'Admin KORA',
-                'email' => 'admin@admin.com',
-                'password' => $password,
-                'user_type' => 'admin',
-                'username' => 'admin',
-                'school_id' => 1,
-                'code' => strtoupper(Str::random(10)),
-                'remember_token' => Str::random(10),
-            ],
-
-            [
+                'id' => 2,
                 'name' => 'Raghav Sharma (Software Owner)',
                 'email' => 'owner@lumoracluster.com',
                 'username' => 'software_owner',
                 'password' => $password,
                 'user_type' => 'software_owner',
                 'school_id' => null,
-                'code' => strtoupper(Str::random(10)),
-                'remember_token' => Str::random(10),
+                'code' => 'SWO-PRIMARY',
+                'must_change_password' => false,
             ],
 
+            // 2. School Admin
             [
-                'name' => 'Operations Account Manager',
-                'email' => 'manager@lumora.test',
-                'username' => 'account_manager',
+                'id' => 3,
+                'name' => 'Rajiv Kapoor (School Admin)',
+                'email' => 'admin@school.test',
                 'password' => $password,
-                'user_type' => 'account_manager',
+                'user_type' => 'admin',
+                'username' => 'admin',
                 'school_id' => 1,
-                'code' => strtoupper(Str::random(10)),
-                'remember_token' => Str::random(10),
+                'code' => 'ADM-KAPOOR',
+                'must_change_password' => false,
             ],
 
+            // 3. School Owner
             [
-                'name' => 'Sir Arthur (School Owner)',
+                'id' => 4,
+                'name' => 'Vikramaditya Singhania (School Owner)',
                 'email' => 'owner@school.test',
                 'username' => 'school_owner',
                 'password' => $password,
                 'user_type' => 'school_owner',
                 'school_id' => 1,
-                'code' => strtoupper(Str::random(10)),
-                'remember_token' => Str::random(10),
+                'code' => 'OWN-SINGHANIA',
+                'must_change_password' => false,
             ],
 
+            // 4. Principal
             [
-                'name' => 'Dr. Eleanor Vance (Principal)',
+                'id' => 5,
+                'name' => 'Dr. Ananya Iyer (Principal)',
                 'email' => 'principal@school.test',
                 'username' => 'principal',
                 'password' => $password,
                 'user_type' => 'principal',
                 'school_id' => 1,
-                'code' => strtoupper(Str::random(10)),
-                'remember_token' => Str::random(10),
+                'code' => 'PRN-IYER',
+                'must_change_password' => false,
             ],
 
+            // 5. Account Manager (SaaS Operations)
             [
-                'name' => 'Clara Bennett (Librarian)',
+                'id' => 6,
+                'name' => 'Aakash Verma (Account Manager)',
+                'email' => 'manager@lumora.test',
+                'username' => 'account_manager',
+                'password' => $password,
+                'user_type' => 'account_manager',
+                'school_id' => 1,
+                'code' => 'ACM-VERMA',
+                'must_change_password' => false,
+            ],
+
+            // 6. Accountant / Bursar
+            [
+                'id' => 7,
+                'name' => 'Rajesh Mehta (Accountant)',
+                'email' => 'accountant@school.test',
+                'username' => 'accountant',
+                'password' => $password,
+                'user_type' => 'accountant',
+                'school_id' => 1,
+                'code' => 'ACC-MEHTA',
+                'must_change_password' => false,
+            ],
+
+            // 7. Teacher
+            [
+                'id' => 8,
+                'name' => 'Sunita Sharma (Teacher)',
+                'email' => 'teacher@school.test',
+                'username' => 'teacher',
+                'password' => $password,
+                'user_type' => 'teacher',
+                'school_id' => 1,
+                'code' => 'TCH-SHARMA',
+                'must_change_password' => false,
+            ],
+
+            // 8. Librarian
+            [
+                'id' => 9,
+                'name' => 'Priya Nair (Librarian)',
                 'email' => 'librarian@school.test',
                 'username' => 'librarian',
                 'password' => $password,
                 'user_type' => 'librarian',
                 'school_id' => 1,
-                'code' => strtoupper(Str::random(10)),
-                'remember_token' => Str::random(10),
+                'code' => 'LIB-NAIR',
+                'must_change_password' => false,
             ],
 
+            // 9. Parent
             [
-                'name' => 'Teacher Chike',
-                'email' => 'teacher@teacher.com',
-                'user_type' => 'teacher',
-                'username' => 'teacher',
-                'password' => $password,
-                'school_id' => 1,
-                'code' => strtoupper(Str::random(10)),
-                'remember_token' => Str::random(10),
-            ],
-
-            [
-                'name' => 'Parent Kaba',
-                'email' => 'parent@parent.com',
-                'user_type' => 'parent',
+                'id' => 10,
+                'name' => 'Ramesh Gupta (Parent)',
+                'email' => 'parent@school.test',
                 'username' => 'parent',
                 'password' => $password,
+                'user_type' => 'parent',
                 'school_id' => 1,
-                'code' => strtoupper(Str::random(10)),
-                'remember_token' => Str::random(10),
-            ],
-
-            [
-                'name' => 'Accountant Jeff',
-                'email' => 'accountant@accountant.com',
-                'user_type' => 'accountant',
-                'username' => 'accountant',
-                'password' => $password,
-                'school_id' => 1,
-                'code' => strtoupper(Str::random(10)),
-                'remember_token' => Str::random(10),
+                'code' => 'PAR-GUPTA',
+                'phone' => '+91 98765 11111',
+                'must_change_password' => false,
             ],
         ];
-        DB::table('users')->insert($d);
-    }
 
-    protected function createManyUsers(int $count)
-    {
-        $data = [];
-        $user_type = Qs::getAllUserTypes(['super_admin', 'librarian', 'student']);
-
-        for ($i = 1; $i <= $count; $i++) {
-
-            foreach ($user_type as $k => $ut) {
-
-                $data[] = [
-                    'name' => ucfirst($user_type[$k]) . ' ' . $i,
-                    'email' => $user_type[$k] . $i . '@' . $user_type[$k] . '.com',
-                    'user_type' => $user_type[$k],
-                    'username' => $user_type[$k] . $i,
-                    'password' => Hash::make($user_type[$k]),
-                    'school_id' => 1,
-                    'code' => strtoupper(Str::random(10)),
-                    'remember_token' => Str::random(10),
-                ];
-
-            }
-
+        User::unguard();
+        foreach ($users as $u) {
+            User::create($u);
         }
-
-        DB::table('users')->insert($data);
+        User::reguard();
     }
 }

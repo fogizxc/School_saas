@@ -16,7 +16,7 @@ class DocumentStorageService
      */
     public static function getDisk()
     {
-        $configuredDisk = env('DOCUMENTS_STORAGE_DISK', 'documents');
+        $configuredDisk = config('filesystems.documents_disk', 'documents');
         return Storage::disk($configuredDisk);
     }
 
@@ -25,7 +25,33 @@ class DocumentStorageService
      */
     public static function getDiskName(): string
     {
-        return env('DOCUMENTS_STORAGE_DISK', 'documents');
+        return (string) config('filesystems.documents_disk', 'documents');
+    }
+
+    /**
+     * Render a print-grade A4 DomPDF instance with Unicode font support and screen toolbars disabled.
+     */
+    public static function makePdf(string $view, array $data = [], string $paper = 'a4', string $orientation = 'portrait')
+    {
+        $pdf = PDF::loadView($view, array_merge($data, ['isPdf' => true]))
+            ->setPaper($paper, $orientation);
+
+        $dompdf = $pdf->getDomPDF();
+        $dompdf->set_option('isFontSubsettingEnabled', true);
+        $dompdf->set_option('isHtml5ParserEnabled', true);
+        $dompdf->set_option('defaultFont', 'DejaVu Sans');
+        $dompdf->set_option('dpi', 96);
+
+        return $pdf;
+    }
+
+    /**
+     * Render a view directly as a downloadable A4 PDF response.
+     */
+    public static function downloadPdf(string $view, array $data, string $filename, string $paper = 'a4', string $orientation = 'portrait')
+    {
+        $safeFilename = preg_replace('/[^A-Za-z0-9_\-\.]/', '_', $filename);
+        return self::makePdf($view, $data, $paper, $orientation)->download($safeFilename);
     }
 
     /**

@@ -20,7 +20,7 @@
         @php
             $photo = $s->user->photo;
             if (!$photo || str_contains($photo, 'localhost')) {
-                $photo = ($loop->iteration % 2 == 1) ? asset('assets/images/student-leo.jpg') : asset('assets/images/student-emma.jpg');
+                $photo = Qs::getDefaultUserImage();
             }
         @endphp
         <div class="col-md-6 col-lg-6 mb-4">
@@ -28,7 +28,7 @@
                 {{-- Header with Photo and Badges --}}
                 <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                     <div class="d-flex align-items-center">
-                        <img src="{{ $photo }}" alt="{{ $s->user->name }}" class="rounded mr-3 shadow-sm" style="width: 64px; height: 64px; object-fit: cover; border: 2px solid #D5AF62;" onerror="this.onerror=null;this.src='{{ asset('assets/images/student-leo.jpg') }}';">
+                        <img src="{{ $photo }}" alt="{{ $s->user->name }}" class="rounded mr-3 shadow-sm" style="width: 64px; height: 64px; object-fit: cover; border: 2px solid #D5AF62;" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                         <div>
                             <h5 class="font-weight-bold mb-1" style="color: #10223D; font-size: 19px;">{{ $s->user->name }}</h5>
                             <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
@@ -55,7 +55,8 @@
                         </div>
                         <div class="col-sm-6 mb-2 mb-sm-1">
                             <span class="text-muted d-block font-size-xs text-uppercase font-weight-semibold">Attendance Standing</span>
-                            <span class="font-weight-bold text-success font-size-sm"><i class="icon-checkmark3 mr-1"></i> 95% (Excellent)</span>
+                            @php $attMeta = $attendanceStanding[$s->id] ?? ['label' => 'Not marked yet', 'class' => 'text-muted']; @endphp
+                            <span class="font-weight-bold {{ $attMeta['class'] }} font-size-sm"><i class="icon-checkmark3 mr-1"></i> {{ $attMeta['label'] }}</span>
                         </div>
                         <div class="col-12 pt-2 border-top">
                             <span class="text-muted d-block font-size-xs text-uppercase font-weight-semibold">Email / Username</span>
@@ -69,7 +70,7 @@
                 {{-- Action Buttons: Elegant Two-Tier Layout (No Congestion or Overlapping) --}}
                 <div class="mt-3">
                     {{-- Primary Action: Marksheet & Whole Year Results --}}
-                    <a href="{{ route('parent.grades', ['child' => $s->id]) }}" class="btn btn-block font-weight-bold py-2 mb-2 shadow-sm d-flex align-items-center justify-content-center" style="background: linear-gradient(135deg, #4E0D1B 0%, #6E1326 100%); color: #FFFFFF; border-radius: 8px; font-size: 13.5px; border: 1px solid #4E0D1B; transition: all 0.2s ease;">
+                    <a href="{{ route('parent.grades', ['child' => $s->id]) }}" class="btn btn-block font-weight-bold py-2 mb-2 shadow-sm d-flex align-items-center justify-content-center" style="background: #4E0D1B; color: #FFFFFF; border-radius: 8px; font-size: 13.5px; border: 1px solid #4E0D1B; transition: all 0.2s ease;">
                         <i class="icon-certificate mr-2 text-warning" style="font-size: 16px;"></i> Marksheet & Whole Year Results
                     </a>
 
@@ -123,13 +124,13 @@
                         @php
                             $tblPhoto = $s->user->photo;
                             if (!$tblPhoto || str_contains($tblPhoto, 'localhost')) {
-                                $tblPhoto = ($loop->iteration % 2 == 1) ? asset('assets/images/student-leo.jpg') : asset('assets/images/student-emma.jpg');
+                                $tblPhoto = Qs::getDefaultUserImage();
                             }
                         @endphp
                         <tr>
                             <td class="font-weight-semibold">{{ $loop->iteration }}</td>
                             <td>
-                                <img class="rounded shadow-sm" style="height: 42px; width: 42px; object-fit: cover; border: 1.5px solid #10223D;" src="{{ $tblPhoto }}" alt="photo" onerror="this.onerror=null;this.src='{{ asset('assets/images/student-leo.jpg') }}';">
+                                <img class="rounded shadow-sm" style="height: 42px; width: 42px; object-fit: cover; border: 1.5px solid #10223D;" src="{{ $tblPhoto }}" alt="photo" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                             </td>
                             <td class="font-weight-bold" style="color: #10223D; font-size: 14.5px;">{{ $s->user->name }}</td>
                             <td><span class="badge badge-light border font-weight-semibold">{{ $s->adm_no }}</span></td>

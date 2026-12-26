@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded', function() {
+function initLumoraCustomScripts() {
 
     if (typeof $.fn.datepicker !== 'undefined') {
         $('.date-pick').datepicker();
@@ -67,23 +67,25 @@ document.addEventListener('DOMContentLoaded', function() {
         if ($('body').hasClass('student-portal-theme')) return 'lumora_student_sidebar_retracted';
         if ($('body').hasClass('accountant-portal-theme')) return 'lumora_accountant_sidebar_retracted';
         if ($('body').hasClass('principal-portal-theme')) return 'lumora_principal_sidebar_retracted';
+        if ($('body').hasClass('software-owner-portal-theme')) return 'lumora_software_owner_sidebar_retracted';
+        if ($('body').hasClass('account-manager-portal-theme')) return 'lumora_account_manager_sidebar_retracted';
         return 'lumora_parent_sidebar_retracted';
     }
 
     function setParentSidebarState(retracted) {
         var storageKey = getSidebarStorageKey();
         if (retracted) {
-            document.documentElement.classList.add('parent-sidebar-retracted');
+            document.documentElement.classList.add('parent-sidebar-retracted', 'sidebar-xs');
             $body.addClass('parent-sidebar-retracted sidebar-xs').removeClass('sidebar-mobile-main');
             localStorage.setItem(storageKey, 'true');
-            $('#parentSidebarArrowToggle .parent-toggle-arrow-icon').addClass('rotated');
-            $('#parentSidebarArrowToggle').attr('title', 'Expand Sidebar (Ctrl+B)');
+            $('.parent-toggle-arrow-icon').addClass('rotated');
+            $('#parentSidebarArrowToggle, .parent-sidebar-arrow-btn').attr('title', 'Expand Sidebar (Ctrl+B)');
         } else {
             document.documentElement.classList.remove('parent-sidebar-retracted', 'sidebar-xs');
             $body.removeClass('parent-sidebar-retracted sidebar-xs');
             localStorage.setItem(storageKey, 'false');
-            $('#parentSidebarArrowToggle .parent-toggle-arrow-icon').removeClass('rotated');
-            $('#parentSidebarArrowToggle').attr('title', 'Retract Sidebar (Ctrl+B)');
+            $('.parent-toggle-arrow-icon').removeClass('rotated');
+            $('#parentSidebarArrowToggle, .parent-sidebar-arrow-btn').attr('title', 'Retract Sidebar (Ctrl+B)');
         }
         if ($flyout) $flyout.removeClass('show');
         window.dispatchEvent(new Event('resize'));
@@ -93,16 +95,27 @@ document.addEventListener('DOMContentLoaded', function() {
     var savedState = localStorage.getItem(getSidebarStorageKey());
     setParentSidebarState(savedState === 'true');
 
-    // Core Toggle Function
+    // Core Toggle Function (Desktop Retract/Extract + Mobile Drawer Toggle)
     function toggleParentSidebar(e) {
-        if (e && e.preventDefault) e.preventDefault();
-        var isRetracted = $body.hasClass('parent-sidebar-retracted') || document.documentElement.classList.contains('parent-sidebar-retracted');
-        setParentSidebarState(!isRetracted);
+        if (e) {
+            if (e.preventDefault) e.preventDefault();
+            if (e.stopPropagation) e.stopPropagation();
+        }
+        if (window.innerWidth < 768) {
+            $body.toggleClass('sidebar-mobile-main').removeClass('sidebar-mobile-secondary sidebar-mobile-right');
+        } else {
+            var isRetracted = $body.hasClass('parent-sidebar-retracted') || 
+                              $body.hasClass('sidebar-xs') || 
+                              document.documentElement.classList.contains('parent-sidebar-retracted');
+            setParentSidebarState(!isRetracted);
+        }
     }
 
-    // Attach click events to both Sidebar Arrow Button and Topbar Button
-    $(document).on('click', '#parentSidebarArrowToggle', toggleParentSidebar);
-    $(document).on('click', '#parentNavbarToggleBtn', toggleParentSidebar);
+    // Unbind duplicate default handlers from app.js to eliminate collision / double-toggle
+    $('.sidebar-main-toggle, .sidebar-mobile-main-toggle').off('click');
+
+    // Attach unified click events to Sidebar Arrow Buttons, Topbar Toggle, and Mobile Toggles
+    $(document).on('click', '#parentSidebarArrowToggle, .parent-sidebar-arrow-btn, #parentNavbarToggleBtn, .sidebar-main-toggle, .sidebar-mobile-main-toggle', toggleParentSidebar);
 
     // Keyboard shortcut: Ctrl + B or Cmd + B to toggle sidebar
     $(document).on('keydown', function(e) {
@@ -265,3 +278,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     initLumoraMobileTabs();
     initLumoraMobileTables();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initLumoraCustomScripts);
+} else {
+    initLumoraCustomScripts();
+}

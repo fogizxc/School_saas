@@ -1,47 +1,74 @@
 <script>
 
-    function getLGA(state_id){
+    function getLGA(state_id, selected_id){
+        var lga = $('#lga_id');
+        if (!state_id) {
+            lga.empty().append($('<option>', { value: '', text: 'Select State First' }));
+            if ($.fn.select2) {
+                lga.trigger('change');
+            }
+            return;
+        }
+
         var url = '{{ route('get_lga', [':id']) }}';
         url = url.replace(':id', state_id);
-        var lga = $('#lga_id');
 
         $.ajax({
             dataType: 'json',
             url: url,
             success: function (resp) {
-                //console.log(resp);
                 lga.empty();
+                lga.append($('<option>', {
+                    value: '',
+                    text: 'Select District...'
+                }));
                 $.each(resp, function (i, data) {
-                    lga.append($('<option>', {
+                    var opt = $('<option>', {
                         value: data.id,
                         text: data.name
-                    }));
+                    });
+                    if (selected_id && (selected_id == data.id || selected_id == data.name)) {
+                        opt.prop('selected', true);
+                    }
+                    lga.append(opt);
                 });
-
+                if ($.fn.select2) {
+                    lga.trigger('change');
+                }
             }
-        })
+        });
     }
 
     function getClassSections(class_id, destination){
+        var section = destination ? $(destination) : $('#section_id');
+        if (!class_id) {
+            section.empty().append($('<option>', { value: '', text: 'Select Class First' }));
+            if ($.fn.select2) {
+                section.trigger('change');
+            }
+            return;
+        }
+
         var url = '{{ route('get_class_sections', [':id']) }}';
         url = url.replace(':id', class_id);
-        var section = destination ? $(destination) : $('#section_id');
 
         $.ajax({
             dataType: 'json',
             url: url,
             success: function (resp) {
-                //console.log(resp);
                 section.empty();
+                section.append($('<option>', { value: '', text: 'Select Section...' }));
                 $.each(resp, function (i, data) {
                     section.append($('<option>', {
                         value: data.id,
                         text: data.name
                     }));
                 });
-
+                if ($.fn.select2) {
+                    section.trigger('change');
+                }
             }
-        })
+        });
     }
 
     function getClassSubjects(class_id){
@@ -54,7 +81,6 @@
             dataType: 'json',
             url: url,
             success: function (resp) {
-                console.log(resp);
                 section.empty();
                 subject.empty();
                 $.each(resp.sections, function (i, data) {
@@ -281,6 +307,27 @@
         form[0].reset();
     }
 
+    // Universal Anti-Double Submit Guard for Standard HTTP Forms
+    $(document).on('submit', 'form:not(.ajax-form):not(.ajax-update):not([data-no-shield])', function (e) {
+        var $form = $(this);
+        var method = ($form.attr('method') || 'GET').toUpperCase();
+        if (method === 'GET') return true;
 
+        if ($form.data('submitted') === true) {
+            e.preventDefault();
+            return false;
+        }
+
+        $form.data('submitted', true);
+        var $submitBtn = $form.find('button[type="submit"], input[type="submit"]').last();
+        if ($submitBtn.length) {
+            $submitBtn.prop('disabled', true);
+            setTimeout(function() {
+                $form.data('submitted', false);
+                $submitBtn.prop('disabled', false);
+            }, 5000);
+        }
+        return true;
+    });
 
 </script>

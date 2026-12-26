@@ -97,7 +97,7 @@
             left: 0;
             right: 0;
             height: 6px;
-            background: linear-gradient(90deg, var(--lumora-burgundy), var(--lumora-gold), var(--lumora-navy));
+            background: var(--lumora-navy);
         }
 
         .watermark {
@@ -335,6 +335,7 @@
 
 <body>
 
+    @if(empty($isPdf))
     <div class="action-bar">
         @if(Qs::userIsTeamAccount())
             <a href="{{ route('accountant.verifications') }}" class="btn btn-secondary">
@@ -355,6 +356,7 @@
                 </button>
             </div>
         </div>
+    @endif
 
         <div class="receipt-card">
             {{-- Institutional Watermark Seal --}}
@@ -367,24 +369,28 @@
             <div class="watermark">{{ Qs::getSchoolWatermarkText() ?: 'PAID' }}</div>
 
             {{-- Header --}}
+            @php
+                $vSchool = $receipt->pr?->student?->school ?? $receipt->school ?? \App\Services\TenantContext::getSchool();
+            @endphp
             <div class="receipt-header">
                 <div class="school-info">
-                    <img src="{{ Qs::getSchoolLogoUrl() }}" alt="Crest"
+                    <img src="{{ Qs::getSchoolLogoUrl($vSchool) }}" alt="Crest"
                         style="height: 52px; width: 52px; object-fit: contain; margin-bottom: 6px;">
-                    <h1>{{ Qs::getSetting('system_name') ?: 'LUMORA CLUSTER' }}</h1>
-                    @if(Qs::getSchoolMotto())
+                    <h1>{{ strtoupper($vSchool?->name ?: (Qs::getSetting('system_name') ?: 'LUMORA CLUSTER')) }}</h1>
+                    @if(Qs::getSchoolMotto($vSchool))
                         <div style="font-size: 11px; color: var(--lumora-gold); font-style: italic; margin-bottom: 3px;">
-                            “{{ Qs::getSchoolMotto() }}”</div>
+                            "{{ Qs::getSchoolMotto($vSchool) }}"</div>
                     @endif
                     <p>
-                        {{ Qs::getSetting('address') ?: 'Plot 10, Knowledge Park, Education Hub' }}<br>
-                        Phone: {{ Qs::getSetting('phone') ?: '+1 (555) 019-2834' }} &bull; {{
-                        Qs::getSetting('system_email') ?: 'accounts@school.edu' }}
-                        @if(Qs::getSchoolWebsite()) &bull; {{ Qs::getSchoolWebsite() }} @endif
+                        @if($vSchool?->address || Qs::getSetting('address'))
+                            {{ $vSchool?->address ?: Qs::getSetting('address') }}<br>
+                        @endif
+                        Phone: {{ $vSchool?->phone ?: (Qs::getSetting('phone') ?: 'Accounts Office') }} &bull; {{ $vSchool?->email ?: (Qs::getSetting('system_email') ?: 'accounts@school.edu') }}
+                        @if(Qs::getSchoolWebsite($vSchool)) &bull; {{ Qs::getSchoolWebsite($vSchool) }} @endif
                         <br>
                         Academic Session: <strong>{{ $receipt->year ?: '2026-2027' }}</strong>
-                        @if(Qs::getSchoolAffiliation()) &bull; Affil Code:
-                        <strong>{{ Qs::getSchoolAffiliation() }}</strong> @endif
+                        @if(Qs::getSchoolAffiliation($vSchool)) &bull; Affil Code:
+                        <strong>{{ Qs::getSchoolAffiliation($vSchool) }}</strong> @endif
                     </p>
                 </div>
                 <div class="voucher-title-box">
@@ -452,7 +458,7 @@
                             @endif
                         </td>
                         <td style="text-align: right; font-weight: 700; color: #059669; font-size: 15px;">
-                            ${{ number_format($receipt->amt_paid, 2) }}
+                            ₹{{ number_format($receipt->amt_paid, 2) }}
                         </td>
                     </tr>
                 </tbody>
@@ -463,21 +469,21 @@
                 <div class="summary-box">
                     <div class="summary-row">
                         <span>Total Fee Billed:</span>
-                        <span>${{ number_format($receipt->pr->payment->amount ?? $receipt->amt_paid, 2) }}</span>
+                        <span>₹{{ number_format($receipt->pr->payment->amount ?? $receipt->amt_paid, 2) }}</span>
                     </div>
                     @if($receipt->pr && $receipt->pr->concession_amount > 0)
-                        <div class="summary-row" style="color: #4F46E5;">
+                        <div class="summary-row" style="color: #0F766E;">
                             <span>Concession / Scholarship:</span>
-                            <span>-${{ number_format($receipt->pr->concession_amount, 2) }}</span>
+                            <span>-₹{{ number_format($receipt->pr->concession_amount, 2) }}</span>
                         </div>
                     @endif
                     <div class="summary-row total">
                         <span>Amount Paid (This Voucher):</span>
-                        <span style="color: #059669;">${{ number_format($receipt->amt_paid, 2) }}</span>
+                        <span style="color: #059669;">₹{{ number_format($receipt->amt_paid, 2) }}</span>
                     </div>
                     <div class="summary-row balance" style="margin-top: 8px;">
                         <span>Remaining Balance:</span>
-                        <span>${{ number_format($receipt->balance, 2) }}</span>
+                        <span>₹{{ number_format($receipt->balance, 2) }}</span>
                     </div>
                 </div>
             </div>

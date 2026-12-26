@@ -11,7 +11,7 @@ class CreateGatewayAndNotificationTables extends Migration
         // 1. Gateway Orders Table (Razorpay, Cashfree, Mock)
         Schema::create('gateway_orders', function (Blueprint $table) {
             $table->increments('id');
-            $table->unsignedInteger('school_id')->nullable();
+            $table->unsignedBigInteger('school_id')->nullable();
             $table->unsignedInteger('payment_record_id');
             $table->unsignedInteger('user_id'); // parent or student who initiated
             $table->string('gateway', 30)->default('razorpay'); // razorpay, cashfree, mock
@@ -34,7 +34,7 @@ class CreateGatewayAndNotificationTables extends Migration
         // 2. WhatsApp Notification Queue Table
         Schema::create('whatsapp_notifications', function (Blueprint $table) {
             $table->increments('id');
-            $table->unsignedInteger('school_id')->nullable();
+            $table->unsignedBigInteger('school_id')->nullable();
             $table->unsignedInteger('receipt_id')->nullable();
             $table->unsignedInteger('user_id')->nullable();
             $table->string('recipient_phone', 30);

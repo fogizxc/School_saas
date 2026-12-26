@@ -10,7 +10,6 @@ use App\Services\CredentialManagementService;
 use App\Services\SchoolGovernanceService;
 use App\User;
 use Carbon\Carbon;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ArchitectureSeparationTest extends TestCase

@@ -10,77 +10,37 @@ use App\Models\Receipt;
 use App\Models\StudentRecord;
 use App\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class AccountantSampleDataSeeder extends Seeder
 {
     public function run()
     {
         $year = Qs::getCurrentSession();
-        $accountant = User::where('user_type', 'accountant')->first();
-        $accountantId = $accountant ? $accountant->id : 1;
+        $accountantId = User::where('user_type', 'accountant')->value('id') ?? 1;
         $schoolId = 1;
 
-        // Ensure key fee structures exist
-        $fees = [
-            [
-                'title' => 'First Term Tuition Fee',
-                'amount' => 3500,
-                'fee_head' => 'tuition',
-                'year' => $year,
-                'school_id' => $schoolId,
-                'my_class_id' => 1,
-                'ref_no' => 'FEE-' . mt_rand(10000, 99999),
-            ],
-            [
-                'title' => 'Annual Examination & Evaluation Fee',
-                'amount' => 500,
-                'fee_head' => 'examination',
-                'year' => $year,
-                'school_id' => $schoolId,
-                'my_class_id' => 1,
-                'ref_no' => 'FEE-' . mt_rand(10000, 99999),
-            ],
-            [
-                'title' => 'Science & STEM Robotics Lab Fee',
-                'amount' => 450,
-                'fee_head' => 'lab',
-                'year' => $year,
-                'school_id' => $schoolId,
-                'my_class_id' => 1,
-                'ref_no' => 'FEE-' . mt_rand(10000, 99999),
-            ],
-            [
-                'title' => 'Digital Learning & IT Lab Fee',
-                'amount' => 300,
-                'fee_head' => 'technology',
-                'year' => $year,
-                'school_id' => $schoolId,
-                'my_class_id' => 1,
-                'ref_no' => 'FEE-' . mt_rand(10000, 99999),
-            ],
-            [
-                'title' => 'Sports & Co-Curricular Fee',
-                'amount' => 250,
-                'fee_head' => 'sports',
-                'year' => $year,
-                'school_id' => $schoolId,
-                'my_class_id' => 1,
-                'ref_no' => 'FEE-' . mt_rand(10000, 99999),
-            ],
+        $feeDefinitions = [
+            ['First Term Tuition Fee', 3500, 'tuition'],
+            ['Annual Examination & Evaluation Fee', 500, 'examination'],
+            ['Science & STEM Robotics Lab Fee', 450, 'lab'],
+            ['Digital Learning & IT Lab Fee', 300, 'technology'],
+            ['Sports & Co-Curricular Fee', 250, 'sports'],
         ];
 
         $paymentModels = [];
-        foreach ($fees as $f) {
-            $existing = Payment::where('title', $f['title'])->where('year', $year)->first();
-            if (!$existing) {
-                $paymentModels[] = Payment::create($f);
-            } else {
-                $paymentModels[] = $existing;
-            }
+        foreach ($feeDefinitions as [$title, $amount, $feeHead]) {
+            $paymentModels[] = Payment::firstOrCreate(
+                ['title' => $title, 'year' => $year],
+                [
+                    'amount' => $amount,
+                    'fee_head' => $feeHead,
+                    'school_id' => $schoolId,
+                    'my_class_id' => 1,
+                    'ref_no' => 'FEE-' . mt_rand(10000, 99999),
+                ]
+            );
         }
 
-        // Get key students
         $students = StudentRecord::with('user')->take(10)->get();
         if ($students->count() < 5) {
             return;
@@ -90,197 +50,81 @@ class AccountantSampleDataSeeder extends Seeder
         $examFee = $paymentModels[1];
         $labFee = $paymentModels[2] ?? $paymentModels[0];
         $techFee = $paymentModels[3] ?? $paymentModels[1];
-        $sportsFee = $paymentModels[4] ?? $paymentModels[0];
 
-        // 1. Create or update PaymentRecords for students
-        $sampleRecords = [
-            // Student 1 (Student Rohan, user_id: 18) - Already paid
-            // Student 2 (Ramon Labadie, user_id: 19)
-            [
-                'student_id' => $students[1]->user_id,
-                'payment' => $tuitionFee,
-                'status' => 'pending',
-                'paid' => 0,
-                'amt_paid' => 0,
-                'balance' => 3500,
-                'concession_amount' => 0,
-            ],
-            // Student 3 (Mrs. Brandyn Moore, user_id: 20)
-            [
-                'student_id' => $students[2]->user_id,
-                'payment' => $tuitionFee,
-                'status' => 'partial',
-                'paid' => 0,
-                'amt_paid' => 2000,
-                'balance' => 1150,
-                'concession_amount' => 350, // Sibling discount
-            ],
-            // Student 5 (Ali Lueilwitz, user_id: 22)
-            [
-                'student_id' => $students[4]->user_id,
-                'payment' => $tuitionFee,
-                'status' => 'pending',
-                'paid' => 0,
-                'amt_paid' => 0,
-                'balance' => 3500,
-                'concession_amount' => 0,
-            ],
-            // Student 6 (Karina Olson, user_id: 23)
-            [
-                'student_id' => $students[5]->user_id,
-                'payment' => $labFee,
-                'status' => 'pending',
-                'paid' => 0,
-                'amt_paid' => 0,
-                'balance' => 450,
-                'concession_amount' => 0,
-            ],
-            // Student 7 (Kennedi Runte, user_id: 24)
-            [
-                'student_id' => $students[6]->user_id,
-                'payment' => $techFee,
-                'status' => 'pending',
-                'paid' => 0,
-                'amt_paid' => 0,
-                'balance' => 300,
-                'concession_amount' => 0,
-            ],
-            // Student 8 (Lillian Crooks, user_id: 25)
-            [
-                'student_id' => $students[7]->user_id,
-                'payment' => $tuitionFee,
-                'status' => 'pending',
-                'paid' => 0,
-                'amt_paid' => 0,
-                'balance' => 3500,
-                'concession_amount' => 0,
-            ],
-            // Student 9 (Keshawn Greenholt, user_id: 26)
-            [
-                'student_id' => $students[8]->user_id,
-                'payment' => $examFee,
-                'status' => 'pending',
-                'paid' => 0,
-                'amt_paid' => 0,
-                'balance' => 500,
-                'concession_amount' => 0,
-            ],
+        $recordTemplates = [
+            [$students[1]->user_id, $tuitionFee, 'pending', 0,    3500, 0],
+            [$students[2]->user_id, $tuitionFee, 'partial', 2000, 1150, 350],
+            [$students[4]->user_id, $tuitionFee, 'pending', 0,    3500, 0],
+            [$students[5]->user_id, $labFee,     'pending', 0,    450,  0],
+            [$students[6]->user_id, $techFee,    'pending', 0,    300,  0],
+            [$students[7]->user_id, $tuitionFee, 'pending', 0,    3500, 0],
+            [$students[8]->user_id, $examFee,    'pending', 0,    500,  0],
         ];
 
         $createdPRs = [];
-        foreach ($sampleRecords as $sr) {
-            $pr = PaymentRecord::firstOrCreate(
-                [
-                    'student_id' => $sr['student_id'],
-                    'payment_id' => $sr['payment']->id,
-                    'year' => $year,
-                ],
+        foreach ($recordTemplates as [$studentId, $payment, $status, $amtPaid, $balance, $concession]) {
+            $createdPRs[] = PaymentRecord::firstOrCreate(
+                ['student_id' => $studentId, 'payment_id' => $payment->id, 'year' => $year],
                 [
                     'school_id' => $schoolId,
-                    'amt_paid' => $sr['amt_paid'],
-                    'balance' => $sr['balance'],
-                    'paid' => $sr['paid'],
-                    'concession_amount' => $sr['concession_amount'],
-                    'status' => $sr['status'],
+                    'amt_paid' => $amtPaid,
+                    'balance' => $balance,
+                    'paid' => 0,
+                    'concession_amount' => $concession,
+                    'status' => $status,
                     'ref_no' => 'PR-' . strtoupper(substr(md5(uniqid()), 0, 10)),
                 ]
             );
-            $createdPRs[] = $pr;
         }
 
-        // 2. Pending Submissions (Ready for Accountant Review in Queue)
         $pendingItems = [
-            [
-                'pr_id' => $createdPRs[5]->id, // Lillian Crooks - Tuition Fee
-                'amt_paid' => 3500,
-                'payment_method' => 'bank_transfer',
-                'transaction_reference' => 'NEFT-HDFC-99482104',
-                'notes' => 'Full tuition fee paid via NEFT from Guardian Axis Bank acc. UTR: AXIS0049182390.',
-                'evidence_file' => 'assets/images/sample-slip-1.png',
-                'status' => 'pending_verification',
-                'created_at' => now()->subHours(2),
-            ],
-            [
-                'pr_id' => $createdPRs[3]->id, // Karina Olson - Lab Fee
-                'amt_paid' => 450,
-                'payment_method' => 'upi',
-                'transaction_reference' => 'UPI-GPAY-7819203811',
-                'notes' => 'Google Pay UPI QR payment for Science & Robotics lab kit.',
-                'evidence_file' => 'assets/images/sample-slip-2.png',
-                'status' => 'pending_verification',
-                'created_at' => now()->subHours(4),
-            ],
-            [
-                'pr_id' => $createdPRs[2]->id, // Ali Lueilwitz - Tuition Fee
-                'amt_paid' => 3500,
-                'payment_method' => 'bank_transfer',
-                'transaction_reference' => 'IMPS-ICICI-66109283',
-                'notes' => 'IMPS fast transfer from guardian account.',
-                'evidence_file' => 'assets/images/sample-slip-3.png',
-                'status' => 'pending_verification',
-                'created_at' => now()->subDay(),
-            ],
-            [
-                'pr_id' => $createdPRs[4]->id, // Kennedi Runte - Tech Fee
-                'amt_paid' => 300,
-                'payment_method' => 'cash',
-                'transaction_reference' => 'CSH-DEP-44910',
-                'notes' => 'Cash deposited at school cashier counter, counter receipt voucher #44910.',
-                'evidence_file' => null,
-                'status' => 'pending_verification',
-                'created_at' => now()->subHours(5),
-            ],
-            [
-                'pr_id' => $createdPRs[6]->id, // Keshawn Greenholt - Exam Fee
-                'amt_paid' => 500,
-                'payment_method' => 'upi',
-                'transaction_reference' => 'UPI-PAYTM-9920194827',
-                'notes' => 'Paytm UPI QR transaction for term examination entry fee.',
-                'evidence_file' => 'assets/images/sample-slip-4.png',
-                'status' => 'pending_verification',
-                'created_at' => now()->subHours(6),
-            ],
+            [$createdPRs[5]->id, 3500, 'bank_transfer', 'NEFT-HDFC-99482104',   'Full tuition fee paid via NEFT from Guardian Axis Bank acc. UTR: AXIS0049182390.', 'assets/images/sample-slip-1.png', now()->subHours(2)],
+            [$createdPRs[3]->id, 450,  'upi',           'UPI-GPAY-7819203811', 'Google Pay UPI QR payment for Science & Robotics lab kit.',                           'assets/images/sample-slip-2.png', now()->subHours(4)],
+            [$createdPRs[2]->id, 3500, 'bank_transfer', 'IMPS-ICICI-66109283', 'IMPS fast transfer from guardian account.',                                           'assets/images/sample-slip-3.png', now()->subDay()],
+            [$createdPRs[4]->id, 300,  'cash',          'CSH-DEP-44910',       'Cash deposited at school cashier counter, counter receipt voucher #44910.',           null,                              now()->subHours(5)],
+            [$createdPRs[6]->id, 500,  'upi',           'UPI-PAYTM-9920194827','Paytm UPI QR transaction for term examination entry fee.',                           'assets/images/sample-slip-4.png', now()->subHours(6)],
         ];
 
-        foreach ($pendingItems as $item) {
-            $exists = Receipt::where('transaction_reference', $item['transaction_reference'])->first();
-            if (!$exists) {
-                $rc = Receipt::create([
-                    'school_id' => $schoolId,
-                    'pr_id' => $item['pr_id'],
-                    'year' => $year,
-                    'balance' => 0,
-                    'amt_paid' => $item['amt_paid'],
-                    'status' => $item['status'],
-                    'payment_method' => $item['payment_method'],
-                    'transaction_reference' => $item['transaction_reference'],
-                    'evidence_file' => $item['evidence_file'],
-                    'notes' => $item['notes'],
-                    'created_at' => $item['created_at'],
-                    'updated_at' => $item['created_at'],
-                ]);
-
-                FeeAuditLog::create([
-                    'school_id' => $schoolId,
-                    'user_id' => $item['pr_id'] ? PaymentRecord::find($item['pr_id'])->student_id : $accountantId,
-                    'payment_record_id' => $item['pr_id'],
-                    'receipt_id' => $rc->id,
-                    'action' => 'offline_submitted',
-                    'amount' => $item['amt_paid'],
-                    'reference' => $item['transaction_reference'],
-                    'details' => 'Guardian/Student submitted offline payment of $' . number_format($item['amt_paid'], 2) . ' via ' . strtoupper($item['payment_method']) . ' for accountant verification.',
-                    'ip_address' => '127.0.0.1',
-                    'created_at' => $item['created_at'],
-                ]);
+        foreach ($pendingItems as [$prId, $amtPaid, $method, $ref, $notes, $evidenceFile, $timestamp]) {
+            if (Receipt::where('transaction_reference', $ref)->exists()) {
+                continue;
             }
+
+            $rc = Receipt::create([
+                'school_id' => $schoolId,
+                'pr_id' => $prId,
+                'year' => $year,
+                'balance' => 0,
+                'amt_paid' => $amtPaid,
+                'status' => 'pending_verification',
+                'payment_method' => $method,
+                'transaction_reference' => $ref,
+                'evidence_file' => $evidenceFile,
+                'notes' => $notes,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ]);
+
+            FeeAuditLog::create([
+                'school_id' => $schoolId,
+                'user_id' => $prId ? PaymentRecord::find($prId)->student_id : $accountantId,
+                'payment_record_id' => $prId,
+                'receipt_id' => $rc->id,
+                'action' => 'offline_submitted',
+                'amount' => $amtPaid,
+                'reference' => $ref,
+                'details' => 'Guardian/Student submitted offline payment of $' . number_format($amtPaid, 2) . ' via ' . strtoupper($method) . ' for accountant verification.',
+                'ip_address' => '127.0.0.1',
+                'created_at' => $timestamp,
+            ]);
         }
 
-        // 3. Rejected Item for verification queue
+        // Rejected item for verification queue
         $rejectedRef = 'UPI-INVALID-0000';
         if (!Receipt::where('transaction_reference', $rejectedRef)->exists()) {
             $rc = Receipt::create([
                 'school_id' => $schoolId,
-                'pr_id' => $createdPRs[1]->id, // Mrs. Brandyn Moore
+                'pr_id' => $createdPRs[1]->id,
                 'year' => $year,
                 'balance' => 1150,
                 'amt_paid' => 1500,
@@ -308,12 +152,12 @@ class AccountantSampleDataSeeder extends Seeder
             ]);
         }
 
-        // 4. Reversed Item for verification queue
+        // Reversed item for verification queue
         $reversedRef = 'CHQ-BOUNCE-3391';
         if (!Receipt::where('transaction_reference', $reversedRef)->exists()) {
             $rc = Receipt::create([
                 'school_id' => $schoolId,
-                'pr_id' => $createdPRs[0]->id, // Ramon Labadie
+                'pr_id' => $createdPRs[0]->id,
                 'receipt_no' => 'LUM-2026-REC-00088',
                 'year' => $year,
                 'balance' => 3500,

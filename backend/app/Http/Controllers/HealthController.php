@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class HealthController extends Controller
 {
@@ -24,41 +24,42 @@ class HealthController extends Controller
         ], 200);
     }
 
+    protected function probeDatabase(): array
+    {
+        try {
+            $t0 = microtime(true);
+            DB::connection()->select('SELECT 1');
+
+            return [true, round((microtime(true) - $t0) * 1000, 2)];
+        } catch (Throwable $e) {
+            return [false, null];
+        }
+    }
+
     /**
      * Kubernetes / Cloudflare Readiness Probe.
      * Verifies that essential dependencies (Database, Cache, Filesystem) are operable.
      */
     public function ready(): JsonResponse
     {
-        $dbStatus = false;
-        $dbLatencyMs = null;
+        [$dbStatus, $dbLatencyMs] = $this->probeDatabase();
         $cacheStatus = false;
         $diskStatus = false;
 
-        // 1. Database Check
-        try {
-            $t0 = microtime(true);
-            DB::connection()->select('SELECT 1');
-            $dbLatencyMs = round((microtime(true) - $t0) * 1000, 2);
-            $dbStatus = true;
-        } catch (\Throwable $e) {
-            $dbStatus = false;
-        }
-
-        // 2. Cache Check
+        // Cache Check
         try {
             $cacheKey = 'health_check_' . microtime(true);
             Cache::put($cacheKey, 1, 10);
             $cacheStatus = (Cache::get($cacheKey) === 1);
             Cache::forget($cacheKey);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $cacheStatus = false;
         }
 
-        // 3. Storage Check
+        // Storage Check
         try {
             $diskStatus = is_writable(storage_path('framework/views'));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $diskStatus = false;
         }
 
@@ -124,16 +125,9 @@ class HealthController extends Controller
             return response('Unauthorized telemetry access.', 403, ['Content-Type' => 'text/plain']);
         }
 
-        $dbUp = 0;
-        $dbLatencyMs = 0;
-        try {
-            $t0 = microtime(true);
-            DB::connection()->select('SELECT 1');
-            $dbLatencyMs = round((microtime(true) - $t0) * 1000, 2);
-            $dbUp = 1;
-        } catch (\Throwable $e) {
-            $dbUp = 0;
-        }
+        [$dbHealthy, $latencyMs] = $this->probeDatabase();
+        $dbUp = $dbHealthy ? 1 : 0;
+        $dbLatencyMs = $latencyMs ?? 0;
 
         $memBytes = memory_get_usage(true);
         $memPeakBytes = memory_get_peak_usage(true);
@@ -177,9 +171,10 @@ class HealthController extends Controller
      */
     protected function authorizeTelemetry(Request $request): bool
     {
-        $token = env('MONITORING_SECRET_TOKEN');
+        $token = config('app.monitoring_token');
         if (!empty($token)) {
-            return $request->header('X-Monitoring-Token') === $token || $request->bearerToken() === $token;
+            $supplied = (string) ($request->header('X-Monitoring-Token') ?: $request->bearerToken() ?: '');
+            return $supplied !== '' && hash_equals((string) $token, $supplied);
         }
 
         // When token not explicitly configured, restrict to local / RFC 1918 private VPC addresses

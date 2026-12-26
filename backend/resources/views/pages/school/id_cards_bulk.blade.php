@@ -247,8 +247,15 @@
             {{ $school->name }} &bull; <strong>{{ $students->count() }}</strong> Cards in Queue
         </div>
         <div style="display: flex; gap: 8px;">
-            <a href="{{ route('school.id_cards') }}" class="btn btn-back">
+            @php
+                $bulkBackRoute = Qs::userIsAccountManager() ? route('account_manager.id_cards') : (Qs::userIsSchoolOwner() ? route('owner.id_cards') : route('school.id_cards'));
+                $bulkPdfRoute = Qs::userIsAccountManager() ? route('account_manager.id_cards.bulk.pdf', request()->query()) : (Qs::userIsSchoolOwner() ? route('owner.id_cards.bulk.pdf', request()->query()) : route('school.id_cards.bulk.pdf', request()->query()));
+            @endphp
+            <a href="{{ $bulkBackRoute }}" class="btn btn-back">
                 &larr; Back to Studio
+            </a>
+            <a href="{{ $bulkPdfRoute }}" class="btn btn-print" style="background: #4E0D1B; color: #FFFFFF;">
+                Download PDF
             </a>
             <button type="button" class="btn btn-print" onclick="window.print()">
                 Print Cohort Batch
@@ -261,7 +268,7 @@
         @forelse($students as $st)
             @php
                 $user = $st->user;
-                $photo = $user && $user->photo ? $user->photo : asset('assets/images/default-avatar.png');
+                $photo = $user && $user->photo ? $user->photo : Qs::getDefaultUserImage();
             @endphp
             <div class="bulk-card">
                 <div class="card-header-band">
@@ -274,7 +281,7 @@
 
                 <div class="card-content">
                     <div class="card-photo-box">
-                        <img src="{{ $photo }}" alt="{{ $user->name ?? 'Scholar' }}" class="card-photo" onerror="this.onerror=null;this.src='{{ asset('assets/images/default-avatar.png') }}';">
+                        <img src="{{ $photo }}" alt="{{ $user->name ?? 'Scholar' }}" class="card-photo" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                         <div class="card-type-tag">STUDENT</div>
                     </div>
 
@@ -301,13 +308,13 @@
 
                 <div class="card-bottom-band">
                     <div class="card-barcode">
-                        ||| | |||| | ||||| ||
+                        <img src="{{ \App\Helpers\BarcodeSvg::toDataUri($st->adm_no ?: ('STU-' . $st->id), 22, 1.1, '#10223D') }}" alt="Student ID Barcode" style="height: 22px; max-width: 135px; display: block;">
                     </div>
                     <div class="card-sig-container">
                         @if($school->principal_signature)
                             <img src="{{ $school->principal_signature }}" alt="Sig" class="card-sig-img">
                         @else
-                            <div style="font-family: cursive; font-size: 9px; color: var(--burgundy);">A. Vance</div>
+                            <div style="font-size: 8px; font-weight: 700; color: var(--burgundy);">{{ $school->principal_name ?: (\App\Helpers\Qs::getSetting('principal_name', $school->id) ?: 'Principal') }}</div>
                         @endif
                         <div class="card-sig-lbl">HEAD OF SCHOOL</div>
                     </div>

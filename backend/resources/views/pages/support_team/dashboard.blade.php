@@ -17,7 +17,7 @@
                 </span>
             </div>
             <h2 class="font-weight-bold mb-1 text-white" style="letter-spacing: -0.4px;">
-                Welcome back, {{ Auth::user()->name }}
+                Institutional overview — {{ Auth::user()->name }}
             </h2>
             <p class="mb-0 text-white-50 font-size-sm">
                 Managing <strong>{{ \App\Services\TenantContext::getSchool()->name ?? 'Lumora Educational Platform' }}</strong>

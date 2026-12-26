@@ -23,7 +23,28 @@
                         <div class="form-group row">
                             <label class="col-lg-3 col-form-label font-weight-semibold">Description</label>
                             <div class="col-lg-9">
-                                <input name="description" value="{{ $dorm->description }}"  type="text" class="form-control" placeholder="Description of Dormitory">
+                                <input name="description" value="{{ $dorm->description }}" type="text" class="form-control" placeholder="Description of Dormitory">
+                            </div>
+                        </div>
+
+                        <div class="form-group row">
+                            <label class="col-lg-3 col-form-label font-weight-semibold">Bed Capacity</label>
+                            <div class="col-lg-9">
+                                <input name="capacity" value="{{ $dorm->capacity ?? 40 }}" type="number" min="1" max="5000" class="form-control" placeholder="40">
+                            </div>
+                        </div>
+
+                        <div class="form-group row">
+                            <label class="col-lg-3 col-form-label font-weight-semibold">Warden Name</label>
+                            <div class="col-lg-9">
+                                <input name="warden_name" value="{{ $dorm->warden_name }}" type="text" class="form-control" placeholder="Hostel Warden Name">
+                            </div>
+                        </div>
+
+                        <div class="form-group row">
+                            <label class="col-lg-3 col-form-label font-weight-semibold">Monthly Fee (₹)</label>
+                            <div class="col-lg-9">
+                                <input name="monthly_fee" value="{{ $dorm->monthly_fee ?? 0 }}" type="number" min="0" step="0.01" class="form-control" placeholder="0.00">
                             </div>
                         </div>
 

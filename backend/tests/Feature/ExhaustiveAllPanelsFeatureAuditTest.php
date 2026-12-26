@@ -2,18 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Helpers\Qs;
 use App\Models\Assignment;
-use App\Models\AssignmentSubmission;
-use App\Models\AttendanceExcuse;
 use App\Models\Book;
 use App\Models\BookRequest;
 use App\Models\ClassType;
-use App\Models\Dorm;
 use App\Models\Exam;
 use App\Models\Grade;
-use App\Models\HelpdeskTicket;
-use App\Models\HomeroomThought;
 use App\Models\MyClass;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
@@ -21,16 +15,11 @@ use App\Models\Receipt;
 use App\Models\School;
 use App\Models\Section;
 use App\Models\StaffLeaveRequest;
-use App\Models\StudentDailyAttendance;
 use App\Models\StudentDisciplinaryRecord;
 use App\Models\StudentRecord;
 use App\Models\StudentTransferCertificate;
 use App\Models\Subject;
 use App\Models\SubscriptionInvoice;
-use App\Models\TeacherLessonPlan;
-use App\Models\TermResultRelease;
-use App\Models\TimeTableRecord;
-use App\Models\WhatsAppNotification;
 use App\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -431,10 +420,10 @@ class ExhaustiveAllPanelsFeatureAuditTest extends TestCase
     {
         $this->actingAs($this->schoolOwner);
 
-        // 1. Executive Cockpit
+        // 1. Owner Dashboard
         $cockpit = $this->get(route('owner.dashboard'));
         $cockpit->assertStatus(200);
-        $cockpit->assertSee('Executive Cockpit');
+        $cockpit->assertSee('Owner Dashboard');
 
         // 2. Strategic Decrees
         $this->get(route('owner.directives'))->assertStatus(200);
@@ -494,15 +483,15 @@ class ExhaustiveAllPanelsFeatureAuditTest extends TestCase
         $this->get(route('owner.export_dossier'))->assertStatus(200);
         $this->get(route('owner.subscription'))->assertStatus(200);
 
-        // 9. Absorbed Campus Admin Suite
-        $this->get(route('students.create'))->assertStatus(200);
+        // 9. Absorbed Campus Admin Suite (admissions & CSV import delegated exclusively to Account Manager)
+        $this->get(route('students.create'))->assertRedirect(route('owner.dashboard'));
         $this->get(route('students.list', $this->class->id))->assertStatus(200);
-        $this->get(route('students.import.index'))->assertStatus(200);
+        $this->get(route('students.import.index'))->assertStatus(403);
         $this->get(route('classes.index'))->assertStatus(200);
         $this->get(route('sections.index'))->assertStatus(200);
         $this->get(route('subjects.index'))->assertStatus(200);
         $this->get(route('tt.index'))->assertStatus(200);
-        $this->get(route('exams.index'))->assertStatus(200);
+        $this->get(route('exams.index'))->assertStatus(403);
         $this->get(route('grades.index'))->assertStatus(200);
         $this->get(route('dorms.index'))->assertStatus(200);
         $this->get(route('users.index'))->assertStatus(200);

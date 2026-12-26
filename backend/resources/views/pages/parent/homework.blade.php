@@ -17,9 +17,9 @@
             @foreach($children as $ch)
                 @php
                     $isActive = ($selectedChild && $selectedChild->id == $ch->id);
-                    $childPhoto = $ch->user->photo ?: asset('assets/images/student-leo.jpg');
+                    $childPhoto = $ch->user->photo ?: \App\Helpers\Qs::getDefaultUserImage();
                 @endphp
-                <a href="{{ route('parent.homework', ['child' => $ch->id]) }}" 
+                <a href="{{ route('parent.homework', ['child' => $ch->id]) }}"
                    class="parent-child-pill {{ $isActive ? 'active' : 'inactive' }}">
                     @if($isActive)
                         <div class="parent-child-check-badge"><i class="icon-checkmark3" style="font-size: 9px;"></i></div>
@@ -57,16 +57,16 @@
     </div>
     <div class="col-sm-6 col-xl-3 mb-3">
         <div class="parent-card p-3 text-center">
-            <div style="color: #6B7280; font-size: 12px; font-weight: 600; text-transform: uppercase;">Evaluated & Graded</div>
+            <div style="color: #6B7280; font-size: 12px; font-weight: 600; text-transform: uppercase;">Evaluated &amp; Graded</div>
             <div class="font-weight-bold mt-1" style="color: #C6A879; font-size: 32px;">{{ $homeworkList->where('status', 'evaluated')->count() }}</div>
-            <span class="badge badge-light border mt-1">Score: 95/100</span>
+            <span class="badge badge-light border mt-1">{{ $homeworkList->where('status', 'evaluated')->count() }} Evaluated</span>
         </div>
     </div>
 </div>
 
 {{-- Assignments Cards List --}}
 <div class="row">
-    @foreach($homeworkList as $hw)
+    @forelse($homeworkList as $hw)
         <div class="col-lg-6 mb-4">
             <div class="parent-card h-100 p-4 d-flex flex-column justify-content-between">
                 <div>
@@ -106,6 +106,7 @@
                     @if($hw['status'] === 'pending')
                         <form method="post" action="{{ route('parent.homework.complete', $hw['id']) }}">
                             @csrf
+                            <input type="hidden" name="student_id" value="{{ $selectedChild ? ($selectedChild->user_id ?? $selectedChild->id) : '' }}">
                             <button type="submit" class="btn btn-xs font-weight-bold" style="background: #10223D; color: #FFFFFF; border-radius: 6px; padding: 5px 12px;">
                                 <i class="icon-checkmark mr-1"></i> Mark as Done
                             </button>
@@ -118,6 +119,12 @@
                 </div>
             </div>
         </div>
-    @endforeach
+    @empty
+        <div class="col-12">
+            <div class="parent-card p-4 text-center text-muted">
+                No homework or coursework tasks are assigned yet for this child.
+            </div>
+        </div>
+    @endforelse
 </div>
 @endsection

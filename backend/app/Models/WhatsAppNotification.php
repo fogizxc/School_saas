@@ -26,6 +26,9 @@ class WhatsAppNotification extends Eloquent
         'delivery_status',
         'attempts',
         'error_message',
+        'error_code',
+        'is_dlq',
+        'dlq_reason',
         'sent_at',
         'accepted_at',
         'delivered_at',
@@ -39,6 +42,7 @@ class WhatsAppNotification extends Eloquent
         'delivered_at' => 'datetime',
         'read_at'      => 'datetime',
         'failed_at'    => 'datetime',
+        'is_dlq'       => 'boolean',
     ];
 
     public function school()

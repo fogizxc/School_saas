@@ -20,11 +20,11 @@
     <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap">
         <div>
             <div class="d-flex align-items-center">
-                <span class="badge badge-gold-ring px-3 py-1 font-size-xs font-weight-bold mr-2">Academic Sovereignty</span>
-                <span class="badge badge-light text-muted font-size-xs">Session: {{ $session }} ➔ {{ $preview['next_session'] }}</span>
+                <span class="badge badge-gold-ring px-3 py-1 font-size-xs font-weight-bold mr-2">Session Progression</span>
+                <span class="badge badge-light text-muted font-size-xs">Session: {{ $session }} &rarr; {{ $preview['next_session'] }}</span>
             </div>
             <h2 class="font-weight-bold text-dark mt-2 mb-1" style="font-size: 24px; letter-spacing: -0.5px;">
-                Annual Class Promotions & Academic Grace Cockpit
+                Annual Class Promotions & Review
             </h2>
             <p class="text-muted mb-0 font-size-sm">
                 Automated end-of-year class progression, compartment re-tests, and Head of School discretionary grace overrides.

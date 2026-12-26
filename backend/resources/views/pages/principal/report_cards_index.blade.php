@@ -11,6 +11,9 @@
             <p class="mb-0 text-white-50 font-size-xs mt-1">Multi-curriculum terminal grading engine with CBSE, GPA, and IB evaluation scales</p>
         </div>
         <div class="d-flex flex-wrap" style="gap: 8px;">
+            <a href="{{ route('principal.report_cards.bulk_pdf', ['class_id' => $classId, 'section_id' => $sectionId, 'scale' => $scale, 'download' => 'pdf']) }}" class="btn btn-sm font-weight-bold text-white shadow-sm" style="background: #7F1D1D; border: 1px solid #D5AF62;">
+                <i class="icon-file-pdf mr-1 text-warning"></i> Download Batch PDF
+            </a>
             <a href="{{ route('principal.report_cards.bulk_pdf', ['class_id' => $classId, 'section_id' => $sectionId, 'scale' => $scale]) }}" target="_blank" class="btn btn-sm font-weight-bold text-white shadow-sm" style="background: #4E0D1B; border: 1.5px solid #D5AF62;">
                 <i class="icon-printer mr-1 text-warning"></i> 1-Click Print Entire Class (PDF)
             </a>

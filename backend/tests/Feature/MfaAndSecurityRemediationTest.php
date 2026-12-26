@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Tests\TestCase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use App\Services\TwoFactorAuthService;
 use App\Services\PwnedPasswordService;
 use App\Services\SecurityAlertService;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 
 class MfaAndSecurityRemediationTest extends TestCase
 {
+    use DatabaseTransactions;
     /**
      * Test 1: TOTP generation, calculation, and valid verification.
      */

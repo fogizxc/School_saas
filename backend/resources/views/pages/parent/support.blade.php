@@ -10,6 +10,9 @@
             Pastoral care, administrative assistance, and direct technical inquiry ticketing
         </div>
     </div>
+    <a href="{{ route('parent.ptm') }}" class="btn btn-sm btn-primary font-weight-semibold mt-2 mt-md-0">
+        <i class="icon-bubbles3 mr-1"></i> Book PTM Slot &amp; Message Teachers
+    </a>
 </div>
 
 {{-- Contact Overview Cards --}}
@@ -18,7 +21,7 @@
         <div class="parent-card p-3 text-center h-100">
             <div class="mb-2" style="font-size: 24px; color: #4E0D1B;"><i class="icon-phone2"></i></div>
             <div class="font-weight-bold" style="color: #10223D; font-size: 15px;">Parent Hotline</div>
-            <div class="text-muted font-size-xs mt-1">+1 (555) 382-9900</div>
+            <div class="text-muted font-size-xs mt-1">{{ $school?->phone ?: (Qs::getSetting('phone') ?: 'Contact School Office') }}</div>
             <div class="font-size-xs text-success mt-1"><i class="icon-primitive-dot"></i> Lines Open</div>
         </div>
     </div>
@@ -26,7 +29,7 @@
         <div class="parent-card p-3 text-center h-100">
             <div class="mb-2" style="font-size: 24px; color: #10223D;"><i class="icon-envelop5"></i></div>
             <div class="font-weight-bold" style="color: #10223D; font-size: 15px;">Official Support Email</div>
-            <div class="text-muted font-size-xs mt-1">parents@lumora.edu</div>
+            <div class="text-muted font-size-xs mt-1">{{ $school?->email ?: (Qs::getSetting('system_email') ?: 'Submit ticket below') }}</div>
             <div class="font-size-xs text-muted mt-1">24hr Turnaround</div>
         </div>
     </div>

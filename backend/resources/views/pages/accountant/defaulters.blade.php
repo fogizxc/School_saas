@@ -4,9 +4,9 @@
 @section('content')
 <div class="row mb-4">
     <div class="col-md-4 mb-3 mb-md-0">
-        <div class="card p-3 shadow-sm text-center border-0" style="background: linear-gradient(135deg, #10223D 0%, #1A365D 100%); color: #fff; border-radius: 12px;">
+        <div class="card p-3 shadow-sm text-center border-0" style="background: #10223D; color: #fff; border-radius: 12px;">
             <div class="font-size-xs text-white-50 text-uppercase font-weight-bold">Total Overdue Fees</div>
-            <div class="font-size-2xl font-weight-bold mt-1 text-warning">${{ number_format($total_overdue, 2) }}</div>
+            <div class="font-size-2xl font-weight-bold mt-1 text-warning">₹{{ number_format($total_overdue, 2) }}</div>
             <div class="font-size-xs text-white-50 mt-1">Pending recovery across active term</div>
         </div>
     </div>
@@ -35,6 +35,12 @@
             <span class="font-size-xs text-muted">Automated dunning reminders and family sibling discount engine</span>
         </div>
         <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+            <a href="{{ route('accountant.defaulters.export', ['format' => 'xlsx']) }}" class="btn btn-sm btn-outline-primary font-weight-bold">
+                <i class="icon-file-spreadsheet mr-1"></i> Export Excel
+            </a>
+            <a href="{{ route('accountant.defaulters.demand_notices_pdf') }}" class="btn btn-sm btn-dark font-weight-bold">
+                <i class="icon-file-pdf mr-1"></i> Batch Demand Notices (PDF)
+            </a>
             {{-- Sibling Concession Engine Trigger --}}
             <form method="POST" action="{{ route('accountant.sibling_concession') }}">
                 @csrf
@@ -46,6 +52,7 @@
             {{-- Bulk WhatsApp Reminders --}}
             <form method="POST" action="{{ route('accountant.send_bulk_reminders') }}">
                 @csrf
+                <input type="hidden" name="my_class_id" value="all">
                 <button type="submit" class="btn btn-sm btn-danger font-weight-bold">
                     <i class="icon-bubbles mr-1"></i> Batch WhatsApp Reminders
                 </button>
@@ -92,7 +99,7 @@
                             <div class="font-size-xs text-muted">{{ $parentPhone }}</div>
                         </td>
                         <td class="font-weight-bold text-danger font-size-base">
-                            ${{ number_format($d->balance, 2) }}
+                            ₹{{ number_format($d->balance, 2) }}
                         </td>
                         <td>
                             <span class="badge badge-warning px-2 py-1 font-size-xs">30+ Days</span>

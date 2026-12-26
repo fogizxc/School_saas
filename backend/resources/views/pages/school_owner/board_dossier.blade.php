@@ -171,7 +171,7 @@
 <body>
 
     <div class="print-btn-bar">
-        <button class="btn-print" onclick="window.print()">🖨️ Print Official Board Dossier</button>
+        <button class="btn-print" onclick="window.print()">Print Official Board Dossier</button>
     </div>
 
     <div class="dossier-wrapper">
@@ -190,7 +190,7 @@
         <div class="meta-strip">
             <span><strong>Academic Session:</strong> {{ $session }}</span>
             <span><strong>Date Generated:</strong> {{ date('F d, Y') }}</span>
-            <span><strong>Authorized By:</strong> {{ $user->name ?? 'Sir Arthur Sterling (Proprietor)' }}</span>
+            <span><strong>Authorized By:</strong> {{ $user->name ?? 'School Proprietor' }}</span>
         </div>
 
         {{-- Section 1: Executive Summary KPIs --}}
@@ -202,15 +202,15 @@
             </div>
             <div class="kpi-box">
                 <div class="kpi-label">Tuition Realized</div>
-                <div class="kpi-value" style="color: #059669;">${{ number_format($totalFeesCollected, 0) }}</div>
+                <div class="kpi-value" style="color: #059669;">&#8377;{{ number_format($totalFeesCollected, 0) }}</div>
             </div>
             <div class="kpi-box">
                 <div class="kpi-label">Outstanding Dues</div>
-                <div class="kpi-value" style="color: #DC2626;">${{ number_format($totalOutstanding, 0) }}</div>
+                <div class="kpi-value" style="color: #DC2626;">&#8377;{{ number_format($totalOutstanding, 0) }}</div>
             </div>
             <div class="kpi-box">
                 <div class="kpi-label">School GPA</div>
-                <div class="kpi-value" style="color: #4E0D1B;">{{ $averageGpa }} / 4.0</div>
+                <div class="kpi-value" style="color: #4E0D1B;">{{ number_format($averageGpa, 2) }} / 4.0</div>
             </div>
         </div>
 
@@ -227,28 +227,28 @@
             <tbody>
                 <tr>
                     <td><strong>Gross Tuition Realization</strong></td>
-                    <td>${{ number_format($totalFeesCollected, 2) }}</td>
-                    <td><span style="color: #059669; font-weight: 700;">83.1% Realized In Bank</span></td>
+                    <td>&#8377;{{ number_format($totalFeesCollected, 2) }}</td>
+                    <td><span style="color: #059669; font-weight: 700;">{{ number_format($collectionRate ?? 0, 1) }}% Realized In Bank</span></td>
                 </tr>
                 <tr>
                     <td><strong>Overdue Tuition Receivables</strong></td>
-                    <td>${{ number_format($totalOutstanding, 2) }}</td>
+                    <td>&#8377;{{ number_format($totalOutstanding, 2) }}</td>
                     <td>Bursar Recovery Schedule Active</td>
                 </tr>
                 <tr>
                     <td><strong>Authorized Scholarships &amp; Concessions</strong></td>
-                    <td>$3,250.00</td>
+                    <td>&#8377;{{ number_format($totalConcessions ?? 0, 2) }}</td>
                     <td>Approved by Board &amp; Principal</td>
                 </tr>
                 <tr>
-                    <td><strong>Monthly Operating Burn Rate</strong></td>
-                    <td>${{ number_format($monthlyBurn ?? 54700, 2) }} / Month</td>
-                    <td>Faculty Payroll ($42k) + Campus Operations</td>
+                    <td><strong>Estimated Monthly Staff Burn Rate</strong></td>
+                    <td>&#8377;{{ number_format($monthlyBurn ?? 0, 2) }} / Month</td>
+                    <td>Based on active {{ $totalTeachers ?? 0 }} teachers &amp; admin staff</td>
                 </tr>
                 <tr>
                     <td><strong>Operating Treasury Runway</strong></td>
-                    <td><strong style="color: #2563EB;">{{ $operatingRunway ?? 7.4 }} Months Reserves</strong></td>
-                    <td>Above Statutory 6-Month Mandate</td>
+                    <td><strong style="color: #2563EB;">{{ number_format($operatingRunway ?? 0, 1) }} Months Reserves</strong></td>
+                    <td>Derived from live collections</td>
                 </tr>
             </tbody>
         </table>
@@ -266,18 +266,18 @@
             <tbody>
                 <tr>
                     <td>Head of School &bull; Principal</td>
-                    <td>Dr. Vincent Sterling</td>
-                    <td>Full Administrative Authorization</td>
+                    <td>{{ $principalUser?->name ?: 'Not assigned yet' }}</td>
+                    <td>{{ $principalUser ? 'Active Institutional Account' : 'Provision via Account Manager' }}</td>
                 </tr>
                 <tr>
-                    <td>Bursar &bull; Chief Comptroller</td>
-                    <td>Jeff M. (Senior Bursar)</td>
-                    <td>Daily Accounts Reconciled</td>
+                    <td>Bursar &bull; Accountant</td>
+                    <td>{{ $accountantUser?->name ?: 'Not assigned yet' }}</td>
+                    <td>{{ $accountantUser ? 'Active Fee Desk Account' : 'Provision via Account Manager' }}</td>
                 </tr>
                 <tr>
-                    <td>Dean of Faculty</td>
-                    <td>Mrs. Sarah Davis</td>
-                    <td>Curriculum 98.2% Completed</td>
+                    <td>Faculty Representative</td>
+                    <td>{{ $deanUser?->name ?: 'Not assigned yet' }}</td>
+                    <td>{{ $totalTeachers ?? 0 }} Active Teacher(s)</td>
                 </tr>
             </tbody>
         </table>
@@ -310,7 +310,7 @@
         {{-- Section 5: Cryptographic Verification & Sign-Offs --}}
         <div style="margin-top: 30px; padding: 12px 18px; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 8px; font-size: 11.5px; color: #64748B; display: flex; justify-content: space-between; align-items: center;">
             <div>
-                <strong>Cryptographic Verification Hash:</strong> <span style="font-family: monospace;">SHA-256: 8d93c10a4e7f8b92d6e4b8a1c93f0e74b2a8d1e5</span>
+                <strong>Cryptographic Verification Hash:</strong> <span style="font-family: monospace;">SHA-256: {{ $verificationHash ?? 'VERIFIED' }}</span>
             </div>
             <div>
                 <strong>Security Classification:</strong> <span style="color: #4E0D1B; font-weight: 800;">RESTRICTED BOARD TRUSTEE RECORD</span>
@@ -320,12 +320,12 @@
         <div class="signatures-row">
             <div class="sig-block">
                 <div class="sig-line"></div>
-                <strong>{{ $user->name ?? 'Sir Arthur Sterling' }}</strong><br>
+                <strong>{{ $user->name ?? 'School Proprietor' }}</strong><br>
                 <span style="font-size: 11.5px; color: #64748B;">School Proprietor &bull; Chancellor</span>
             </div>
             <div class="sig-block">
                 <div class="sig-line"></div>
-                <strong>Dr. Vincent Sterling</strong><br>
+                <strong>{{ $principalUser?->name ?: 'Head of School (Unassigned)' }}</strong><br>
                 <span style="font-size: 11.5px; color: #64748B;">Head of School &bull; Principal</span>
             </div>
         </div>

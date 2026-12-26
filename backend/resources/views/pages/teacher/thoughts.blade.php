@@ -84,7 +84,7 @@
                 </div>
                 <div>
                     <div class="font-size-xs text-muted font-weight-bold text-uppercase">Class Teacher Authority</div>
-                    <div class="font-weight-bold mt-1" style="color: #10223D; font-size: 18px;">{{ Auth::user()->name ?: 'Mrs. Sarah Davis' }}</div>
+                    <div class="font-weight-bold mt-1" style="color: #10223D; font-size: 18px;">{{ Auth::user()->name ?: 'Class Teacher' }}</div>
                     <div class="font-size-xs text-muted">Lead Advisor • {{ $classTeacherClass }}</div>
                 </div>
             </div>
@@ -164,15 +164,15 @@
                         <label class="font-weight-bold text-dark font-size-xs text-uppercase mb-1" style="letter-spacing: 0.5px;">
                             4. Author / Source
                         </label>
-                        <input type="text" name="quote_author" id="inputAuthor" class="form-control" placeholder="e.g. Albert Einstein, Maya Angelou, or Mrs. Sarah Davis" value="Albert Einstein" style="border-radius: 8px; border: 1.5px solid #E2E8F0; padding: 10px 14px;">
+                        <input type="text" name="quote_author" id="inputAuthor" class="form-control" placeholder="e.g. Dr. A.P.J. Abdul Kalam, Marie Curie, or Faculty" value="" style="border-radius: 8px; border: 1.5px solid #E2E8F0; padding: 10px 14px;">
                     </div>
 
                     <!-- Teacher's Personal Morning Reflection -->
                     <div class="form-group mb-4">
                         <label class="font-weight-bold text-dark font-size-xs text-uppercase mb-1" style="letter-spacing: 0.5px;">
-                            5. Class Teacher's Morning Reflection & Message to Scholars <span class="text-danger">*</span>
+                            5. Class Teacher's Morning Reflection &amp; Message to Scholars <span class="text-danger">*</span>
                         </label>
-                        <textarea name="reflection" id="inputReflection" rows="4" class="form-control" placeholder="Write a warm, supportive message to guide your homeroom students through their day..." required style="border-radius: 8px; border: 1.5px solid #E2E8F0; padding: 12px 14px; font-size: 13.5px; line-height: 1.5;">Good morning Grade 5-B scholars! As we commence our second term science projects today, remember that encountering a challenging question is not failure—it is where learning actually happens. Let us support each other with kindness, keep our curiosities sharp, and celebrate every small breakthrough today.</textarea>
+                        <textarea name="reflection" id="inputReflection" rows="4" class="form-control" placeholder="Write a warm, supportive message to guide {{ $classTeacherClass }} students through their day..." required style="border-radius: 8px; border: 1.5px solid #E2E8F0; padding: 12px 14px; font-size: 13.5px; line-height: 1.5;"></textarea>
                         <small class="form-text text-muted">
                             <i class="icon-info22 mr-1 text-primary"></i> Parents will also see this note in the Parent Portal to stay aligned with your classroom's pastoral focus today.
                         </small>
@@ -204,10 +204,10 @@
         <div class="col-lg-5 mb-4">
 
             <!-- Real-Time Visual Live Preview Card -->
-            <div class="teacher-card p-4 mb-4 shadow-sm" style="background: linear-gradient(135deg, #FFFDF8 0%, #FAF6F0 100%); border: 1.5px solid #D5AF62;">
+            <div class="teacher-card p-4 mb-4 shadow-sm" style="background: #FAF6F0; border: 1.5px solid #D5AF62;">
                 <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
                     <span class="badge badge-gold-ring px-2 py-1 font-size-xs font-weight-bold" style="background: #10223D; color: #D5AF62;">
-                        <i class="icon-eye mr-1"></i> Live Preview: Student & Parent View
+                        <i class="icon-eye mr-1"></i> Live Preview: Student &amp; Parent View
                     </span>
                     <span class="font-size-xs text-muted">Real-Time Sync</span>
                 </div>
@@ -215,7 +215,7 @@
                 <!-- Preview Box Simulated in Portal Frame -->
                 <div class="p-3 rounded" style="background: #FFFFFF; border: 1.5px solid #ECE4D8; box-shadow: 0 4px 14px rgba(0,0,0,0.05); position: relative; overflow: hidden;">
                     <!-- Gold Top Accent Stripe -->
-                    <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #D5AF62, #B68D40);"></div>
+                    <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: #D5AF62;"></div>
 
                     <div class="d-flex align-items-center justify-content-between mb-2 pt-1">
                         <div class="d-flex align-items-center">
@@ -243,10 +243,10 @@
                     <!-- Teacher Message -->
                     <div class="mb-3">
                         <div class="font-size-xs text-uppercase font-weight-bold text-muted mb-1" style="letter-spacing: 0.5px;">
-                            <i class="icon-bubble-dots4 mr-1 text-primary"></i> Morning Note from Mrs. Sarah Davis:
+                            <i class="icon-bubble-dots4 mr-1 text-primary"></i> Morning Note from {{ Auth::user()->name ?: 'Class Teacher' }}:
                         </div>
                         <p class="font-size-xs text-dark mb-0 leading-relaxed" id="previewReflection" style="line-height: 1.5;">
-                            Good morning Grade 5-B scholars! As we commence our second term science projects today, remember that encountering a challenging question is not failure—it is where learning actually happens. Let us support each other with kindness, keep our curiosities sharp, and celebrate every small breakthrough today.
+                            Your reflection message for {{ $classTeacherClass }} will appear here.
                         </p>
                     </div>
 
@@ -254,7 +254,7 @@
                     <div class="pt-2 border-top d-flex align-items-center justify-content-between font-size-xs text-muted">
                         <div class="d-flex align-items-center">
                             <img src="{{ asset('global_assets/images/user.png') }}" class="rounded-circle mr-2" width="24" height="24" alt="Teacher" style="border: 1px solid #D5AF62;">
-                            <span class="font-weight-bold text-dark">{{ Auth::user()->name ?: 'Mrs. Sarah Davis' }}</span>
+                            <span class="font-weight-bold text-dark">{{ Auth::user()->name ?: 'Class Teacher' }}</span>
                         </div>
                         <span class="badge badge-light px-2 py-0" style="color: #10223D; font-weight: 600;">
                             Class Teacher • {{ $classTeacherClass }}
@@ -362,7 +362,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Real-time author update
     if (inputAuthor && previewAuthor) {
         inputAuthor.addEventListener('input', function() {
-            previewAuthor.textContent = this.value || '{{ Auth::user()->name ?: "Mrs. Sarah Davis" }}';
+            previewAuthor.textContent = this.value || '{{ Auth::user()->name ?: "Class Teacher" }}';
         });
     }
 

@@ -2,12 +2,24 @@
 @section('page_title', 'Student & Staff ID Card Studio — ' . ($school->name ?? 'Lumora Academy'))
 
 @section('page_actions')
-    <a href="{{ route('school.settings') }}" class="btn btn-sm btn-outline-secondary font-weight-bold" style="border-radius: 8px;">
-        <i class="icon-gear mr-1"></i> Branding &amp; Signatures Studio
-    </a>
+    @if(auth()->user() && auth()->user()->user_type === 'account_manager')
+        <a href="{{ route('account_manager.student_management') }}" class="btn btn-sm btn-outline-primary font-weight-bold" style="border-radius: 8px;">
+            <i class="icon-graduation2 mr-1"></i> Student Central Hub
+        </a>
+    @elseif(!auth()->user() || auth()->user()->user_type !== 'school_owner')
+        <a href="{{ route('school.settings') }}" class="btn btn-sm btn-outline-secondary font-weight-bold" style="border-radius: 8px;">
+            <i class="icon-gear mr-1"></i> Branding &amp; Signatures Studio
+        </a>
+    @endif
 @endsection
 
 @section('content')
+@php
+    $isAccountManager = Route::is('account_manager.*') || (auth()->user() && auth()->user()->user_type === 'account_manager');
+    $filterRoute = $isAccountManager ? route('account_manager.id_cards') : route('school.id_cards');
+    $bulkPrintRoute = $isAccountManager ? 'account_manager.id_cards.bulk' : 'school.id_cards.bulk';
+    $singlePrintRoute = $isAccountManager ? 'account_manager.id_cards.student' : 'school.id_cards.student';
+@endphp
 <style>
     :root {
         --lumora-navy: #10223D;
@@ -18,7 +30,7 @@
     }
 
     .id-studio-banner {
-        background: linear-gradient(135deg, var(--school-brand-color) 0%, #1A365D 100%);
+        background: var(--school-brand-color);
         color: #ffffff;
         border-radius: 14px;
         border: none;
@@ -109,7 +121,7 @@
 {{-- Class Filter & Bulk Action Card --}}
 <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
     <div class="card-body p-3">
-        <form method="GET" action="{{ route('school.id_cards') }}" id="idCardFilterForm" class="row align-items-center">
+        <form method="GET" action="{{ $filterRoute }}" id="idCardFilterForm" class="row align-items-center">
             <div class="col-md-5 mb-2 mb-md-0">
                 <label class="font-weight-bold text-dark font-size-xs text-uppercase mb-1">
                     <i class="icon-graduation2 mr-1 text-primary"></i> Select Class / Grade Cohort:
@@ -139,7 +151,7 @@
 
             <div class="col-md-3 text-md-right">
                 @if($selectedClassId && $students->count() > 0)
-                    <a href="{{ route('school.id_cards.bulk', ['class_id' => $selectedClassId]) }}" target="_blank" class="btn btn-block font-weight-bold shadow-sm" style="background: var(--lumora-gold); color: #10223D; border-radius: 8px; padding: 10px 16px;">
+                    <a href="{{ route($bulkPrintRoute, ['class_id' => $selectedClassId]) }}" target="_blank" class="btn btn-block font-weight-bold shadow-sm" style="background: var(--lumora-gold); color: #10223D; border-radius: 8px; padding: 10px 16px;">
                         <i class="icon-printer mr-1"></i> Print Batch ({{ $students->count() }} Cards)
                     </a>
                 @else
@@ -180,13 +192,13 @@
                 @forelse($students as $st)
                     @php
                         $user = $st->user;
-                        $photoUrl = $user && $user->photo ? $user->photo : asset('assets/images/default-avatar.png');
+                        $photoUrl = $user && $user->photo ? $user->photo : Qs::getDefaultUserImage();
                     @endphp
                     <tr>
                         <td class="font-weight-bold text-muted">{{ $loop->iteration }}</td>
                         <td>
                             <div class="d-flex align-items-center">
-                                <img src="{{ $photoUrl }}" alt="{{ $user->name ?? 'Student' }}" class="student-avatar-thumb mr-3 shadow-sm" onerror="this.onerror=null;this.src='{{ asset('assets/images/default-avatar.png') }}';">
+                                <img src="{{ $photoUrl }}" alt="{{ $user->name ?? 'Student' }}" class="student-avatar-thumb mr-3 shadow-sm" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                                 <div>
                                     <div class="font-weight-bold text-dark font-size-sm">
                                         {{ $user->name ?? 'Enrolled Scholar' }}
@@ -225,11 +237,11 @@
                         </td>
                         <td class="text-right">
                             <div class="d-inline-flex" style="gap: 6px;">
-                                <button type="button" class="btn btn-sm btn-outline-primary font-weight-bold" onclick="previewStudentCard('{{ addslashes($user->name ?? '') }}', '{{ $st->adm_no }}', '{{ $st->my_class->name ?? '' }}', '{{ $st->section->name ?? '' }}', '{{ $photoUrl }}', '{{ addslashes($st->emergency_contact_name ?: ($st->my_parent->name ?? 'Guardian')) }}', '{{ $st->emergency_contact_phone ?: ($st->my_parent->phone ?? '+1 (555) 019-2834') }}')" style="border-radius: 6px;" title="Quick Card Preview">
+                                <button type="button" class="btn btn-sm btn-outline-primary font-weight-bold" onclick="previewStudentCard('{{ addslashes($user->name ?? '') }}', '{{ $st->adm_no }}', '{{ $st->my_class->name ?? '' }}', '{{ $st->section->name ?? '' }}', '{{ $photoUrl }}', '{{ addslashes($st->emergency_contact_name ?: ($st->my_parent->name ?? 'Guardian')) }}', '{{ $st->emergency_contact_phone ?: ($st->my_parent->phone ?? '+91 98765 43210') }}')" style="border-radius: 6px;" title="Quick Card Preview">
                                     <i class="icon-eye mr-1"></i> Preview
                                 </button>
-                                <a href="{{ route('school.id_cards.student', $st->id) }}" target="_blank" class="btn btn-sm font-weight-bold shadow-sm" style="background: var(--lumora-navy); color: #FFFFFF; border-radius: 6px;" title="Print Official PVC Card">
-                                    <i class="icon-printer mr-1 text-warning"></i> Print Card
+                                <a href="{{ route($singlePrintRoute, $st->id) }}" target="_blank" class="btn btn-sm font-weight-bold shadow-sm" style="background: var(--lumora-navy); color: #FFFFFF; border-radius: 6px;" title="Print Official PVC Card">
+                                    <i class="icon-printer mr-1"></i> Print card
                                 </a>
                             </div>
                         </td>
@@ -279,7 +291,7 @@
                     </div>
                     <div class="p-2 d-flex">
                         <div class="mr-2 text-center">
-                            <img id="modalCardPhoto" src="{{ asset('assets/images/default-avatar.png') }}" style="width: 68px; height: 80px; object-fit: cover; border-radius: 6px; border: 1.5px solid #D5AF62;">
+                            <img id="modalCardPhoto" src="{{ Qs::getDefaultUserImage() }}" style="width: 68px; height: 80px; object-fit: cover; border-radius: 6px; border: 1.5px solid #D5AF62;">
                             <span class="badge badge-danger font-size-xs mt-1" style="font-size: 7.5px; padding: 2px 4px;">STUDENT</span>
                         </div>
                         <div style="flex: 1; font-size: 9.5px; line-height: 1.4;">
@@ -314,8 +326,8 @@
                         @endif
                     </div>
                     <div><strong>Emergency Guardian:</strong> <span id="modalCardGuardian">Guardian Desk</span></div>
-                    <div><strong>Emergency Phone:</strong> <span id="modalCardPhone">+1 (555) 019-2834</span></div>
-                    <div><strong>Campus Address:</strong> {{ $school->address ?: '142 Academic Boulevard' }}</div>
+                    <div><strong>Emergency Phone:</strong> <span id="modalCardPhone">{{ $school->phone ?: 'On File at Office' }}</span></div>
+                    <div><strong>Campus Address:</strong> {{ $school->address ?: 'Institutional Campus' }}</div>
                     @if($school->website)
                         <div><strong>Official Web:</strong> {{ $school->website }}</div>
                     @endif
@@ -344,7 +356,7 @@ function previewStudentCard(name, adm, className, section, photo, guardian, phon
     document.getElementById('modalCardAdm').textContent = adm || 'LUM-REG';
     document.getElementById('modalCardClass').textContent = className || 'N/A';
     document.getElementById('modalCardSection').textContent = section || 'Standard';
-    document.getElementById('modalCardPhoto').src = photo || '{{ asset('assets/images/default-avatar.png') }}';
+    document.getElementById('modalCardPhoto').src = photo || '{{ Qs::getDefaultUserImage() }}';
     document.getElementById('modalCardGuardian').textContent = guardian || 'Guardian Desk';
     document.getElementById('modalCardPhone').textContent = phone || 'Registered';
 

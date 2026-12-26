@@ -40,6 +40,9 @@ class PwnedPasswordService
 
             if (!$response->successful()) {
                 Log::warning("HIBP k-anonymity range check returned non-200 status: {$response->status()}");
+                if (!config('auth.hibp_fail_open', true)) {
+                    return ['pwned' => true, 'count' => 0, 'status' => 'service_unavailable'];
+                }
                 return ['pwned' => false, 'count' => 0, 'status' => 'service_unavailable'];
             }
 
@@ -66,6 +69,9 @@ class PwnedPasswordService
             return ['pwned' => false, 'count' => 0, 'status' => 'checked'];
         } catch (\Throwable $e) {
             Log::warning("HIBP k-anonymity service check failed or timed out: " . $e->getMessage());
+            if (!config('auth.hibp_fail_open', true)) {
+                return ['pwned' => true, 'count' => 0, 'status' => 'service_unavailable'];
+            }
             return ['pwned' => false, 'count' => 0, 'status' => 'service_unavailable'];
         }
     }

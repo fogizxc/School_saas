@@ -16,6 +16,8 @@
 
 @section('content')
 
+@include('pages.school_owner.partials.alerts')
+
 {{-- Class & Status Header --}}
 <div class="card shadow-sm border-0 mb-3" style="border-radius: 12px; background: #fff;">
     <div class="card-body p-4">
@@ -68,10 +70,10 @@
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card shadow-sm border-0 text-center p-3" style="border-radius: 10px; background: #eef2ff; border-left: 4px solid #4f46e5 !important;">
-            <span class="text-uppercase font-size-xs text-indigo font-weight-bold">Term 1 Payable (R + A)</span>
-            <h4 class="font-weight-bold text-indigo mb-0 mt-1" id="stat-term1">₹{{ number_format($preview['summary']['term_1_total'], 2) }}</h4>
-            <span class="font-size-xs text-indigo">Subsequent terms: ₹{{ number_format($preview['summary']['recurring_total'], 2) }}</span>
+        <div class="card shadow-sm border-0 text-center p-3" style="border-radius: 10px; background: #FAF6F0; border-left: 4px solid #10223D !important;">
+            <span class="text-uppercase font-size-xs font-weight-bold" style="color: #4E0D1B;">Term 1 Payable (R + A)</span>
+            <h4 class="font-weight-bold text-dark mb-0 mt-1" id="stat-term1">₹{{ number_format($preview['summary']['term_1_total'], 2) }}</h4>
+            <span class="font-size-xs text-muted">Subsequent terms: ₹{{ number_format($preview['summary']['recurring_total'], 2) }}</span>
         </div>
     </div>
     <div class="col-md-3">
@@ -354,11 +356,11 @@ function recalculateTotals() {
         var ann = isTerm1 ? annualTotal : 0.0;
         var termTotal = recurringTotal + ann;
 
-        var annBadge = isTerm1 
+        var annBadge = isTerm1
             ? '<span class="badge badge-warning text-dark font-weight-bold px-2 py-1">₹' + ann.toLocaleString('en-IN', {minimumFractionDigits: 2}) + '</span>'
             : '<span class="text-muted font-italic font-size-xs">&mdash; Excluded &mdash;</span>';
 
-        var desc = isTerm1 
+        var desc = isTerm1
             ? 'Includes termly recurring tuition/levies plus full annual one-time development & facility charges'
             : 'Termly recurring tuition & operational charges (annual one-time levies excluded)';
 

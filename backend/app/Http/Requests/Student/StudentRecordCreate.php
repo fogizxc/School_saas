@@ -10,6 +10,9 @@ class StudentRecordCreate extends FormRequest
 
     public function authorize()
     {
+        if (auth()->check() && auth()->user()->user_type === 'school_owner') {
+            return false;
+        }
         return true;
     }
 
@@ -48,7 +51,7 @@ class StudentRecordCreate extends FormRequest
             'my_class_id' => 'Class',
             'dorm_id' => 'Dormitory',
             'state_id' => 'State',
-            'lga_id' => 'LGA',
+            'lga_id' => 'District',
             'bg_id' => 'Blood Group',
             'my_parent_id' => 'Parent',
         ];
@@ -58,7 +61,7 @@ class StudentRecordCreate extends FormRequest
     {
         $input = $this->all();
 
-        $input['my_parent_id'] = $input['my_parent_id'] ? Qs::decodeHash($input['my_parent_id']) : NULL;
+        $input['my_parent_id'] = !empty($input['my_parent_id']) ? Qs::decodeHash($input['my_parent_id']) : NULL;
 
         $this->getInputSource()->replace($input);
 

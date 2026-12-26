@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 class ClassTypesTableSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
+     * Run the database seeds for Indian School Class Types.
      *
      * @return void
      */
@@ -17,15 +17,13 @@ class ClassTypesTableSeeder extends Seeder
         DB::table('class_types')->delete();
 
         $data = [
-            ['name' => 'Creche', 'code' => 'C'],
-            ['name' => 'Pre Nursery', 'code' => 'PN'],
-            ['name' => 'Nursery', 'code' => 'N'],
-            ['name' => 'Primary', 'code' => 'P'],
-            ['name' => 'Junior Secondary', 'code' => 'J'],
-            ['name' => 'Senior Secondary', 'code' => 'S'],
+            ['id' => 1, 'name' => 'Pre-Primary', 'code' => 'PRE'],
+            ['id' => 2, 'name' => 'Primary', 'code' => 'PRM'],
+            ['id' => 3, 'name' => 'Middle School', 'code' => 'MID'],
+            ['id' => 4, 'name' => 'Secondary School', 'code' => 'SEC'],
+            ['id' => 5, 'name' => 'Senior Secondary', 'code' => 'SRSEC'],
         ];
 
         DB::table('class_types')->insert($data);
-
     }
 }

@@ -53,29 +53,6 @@
         </div>
     </div>
 
-    <!-- Friendly Non-Tech Quick Guide Ribbon -->
-    <div class="lumora-user-guide-ribbon mb-4 shadow-sm">
-        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 16px;">
-            <div class="d-flex align-items-center flex-wrap" style="gap: 18px;">
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">1</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Select any fiscal cycle in the top-right dropdown</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">2</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Click any metric card below to view matching invoices</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="lumora-guide-step-num">3</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Inspect monthly velocity and subscription tier contributions</span>
-                </div>
-            </div>
-            <span class="badge badge-light-blue px-3 py-1 font-weight-bold" style="font-size: 11.5px;">
-                <i class="icon-info22 mr-1"></i> Revenue Guide
-            </span>
-        </div>
-    </div>
-
     <!-- TOP KPI STAT CARDS (4 Aligned Columns matching Teacher Portal) -->
     <div class="row mb-4">
         <div class="col-sm-6 col-xl-3 mb-3 mb-xl-0">
@@ -94,6 +71,7 @@
         </div>
         <div class="col-sm-6 col-xl-3 mb-3 mb-xl-0">
             <a href="{{ route('software_owner.subscriptions', ['status' => 'unpaid']) }}" class="text-decoration-none" style="display: block; color: inherit;">
+            <a href="{{ route('software_owner.subscriptions', ['status' => 'pending']) }}" class="text-decoration-none" style="display: block; color: inherit;">
                 <div class="teacher-card p-3 h-100 d-flex align-items-center" style="transition: transform 0.18s ease, box-shadow 0.18s ease;" onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 8px 24px rgba(16,34,61,0.08)';" onmouseout="this.style.transform='none'; this.style.boxShadow='none';">
                     <div class="rounded-circle p-2 mr-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px; background: rgba(213, 175, 98, 0.15); color: #B45309;">
                         <i class="icon-hour-glass" style="font-size: 24px;"></i>

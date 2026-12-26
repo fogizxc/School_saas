@@ -2,11 +2,17 @@
 
 namespace App\Services;
 
+use App\Helpers\Qs;
+use App\Models\ApiDeviceToken;
 use App\Models\CredentialAuditLog;
+use App\Models\MyClass;
 use App\Models\School;
+use App\Models\Section;
+use App\Models\StudentRecord;
 use App\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -51,8 +57,8 @@ class CredentialManagementService
             return false;
         }
 
-        // Scope check: If performer is bound to a specific school, target must belong to that school
-        if ($performer->school_id && $target->school_id && $performer->school_id !== $target->school_id) {
+        // Scope check: If performer is bound to a specific school, target must strictly belong to that same school
+        if ($performer->school_id && (int) $target->school_id !== (int) $performer->school_id) {
             return false;
         }
 
@@ -66,18 +72,14 @@ class CredentialManagementService
     {
         $roles = $this->getAllCampusRoles();
 
-        $query = User::whereIn('user_type', $roles);
-        if ($schoolId) {
-            $query->where('school_id', $schoolId);
-        }
-
-        $totalManaged = (clone $query)->count();
-
-        $roleCounts = (clone $query)
+        $roleCounts = User::whereIn('user_type', $roles)
+            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
             ->select('user_type', DB::raw('count(*) as count'))
             ->groupBy('user_type')
             ->pluck('count', 'user_type')
             ->toArray();
+
+        $totalManaged = (int) array_sum($roleCounts);
 
         $breakdown = [];
         foreach ($roles as $role) {
@@ -107,10 +109,10 @@ class CredentialManagementService
         // Security check: Only Software Owner can create account_manager, school_owner, or admin
         if (in_array($role, ['account_manager', 'school_owner', 'admin'])) {
             if (!in_array($performer->user_type, ['software_owner', 'super_admin'])) {
-                throw new \InvalidArgumentException("Unauthorized role assignment: {$role}. Only the Software Owner can provision {$role} accounts.");
+                throw new InvalidArgumentException("Unauthorized role assignment: {$role}. Only the Software Owner can provision {$role} accounts.");
             }
         } elseif (!in_array($role, $this->getManagedRoles())) {
-            throw new \InvalidArgumentException("Unauthorized role assignment: {$role}");
+            throw new InvalidArgumentException("Unauthorized role assignment: {$role}");
         }
 
         $assignedSchoolId = $schoolId ?: ($data['school_id'] ?? $performer->school_id);
@@ -126,9 +128,11 @@ class CredentialManagementService
                 'school_id'            => $assignedSchoolId,
                 'password'             => Hash::make($plainPassword),
                 'must_change_password' => true,
-                'code'                 => $data['code'] ?? \App\Helpers\Qs::generateUserCode(),
+                'code'                 => $data['code'] ?? Qs::generateUserCode(),
                 'username'             => $data['username'] ?? strtolower(explode('@', $data['email'])[0] . '_' . rand(100, 999)),
             ]);
+            $user->setInitialTempPassword($plainPassword);
+            $user->save();
 
             $school = $assignedSchoolId ? School::find($assignedSchoolId) : null;
             $schoolName = $school ? $school->name : 'Platform';
@@ -151,24 +155,17 @@ class CredentialManagementService
     public function forceResetPassword(User $targetUser, User $performer): array
     {
         if (!$this->canManage($performer, $targetUser)) {
-            throw new \InvalidArgumentException('You lack authorization to reset credentials for this security principal.');
+            throw new InvalidArgumentException('You lack authorization to reset credentials for this security principal.');
         }
 
         $tempPassword = Str::random(10);
-
-        DB::transaction(function () use ($targetUser, $tempPassword, $performer) {
-            $targetUser->password = Hash::make($tempPassword);
-            $targetUser->must_change_password = true;
-            $targetUser->save();
-
-            $this->logAudit(
-                performer: $performer,
-                action: 'password_reset',
-                target: $targetUser,
-                schoolId: $targetUser->school_id,
-                details: 'Auto-generated password reset by ' . $performer->name . '.'
-            );
-        });
+        $this->applyPasswordReset(
+            $targetUser,
+            $tempPassword,
+            $tempPassword,
+            $performer,
+            'Auto-generated password reset by ' . $performer->name . '.'
+        );
 
         return [
             'ok'            => true,
@@ -186,53 +183,60 @@ class CredentialManagementService
     public function manualResetPassword(User $targetUser, string $newPassword, User $performer): void
     {
         if (!$this->canManage($performer, $targetUser)) {
-            throw new \InvalidArgumentException('You lack authorization to modify credentials for this security principal.');
+            throw new InvalidArgumentException('You lack authorization to modify credentials for this security principal.');
         }
 
-        DB::transaction(function () use ($targetUser, $newPassword, $performer) {
-            $targetUser->password = Hash::make($newPassword);
-            $targetUser->must_change_password = true;
-            $targetUser->save();
-
-            $this->logAudit(
-                performer: $performer,
-                action: 'password_reset',
-                target: $targetUser,
-                schoolId: $targetUser->school_id,
-                details: 'Password reset by ' . $performer->name . '.'
-            );
-        });
+        $this->applyPasswordReset(
+            $targetUser,
+            $newPassword,
+            null,
+            $performer,
+            'Password reset by ' . $performer->name . '.'
+        );
     }
 
     /**
-     * Batch generate credentials with automated emails and secure passwords.
+     * Batch generate credentials with automated emails, admission numbers, and class enrollments.
+     * Strictly restricted to students as per institutional policy.
      */
     public function bulkCreateCredentials(
         int $schoolId,
         string $userType,
         int $count,
         string $namePrefix,
-        User $performer
+        User $performer,
+        ?int $classId = null,
+        ?int $sectionId = null
     ): array {
-        if (!in_array($userType, $this->getManagedRoles())) {
-            throw new \InvalidArgumentException("Unauthorized role for batch provisioning: {$userType}");
+        if ($userType !== 'student') {
+            throw new InvalidArgumentException('Bulk creation is strictly restricted to students. Staff and administrative roles must be provisioned individually.');
         }
 
         $school = School::findOrFail($schoolId);
-        $count  = max(1, min(100, $count)); // bounded batch limit
+        $count  = max(1, min(100, $count));
 
+        if ($school->hasReachedStudentCapacity($count)) {
+            $plan = ucfirst($school->subscription_plan ?: 'starter');
+            $cap = $school->getStudentCapacity();
+            $current = $school->getActiveStudentCount();
+            throw new InvalidArgumentException(
+                "SUBSCRIPTION CAPACITY EXCEEDED: {$plan} tier allows up to {$cap} active scholars (currently {$current}). Cannot provision {$count} more."
+            );
+        }
+
+        [$targetClass, $targetSection] = $this->resolveBulkClassAndSection($school, $classId, $sectionId);
+        $currentSession = Qs::getCurrentSession() ?: '2026-2027';
+        $admSeq = StudentRecord::withoutGlobalScopes()->count() + 1;
         $created = [];
 
-        DB::transaction(function () use ($school, $schoolId, $userType, $count, $namePrefix, $performer, &$created) {
+        DB::transaction(function () use ($school, $count, $namePrefix, $performer, $targetClass, $targetSection, $currentSession, &$admSeq, &$created) {
             for ($i = 1; $i <= $count; $i++) {
-                $username = strtolower(Str::slug($namePrefix)) . $i;
-                $email    = $username . '@' . Str::slug($school->name) . '.edu';
+                $email    = strtolower(Str::slug($namePrefix)) . $i . '.' . random_int(100, 999) . '@' . Str::slug($school->name) . '.edu';
                 $password = Str::random(10);
 
-                // Ensure email uniqueness
                 $suffix = 0;
                 $baseEmail = $email;
-                while (User::where('email', $email)->exists()) {
+                while (User::withoutGlobalScopes()->where('email', $email)->orWhere('username', $email)->exists()) {
                     $suffix++;
                     $email = str_replace('@', "{$suffix}@", $baseEmail);
                 }
@@ -240,35 +244,63 @@ class CredentialManagementService
                 $user = User::create([
                     'name'                 => $namePrefix . ' ' . $i,
                     'first_name'           => $namePrefix . ' ' . $i,
+                    'username'             => $email,
                     'email'                => $email,
-                    'user_type'            => $userType,
+                    'user_type'            => 'student',
                     'school_id'            => $school->id,
                     'password'             => Hash::make($password),
                     'must_change_password' => true,
-                    'code'                 => \App\Helpers\Qs::generateUserCode(),
+                    'code'                 => Qs::generateUserCode(),
                 ]);
+                $user->setInitialTempPassword($password);
+                $user->save();
+
+                do {
+                    $admNo = 'LUM-' . date('Y') . '-' . str_pad((string) ($admSeq++), 4, '0', STR_PAD_LEFT);
+                } while (StudentRecord::withoutGlobalScopes()->where('adm_no', $admNo)->exists());
+
+                if ($targetClass) {
+                    StudentRecord::create([
+                        'user_id' => $user->id,
+                        'school_id' => $school->id,
+                        'my_class_id' => $targetClass->id,
+                        'section_id' => $targetSection ? $targetSection->id : null,
+                        'adm_no' => $admNo,
+                        'roll_number' => $i,
+                        'session' => $currentSession,
+                        'year_admitted' => date('Y'),
+                        'admission_date' => now()->toDateString(),
+                        'student_status' => 'active',
+                        'grad' => 0,
+                    ]);
+                }
 
                 $this->logAudit(
                     performer: $performer,
                     action: 'created',
                     target: $user,
                     schoolId: $school->id,
-                    details: "Bulk credential #{$i} of {$count} created."
+                    details: "Bulk student credential #{$i} of {$count} created in class " . ($targetClass->name ?? 'Standard Class') . " (Adm: {$admNo})."
                 );
 
                 $created[] = [
-                    'id'       => $user->id,
-                    'name'     => $user->name,
-                    'email'    => $email,
-                    'password' => $password,
+                    'id'           => $user->id,
+                    'name'         => $user->name,
+                    'email'        => $email,
+                    'password'     => $password,
+                    'class_name'   => $targetClass ? $targetClass->name : 'N/A',
+                    'class_id'     => $targetClass ? $targetClass->id : null,
+                    'section_name' => $targetSection ? $targetSection->name : 'A',
+                    'adm_no'       => $admNo,
                 ];
             }
         });
 
         return [
-            'ok'      => true,
-            'count'   => count($created),
-            'created' => $created,
+            'ok'         => true,
+            'count'      => count($created),
+            'class_name' => $targetClass ? $targetClass->name : 'N/A',
+            'created'    => $created,
         ];
     }
 
@@ -278,14 +310,18 @@ class CredentialManagementService
     public function toggleUserStatus(User $targetUser, User $performer): string
     {
         if (!$this->canManage($performer, $targetUser)) {
-            throw new \InvalidArgumentException('You lack authorization to alter status for this principal.');
+            throw new InvalidArgumentException('You lack authorization to alter status for this principal.');
         }
 
         $newStatus = 'inactive';
-        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'status')) {
+        if (Schema::hasColumn('users', 'status')) {
             $newStatus = ($targetUser->status ?? 'active') === 'inactive' ? 'active' : 'inactive';
             $targetUser->status = $newStatus;
-            $targetUser->save();
+            if ($newStatus === 'inactive') {
+                $this->revokeUserAuthTokens($targetUser);
+            } else {
+                $targetUser->save();
+            }
         }
 
         $action = $newStatus === 'inactive' ? 'deactivated' : 'reactivated';
@@ -323,5 +359,71 @@ class CredentialManagementService
             'school_id'          => $schoolId ?: $target?->school_id ?: $performer->school_id,
             'details'            => $detailStr,
         ]);
+    }
+
+    private function applyPasswordReset(
+        User $targetUser,
+        string $newPassword,
+        ?string $tempPassword,
+        User $performer,
+        string $auditDetails
+    ): void {
+        DB::transaction(function () use ($targetUser, $newPassword, $tempPassword, $performer, $auditDetails) {
+            $targetUser->password = Hash::make($newPassword);
+            $targetUser->setInitialTempPassword($tempPassword);
+            $targetUser->must_change_password = true;
+            $this->revokeUserAuthTokens($targetUser);
+
+            $this->logAudit(
+                performer: $performer,
+                action: 'password_reset',
+                target: $targetUser,
+                schoolId: $targetUser->school_id,
+                details: $auditDetails
+            );
+        });
+    }
+
+    private function revokeUserAuthTokens(User $user): void
+    {
+        $user->api_token = null;
+        $user->remember_token = null;
+        $user->save();
+        ApiDeviceToken::where('user_id', $user->id)->delete();
+    }
+
+    private function resolveBulkClassAndSection(School $school, ?int $classId, ?int $sectionId): array
+    {
+        $targetClass = $classId
+            ? MyClass::withoutGlobalScopes()->where('school_id', $school->id)->where('id', $classId)->first()
+            : null;
+        $targetClass ??= MyClass::withoutGlobalScopes()
+            ->where('school_id', $school->id)
+            ->orderBy('pipeline_order')
+            ->orderBy('id')
+            ->first();
+
+        if (!$targetClass) {
+            return [null, null];
+        }
+
+        $targetSection = $sectionId
+            ? Section::withoutGlobalScopes()
+                ->where('school_id', $school->id)
+                ->where('my_class_id', $targetClass->id)
+                ->where('id', $sectionId)
+                ->first()
+            : null;
+        $targetSection ??= Section::withoutGlobalScopes()
+            ->where('school_id', $school->id)
+            ->where('my_class_id', $targetClass->id)
+            ->first()
+            ?: Section::withoutGlobalScopes()->firstOrCreate([
+                'name' => 'A',
+                'my_class_id' => $targetClass->id,
+                'school_id' => $school->id,
+            ]);
+
+        return [$targetClass, $targetSection];
     }
 }

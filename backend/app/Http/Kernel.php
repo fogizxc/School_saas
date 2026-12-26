@@ -35,16 +35,20 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\EncryptCookies::class,
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
-            // \Illuminate\Session\Middleware\AuthenticateSession::class,
+            \App\Http\Middleware\AuthenticateWebSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\EnsureActiveAccount::class,
             \App\Http\Middleware\EnsurePasswordChanged::class,
             \App\Http\Middleware\RequireTwoFactorAuth::class,
+            \App\Http\Middleware\ConfigureTenantTimezone::class,
         ],
 
         'api' => [
             'throttle:api',
+            \App\Http\Middleware\EnsureActiveAccount::class,
+            \App\Http\Middleware\ConfigureTenantTimezone::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ],
     ];
@@ -81,5 +85,7 @@ class Kernel extends HttpKernel
         'account_manager'  => \App\Http\Middleware\Custom\AccountManager::class,
         'school_sub_active' => \App\Http\Middleware\EnsureSchoolSubscriptionActive::class,
         'mfa'              => \App\Http\Middleware\RequireTwoFactorAuth::class,
+        'idempotent'       => \App\Http\Middleware\EnsureIdempotentFinancialRequest::class,
+        'api_gates'        => \App\Http\Middleware\EnforceApiSecurityGates::class,
     ];
 }

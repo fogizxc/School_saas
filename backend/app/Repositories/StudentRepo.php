@@ -12,7 +12,13 @@ class StudentRepo {
 
     public function findStudentsByClass($class_id)
     {
-        return $this->activeStudents()->where(['my_class_id' => $class_id])->with(['my_class', 'user'])->get()->sortBy('user.name');
+        return $this->activeStudents()
+            ->where(['my_class_id' => $class_id])
+            ->where('student_status', '!=', 'transferred')
+            ->where('student_status', '!=', 'withdrawn')
+            ->with(['my_class', 'user'])
+            ->get()
+            ->sortBy('user.name');
     }
 
     public function activeStudents()
@@ -30,9 +36,26 @@ class StudentRepo {
         return $this->gradStudents()->with(['my_class', 'section', 'user'])->get()->sortBy('user.name');
     }
 
+    public function transferredStudents()
+    {
+        return StudentRecord::whereIn('student_status', ['transferred', 'withdrawn'])
+            ->where('grad', 0)
+            ->orderByDesc('updated_at');
+    }
+
+    public function allTransferredStudents()
+    {
+        return $this->transferredStudents()->with(['my_class', 'section', 'user', 'transferCertificates'])->get()->sortBy('user.name');
+    }
+
     public function findStudentsBySection($sec_id)
     {
-        return $this->activeStudents()->where('section_id', $sec_id)->with(['user', 'my_class'])->get();
+        return $this->activeStudents()
+            ->where('section_id', $sec_id)
+            ->where('student_status', '!=', 'transferred')
+            ->where('student_status', '!=', 'withdrawn')
+            ->with(['user', 'my_class'])
+            ->get();
     }
 
     public function createRecord($data)

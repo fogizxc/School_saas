@@ -206,7 +206,7 @@
                         </td>
 
                         <td style="padding: 12px 16px;" class="font-weight-bold text-success font-size-sm">
-                            ${{ number_format($rc->amt_paid, 2) }}
+                            ₹{{ number_format($rc->amt_paid, 2) }}
                         </td>
 
                         <td style="padding: 12px 16px;">
@@ -254,7 +254,7 @@
 
                         <td style="padding: 12px 16px; text-align: right; min-width: 160px; white-space: nowrap;">
                             @if($rc->status === 'pending_verification')
-                                <form action="{{ route('accountant.verify', $rc->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Verify payment of ${{ number_format($rc->amt_paid, 2) }} and issue official receipt?');">
+                                <form action="{{ route('accountant.verify', $rc->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Verify payment of ₹{{ number_format($rc->amt_paid, 2) }} and issue official receipt?');">
                                     @csrf
                                     <button type="submit" class="btn btn-sm btn-success py-1 px-2 font-weight-semibold font-size-xs mr-1" style="border-radius: 6px;">
                                         <i class="icon-checkmark mr-1"></i> Approve
@@ -309,20 +309,20 @@
 
 {{-- Disciplinary Sanction Fines Queue (Cross-Wired from Principal Office) --}}
 <div class="card border-0 shadow-sm mt-4" style="border-radius: 14px; overflow: hidden; background: #fff;">
-    <div class="card-header py-3 px-4 d-flex align-items-center justify-content-between" style="background: linear-gradient(135deg, #10223D 0%, #1E3A8A 100%);">
+    <div class="card-header py-3 px-4 d-flex align-items-center justify-content-between" style="background: #10223D;">
         <div class="d-flex align-items-center">
             <div class="mr-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.15); color: #F59E0B;">
                 <i class="icon-hammer font-size-lg"></i>
             </div>
             <div>
-                <h6 class="font-weight-bold text-white mb-0" style="letter-spacing: -0.2px;">Principal Disciplinary Sanctions & Fines Queue</h6>
+                <h6 class="font-weight-bold text-white mb-0" style="letter-spacing: -0.2px;">Principal Disciplinary Sanctions &amp; Fines Queue</h6>
                 <span class="text-white opacity-75 font-size-xs">Fines imposed by the Head of School awaiting Bursary collection and fee ledger reconciliation</span>
             </div>
         </div>
         <div>
             @if(isset($pending_disciplinary_fines) && $pending_disciplinary_fines->count() > 0)
                 <span class="badge badge-warning font-weight-bold px-3 py-1 text-dark" style="border-radius: 20px; font-size: 11px;">
-                    {{ $pending_disciplinary_fines->count() }} PENDING COLLECTION (${{ number_format($pending_disciplinary_fines->sum('fine_amount'), 2) }})
+                    {{ $pending_disciplinary_fines->count() }} PENDING COLLECTION (₹{{ number_format($pending_disciplinary_fines->sum('fine_amount'), 2) }})
                 </span>
             @else
                 <span class="badge badge-success font-weight-bold px-3 py-1" style="border-radius: 20px; font-size: 11px;">
@@ -375,7 +375,7 @@
                             {{ \Carbon\Carbon::parse($fine->incident_date)->format('M d, Y') }}
                         </td>
                         <td class="py-3 text-right font-weight-bold font-size-sm" style="color: #DC2626;">
-                            ${{ number_format($fine->fine_amount, 2) }}
+                            ₹{{ number_format($fine->fine_amount, 2) }}
                         </td>
                         <td class="py-3 text-center">
                             <span class="badge badge-warning px-2 py-1 font-size-xs text-uppercase font-weight-bold" style="background: #FEF3C7; color: #92400E;">
@@ -383,10 +383,10 @@
                             </span>
                         </td>
                         <td class="py-3 pr-4 text-right">
-                            <form action="{{ route('accountant.collect_fine', $fine->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Confirm collection of ${{ number_format($fine->fine_amount, 2) }} disciplinary sanction fine and issue official receipt entry?');">
+                            <form action="{{ route('accountant.collect_fine', $fine->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Confirm collection of ₹{{ number_format($fine->fine_amount, 2) }} disciplinary sanction fine and issue official receipt entry?');">
                                 @csrf
                                 <button type="submit" class="btn btn-sm font-weight-bold px-3 py-1 shadow-sm" style="background: #059669; color: #fff; border-radius: 8px; border: none; font-size: 11.5px;">
-                                    <i class="icon-coins mr-1"></i> Collect Fine & Clear
+                                    <i class="icon-coins mr-1"></i> Collect Fine &amp; Clear
                                 </button>
                             </form>
                         </td>
@@ -407,7 +407,7 @@
 <div class="modal fade" id="rejectSubmissionModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
-            <div class="modal-header py-3 px-4" style="background: linear-gradient(135deg, #4E0D1B, #762E42); border-radius: 12px 12px 0 0;">
+            <div class="modal-header py-3 px-4" style="background: #4E0D1B; border-radius: 12px 12px 0 0;">
                 <h6 class="modal-title font-weight-bold text-white mb-0">Reject Payment Submission</h6>
                 <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
             </div>
@@ -415,7 +415,7 @@
                 @csrf
                 <div class="modal-body p-4">
                     <p class="font-size-sm text-dark mb-3">
-                        Rejecting payment of <strong id="rejectModalAmt">$0.00</strong> (Ref: <code id="rejectModalRef">—</code>) for <strong id="rejectModalStudent">Student</strong>.
+                        Rejecting payment of <strong id="rejectModalAmt">₹0.00</strong> (Ref: <code id="rejectModalRef">—</code>) for <strong id="rejectModalStudent">Student</strong>.
                     </p>
                     <div class="form-group mb-2">
                         <label class="font-size-xs text-muted font-weight-semibold mb-1">Quick Reason Presets</label>
@@ -444,7 +444,7 @@
 <div class="modal fade" id="reversalModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
-            <div class="modal-header py-3 px-4" style="background: linear-gradient(135deg, #10223D, #1E293B); border-radius: 12px 12px 0 0;">
+            <div class="modal-header py-3 px-4" style="background: #10223D; border-radius: 12px 12px 0 0;">
                 <h6 class="modal-title font-weight-bold text-white mb-0"><i class="icon-shield-notice mr-2 text-warning"></i> Escalate Reversal to School Owner</h6>
                 <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
             </div>
@@ -458,7 +458,7 @@
                         </div>
                     </div>
                     <p class="font-size-sm text-dark mb-3">
-                        Filing an Escalated Reversal Request for Receipt <strong id="reversalModalRef">—</strong> (<strong class="text-danger" id="reversalModalAmt">$0.00</strong>). This request will be routed directly to the <strong>School Owner / Board Audit Sentinel</strong> for verification and sign-off.
+                        Filing an Escalated Reversal Request for Receipt <strong id="reversalModalRef">—</strong> (<strong class="text-danger" id="reversalModalAmt">₹0.00</strong>). This request will be routed directly to the <strong>School Owner / Board Audit Review</strong> for verification and sign-off.
                     </p>
                     <div class="form-group mb-0">
                         <label class="font-size-xs text-muted font-weight-semibold mb-1">Mandatory Audit Justification <span class="text-danger">*</span></label>
@@ -506,7 +506,7 @@
 <div class="modal fade" id="receiptVoucherModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
-            <div class="modal-header py-3 px-4" style="background: linear-gradient(135deg, #10223D, #1A365D); border-radius: 12px 12px 0 0;">
+            <div class="modal-header py-3 px-4" style="background: #10223D; border-radius: 12px 12px 0 0;">
                 <div class="d-flex align-items-center">
                     <i class="icon-receipt mr-2 font-size-lg" style="color: #D5AF62;"></i>
                     <div>
@@ -522,7 +522,7 @@
                         <span class="badge badge-success px-2 py-1 font-size-xs" id="voucherFeeHead">TUITION FEE</span>
                         <span class="font-size-xs text-muted font-weight-semibold" id="voucherDate">Oct 23, 2026</span>
                     </div>
-                    <h5 class="font-weight-bold text-dark mb-1" id="voucherAmount">$0.00</h5>
+                    <h5 class="font-weight-bold text-dark mb-1" id="voucherAmount">₹0.00</h5>
                     <div class="font-size-xs text-muted" id="voucherFeeTitle">School Fee Title</div>
                 </div>
 
@@ -545,7 +545,7 @@
                     </div>
                     <div class="col-6 mt-1">
                         <span class="text-muted d-block">Remaining Balance:</span>
-                        <span class="font-weight-semibold text-danger" id="voucherBalance">$0.00</span>
+                        <span class="font-weight-semibold text-danger" id="voucherBalance">₹0.00</span>
                     </div>
                     <div class="col-6 mt-1">
                         <span class="text-muted d-block">Verified by:</span>
@@ -637,11 +637,13 @@
     border-radius: 4px;
 }
 .badge-method-upi { background: #EDE9FE; color: #6D28D9; }
+.badge-method-upi { background: #E0F2FE; color: #0369A1; }
 .badge-method-bank_transfer { background: #DBEAFE; color: #1E40AF; }
 .badge-method-cash { background: #DCFCE7; color: #15803D; }
 .badge-method-pos_card { background: #FCE7F3; color: #BE185D; }
 .badge-method-cheque { background: #FEF3C7; color: #B45309; }
 .badge-method-gateway { background: #E0E7FF; color: #4338CA; }
+.badge-method-gateway { background: #F1F5F9; color: #10223D; }
 
 /* Status Badges */
 .badge-status {
@@ -660,7 +662,7 @@
 <script>
 function openRejectModal(id, studentName, amt, ref) {
     document.getElementById('rejectModalStudent').textContent = studentName;
-    document.getElementById('rejectModalAmt').textContent = '$' + amt;
+    document.getElementById('rejectModalAmt').textContent = '₹' + amt;
     document.getElementById('rejectModalRef').textContent = ref;
     document.getElementById('rejectModalForm').action = '/accountant/reject/' + id;
     $('#rejectSubmissionModal').modal('show');
@@ -668,7 +670,7 @@ function openRejectModal(id, studentName, amt, ref) {
 
 function openReversalModal(id, ref, amt) {
     document.getElementById('reversalModalRef').textContent = ref;
-    document.getElementById('reversalModalAmt').textContent = '$' + amt;
+    document.getElementById('reversalModalAmt').textContent = '₹' + amt;
     document.getElementById('reversalModalForm').action = '/accountant/reversal/' + id;
     $('#reversalModal').modal('show');
 }
@@ -714,14 +716,14 @@ function openReceiptModal(id) {
             const r = data.receipt;
             document.getElementById('voucherReceiptNo').textContent = r.receipt_no;
             document.getElementById('voucherDate').textContent = r.date;
-            document.getElementById('voucherAmount').textContent = '$' + r.amount;
+            document.getElementById('voucherAmount').textContent = '₹' + r.amount;
             document.getElementById('voucherFeeHead').textContent = r.fee_head;
             document.getElementById('voucherFeeTitle').textContent = r.fee_title;
             document.getElementById('voucherStudent').textContent = r.student_name;
             document.getElementById('voucherClassAdm').textContent = r.class_name + ' (' + r.adm_no + ')';
             document.getElementById('voucherMethod').textContent = r.payment_method;
             document.getElementById('voucherRef').textContent = r.transaction_ref;
-            document.getElementById('voucherBalance').textContent = '$' + r.balance_remaining;
+            document.getElementById('voucherBalance').textContent = '₹' + r.balance_remaining;
             document.getElementById('voucherVerifier').textContent = r.verifier_name;
             $('#receiptVoucherModal').modal('show');
         }

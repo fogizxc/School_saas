@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\Auth;
 
 /**
  * AuthorizationPolicyService
- * 
+ *
  * Canonical centralized authority for role mapping, permission checking,
  * and role hierarchy across the Lumora Multi-School SaaS platform.
- * 
+ *
  * Addresses GAP 1 (Role/responsibility contradictions) and GAP 18 (Standardize role aliases).
  */
 class AuthorizationPolicyService

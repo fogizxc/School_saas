@@ -39,7 +39,7 @@ class UnpwnedPassword implements Rule
 
         if ($result['status'] === 'service_unavailable') {
             $this->serviceUnavailable = true;
-            $failOpen = config('auth.hibp_fail_open', env('HIBP_FAIL_OPEN', true));
+            $failOpen = (bool) config('auth.hibp_fail_open', true);
 
             SecurityAlertService::log(
                 'HIBP_SERVICE_UNAVAILABLE',

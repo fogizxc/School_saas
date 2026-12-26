@@ -26,7 +26,7 @@
                 <span class="badge badge-light mr-1" style="color: #4E0D1B; background: #FAF6F0; border: 1px solid rgba(78, 13, 27, 0.1); font-size: 11.5px; font-weight: 600;">
                     <i class="icon-calendar mr-1"></i> {{ date('l, M j, Y') }}
                 </span>
-                SaaS Platform Proprietor Console &bull; 
+                SaaS Platform Proprietor Console &bull;
                 <span class="badge badge-gold-ring ml-1" style="font-size: 11px;">Billing Month: {{ $month }}</span>
             </p>
         </div>
@@ -60,28 +60,7 @@
         </div>
     </div>
 
-    <!-- Friendly Guide Ribbon -->
-    <div class="lumora-user-guide-ribbon mb-4 shadow-sm" style="background: #FAF6F0; border-radius: 12px; padding: 12px 18px; border: 1px solid #ECE4D8;">
-        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 16px;">
-            <div class="d-flex align-items-center flex-wrap" style="gap: 18px;">
-                <div class="d-flex align-items-center">
-                    <span class="badge badge-pill badge-primary mr-2" style="background: #10223D;">1</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Review offline volume processed per institution</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="badge badge-pill badge-primary mr-2" style="background: #10223D;">2</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Click "Generate Bill" to issue the monthly 1% invoice to School Owner</span>
-                </div>
-                <div class="d-flex align-items-center">
-                    <span class="badge badge-pill badge-primary mr-2" style="background: #10223D;">3</span>
-                    <span style="font-size: 13px; font-weight: 600; color: #10223D;">Reconcile incoming bank settlements with instant status audit</span>
-                </div>
-            </div>
-            <span class="badge badge-light px-3 py-1 font-weight-bold text-dark" style="font-size: 11.5px; border: 1px solid #ECE4D8;">
-                <i class="icon-stats-growth mr-1 text-success"></i> Platform Revenue Engine
-            </span>
-        </div>
-    </div>
+    <!-- 4 TOP KPI STAT CARDS -->
 
     <!-- 4 TOP KPI STAT CARDS -->
     <div class="row mb-4">

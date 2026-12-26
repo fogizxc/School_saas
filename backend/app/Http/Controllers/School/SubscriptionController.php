@@ -4,6 +4,7 @@ namespace App\Http\Controllers\School;
 
 use App\Http\Controllers\Controller;
 use App\Models\School;
+use App\Services\SubscriptionService;
 use App\Services\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -17,84 +18,50 @@ class SubscriptionController extends Controller
         $this->middleware('teamSA');
     }
 
+    protected function resolveSchool(): ?School
+    {
+        $school = TenantContext::getSchool();
+        $user = Auth::user();
+        if (!$school && $user?->school_id) {
+            return School::find($user->school_id);
+        }
+
+        return $school;
+    }
+
     /**
      * Show the subscription management portal for School Admin.
      */
-    public function index()
+    public function index(SubscriptionService $subscriptionService)
     {
-        $user = Auth::user();
-
-        // Resolve school
-        $school = TenantContext::getSchool();
-        if (!$school && $user->school_id) {
-            $school = School::find($user->school_id);
-        }
-
+        $school = $this->resolveSchool();
         if (!$school) {
             return redirect()->route('dashboard')->with('flash_danger', 'No school tenant associated with your account.');
         }
 
-        // Subscription Plans Catalog
-        $plans = [
-            'starter' => [
-                'name' => 'Starter',
-                'price_monthly' => 1499,
-                'price_annual' => 14990,
-                'student_limit' => 'Up to 250 Students',
-                'features' => [
-                    'Student & Staff Records',
-                    'Class & Section Scheduling',
-                    'Basic Exam & Grade Management',
-                    'Attendance Tracking',
-                    'Standard Email Support',
-                ],
-                'popular' => false,
-            ],
-            'standard' => [
-                'name' => 'Standard',
-                'price_monthly' => 2999,
-                'price_annual' => 29990,
-                'student_limit' => 'Up to 750 Students',
-                'features' => [
-                    'Everything in Starter',
-                    'Fee Management & Receipts',
-                    'Online Gateway Integration (Razorpay/Cashfree)',
-                    'Student & Parent Mobile Portals',
-                    '39-Field Bulk Excel & Photo ZIP Import',
-                    'Priority Email & Chat Support',
-                ],
-                'popular' => true,
-            ],
-            'premium' => [
-                'name' => 'Premium',
-                'price_monthly' => 4999,
-                'price_annual' => 49990,
-                'student_limit' => 'Up to 2,000 Students',
-                'features' => [
-                    'Everything in Standard',
-                    'Automated Fee Reminder & Notice Queues',
-                    'WhatsApp Business Notification Support',
-                    'Advanced Financial Reports & Analytics',
-                    'Accountant Verification Workflows',
-                    'Dedicated Account Manager',
-                ],
-                'popular' => false,
-            ],
-            'enterprise' => [
-                'name' => 'Enterprise',
-                'price_monthly' => 8999,
-                'price_annual' => 89990,
-                'student_limit' => 'Unlimited Students',
-                'features' => [
-                    'Everything in Premium',
-                    'Multi-Campus Management',
-                    'Custom Domain / Subdomain Setup',
-                    'SLA Guarantee & 24/7 Priority Support',
-                    'Custom Integration Assistance',
-                ],
-                'popular' => false,
-            ],
+        $catalog = $subscriptionService->getPlanCatalog();
+        $planSpecs = [
+            'starter'    => [2499, 599, false],
+            'growth'     => [4999, 999, true],
+            'premium'    => [6699, 1499, false],
+            'mega'       => [8999, 2499, false],
+            'enterprise' => [16999, null, false],
         ];
+
+        $plans = [];
+        foreach ($planSpecs as $key => [$defaultPrice, $defaultCap, $popular]) {
+            $price = $catalog[$key]['price'] ?? $defaultPrice;
+            $plans[$key] = [
+                'name'          => ucfirst($key),
+                'price_monthly' => $price,
+                'price_annual'  => (int) round($price * 12 * 0.80),
+                'student_limit' => $defaultCap !== null
+                    ? 'Up to ' . number_format($catalog[$key]['capacity'] ?? $defaultCap) . ' Students'
+                    : '5,000+ / Unlimited Students',
+                'features'      => $catalog[$key]['features'] ?? [],
+                'popular'       => $popular,
+            ];
+        }
 
         $studentCount = $school->student_records()->count();
         $daysRemaining = $school->daysLeftInSubscription();
@@ -109,18 +76,11 @@ class SubscriptionController extends Controller
     public function updatePlan(Request $request)
     {
         $request->validate([
-            'plan' => 'required|in:starter,standard,premium,enterprise',
+            'plan' => 'required|in:starter,standard,growth,premium,mega,ultimate,enterprise',
             'billing_cycle' => 'required|in:monthly,annual',
         ]);
 
-        $school = TenantContext::getSchool();
-        if (!$school) {
-            $user = Auth::user();
-            if ($user->school_id) {
-                $school = School::find($user->school_id);
-            }
-        }
-
+        $school = $this->resolveSchool();
         if (!$school) {
             return back()->with('flash_danger', 'School context could not be resolved.');
         }

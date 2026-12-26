@@ -309,9 +309,20 @@ class CloudflareSecurityAuditVerificationTest extends TestCase
         $this->actingAs($this->studentA);
         TenantContext::setSchool($this->schoolA->id);
 
+        $class = \App\Models\MyClass::where('school_id', $this->schoolA->id)->first()
+            ?: \App\Models\MyClass::create(['name' => 'Test Sec Class', 'class_type_id' => 1, 'school_id' => $this->schoolA->id]);
+        $assignment = \App\Models\Assignment::create([
+            'school_id' => $this->schoolA->id,
+            'my_class_id' => $class->id,
+            'teacher_id' => $this->teacherA->id,
+            'title' => 'Security Upload Assignment',
+            'description' => 'Upload file verification',
+            'due_date' => now()->addDays(5)->toDateString(),
+        ]);
+
         $file = UploadedFile::fake()->create('../../../malicious_file.pdf', 100, 'application/pdf');
 
-        $response = $this->post(route('student.assignments.submit', 1), [
+        $response = $this->post(route('student.assignments.submit', $assignment->id), [
             'file' => $file,
             'notes' => 'Testing submission sanitization',
         ]);
@@ -321,7 +332,7 @@ class CloudflareSecurityAuditVerificationTest extends TestCase
         $submission = \App\Models\AssignmentSubmission::where('student_id', $this->studentA->id)->first();
         $this->assertNotNull($submission);
         $this->assertStringNotContainsString('../', $submission->file_path);
-        $this->assertStringStartsWith('submission_' . $this->studentA->id . '_1_', $submission->file_path);
+        $this->assertStringStartsWith('submission_' . $this->studentA->id . '_' . $assignment->id . '_', $submission->file_path);
     }
 
     /**
@@ -493,7 +504,7 @@ class CloudflareSecurityAuditVerificationTest extends TestCase
 
         $response->assertHeader('X-Frame-Options', 'SAMEORIGIN');
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
-        $response->assertHeader('X-XSS-Protection', '1; mode=block');
+        $response->assertHeaderMissing('X-XSS-Protection');
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
         $response->assertHeader('Content-Security-Policy');

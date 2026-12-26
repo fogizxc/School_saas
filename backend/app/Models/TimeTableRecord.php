@@ -21,4 +21,14 @@ class TimeTableRecord extends Eloquent
     {
         return $this->belongsTo(Exam::class);
     }
+
+    public function tt_entries()
+    {
+        return $this->hasMany(TimeTable::class, 'ttr_id');
+    }
+
+    public function time_slots()
+    {
+        return $this->hasMany(TimeSlot::class, 'ttr_id');
+    }
 }

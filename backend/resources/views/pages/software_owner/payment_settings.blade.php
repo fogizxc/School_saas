@@ -7,7 +7,13 @@
     {{-- Flash Notifications --}}
     @if(session('flash_success'))
         <div class="alert alert-success alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm" style="background: #E8F5E9; border-color: #4CAF50; color: #1B5E20; border-radius: 12px;">
-            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Success!</span> {{ session('flash_success') }}
+            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Updated:</span> {{ session('flash_success') }}
+        </div>
+    @endif
+
+    @if(session('flash_danger'))
+        <div class="alert alert-danger alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm" style="border-radius: 12px;">
+            <span class="font-weight-semibold"><i class="icon-cross2 mr-1"></i> Gateway Verification Failed:</span> {{ session('flash_danger') }}
         </div>
     @endif
 
@@ -44,7 +50,7 @@
     </div>
 
     <!-- Master Architecture Banner -->
-    <div class="card mb-4 border-0 shadow-sm" style="background: linear-gradient(135deg, #10223D 0%, #1A365D 100%); border-radius: 16px; color: #FFFFFF;">
+    <div class="card mb-4 border-0 shadow-sm" style="background: #10223D; border-radius: 16px; color: #FFFFFF;">
         <div class="card-body p-4">
             <div class="d-flex align-items-start justify-content-between flex-wrap" style="gap: 16px;">
                 <div style="max-width: 750px;">
@@ -115,9 +121,9 @@
                                 <div class="input-group-prepend">
                                     <span class="input-group-text bg-light border-right-0"><i class="icon-lock2 text-muted"></i></span>
                                 </div>
-                                <input type="password" name="razorpay_key_secret" class="form-control" value="{{ old('razorpay_key_secret', $config['key_secret']) }}" required placeholder="Enter Key Secret" style="border-radius: 0 10px 10px 0;">
+                                <input type="password" name="razorpay_key_secret" value="" {{ empty($config['key_secret']) ? 'required' : '' }} placeholder="{{ !empty($config['key_secret']) ? 'Saved encrypted (leave blank to keep existing)' : 'Enter Key Secret' }}" autocomplete="new-password" class="form-control" style="border-radius: 0 10px 10px 0;">
                             </div>
-                            <small class="form-text text-muted">Stored securely and used strictly for HMAC-SHA256 signature verification.</small>
+                            <small class="form-text text-muted">Stored encrypted and verified against Razorpay API upon saving.</small>
                         </div>
 
                         <div class="form-group mb-3">
@@ -126,14 +132,15 @@
                                 <div class="input-group-prepend">
                                     <span class="input-group-text bg-light border-right-0"><i class="icon-transmission text-muted"></i></span>
                                 </div>
-                                <input type="password" name="razorpay_webhook_secret" class="form-control" value="{{ old('razorpay_webhook_secret', $config['webhook_secret']) }}" placeholder="whsec_xxxxxxxxxxxx" style="border-radius: 0 10px 10px 0;">
+                                <input type="password" name="razorpay_webhook_secret" value="" placeholder="{{ !empty($config['webhook_secret']) ? 'Saved encrypted (leave blank to keep existing)' : 'whsec_xxxxxxxxxxxx' }}" autocomplete="new-password" class="form-control" style="border-radius: 0 10px 10px 0;">
                             </div>
                             <small class="form-text text-muted">Validates incoming <code>payment.captured</code> and <code>transfer.processed</code> webhooks.</small>
                         </div>
 
                         <div class="p-3 rounded-lg mt-3" style="background: #F8F9FA; border: 1px solid #E9ECEF; font-size: 12.5px; color: #495057;">
                             <i class="icon-info22 mr-1 text-primary"></i> <strong>Webhook Endpoint URL:</strong><br>
-                            <code>{{ url('/api/v1/payment/webhook/razorpay') }}</code>
+                            <code>{{ url('/api/v1/payments/webhook/razorpay') }}</code><br>
+                            <small class="text-muted">Also supported: <code>{{ url('/payments/webhook/razorpay') }}</code></small>
                         </div>
 
                     </div>

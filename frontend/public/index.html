@@ -3,50 +3,137 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Inspired Academy / Lumora - Multi-School Management SaaS Client">
-    <meta name="theme-color" content="#1a202c">
+    <meta name="description" content="Lumora School ERP — Multi-Campus Institutional Web Portal">
+    <meta name="theme-color" content="#10223D">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="manifest" href="/manifest.json">
-    <link rel="stylesheet" href="/assets/css/lumora-theme.css">
-    <link rel="stylesheet" href="/assets/css/icons/icomoon/styles.min.css">
-    <title>Inspired Academy &mdash; Lumora Client</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
+    <link rel="stylesheet" href="/css/app.css">
+    <title>Lumora School ERP — Institutional Web Gateway</title>
 </head>
-<body class="bg-slate-900 text-slate-100 font-sans antialiased min-h-screen flex flex-col">
-    <div id="app" class="flex-grow flex flex-col">
-        <header class="bg-slate-800 border-b border-slate-700 py-4 px-6 flex items-center justify-between shadow-md">
-            <div class="flex items-center space-x-3">
-                <img src="/assets/images/branding/lumora_full_logo_transparent.svg" alt="Lumora Logo" class="h-8 w-auto">
-                <span class="font-bold text-lg tracking-wide text-white">Inspired Academy</span>
-            </div>
-            <div id="auth-status" class="text-sm text-slate-400">
-                <span>Connecting to Decoupled API Gateway...</span>
-            </div>
-        </header>
-
-        <main class="flex-grow container mx-auto px-4 py-8 flex flex-col items-center justify-center text-center">
-            <div class="max-w-xl bg-slate-800/80 backdrop-blur-md rounded-2xl border border-slate-700 p-8 shadow-xl">
-                <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-indigo-600/20 border border-indigo-500 flex items-center justify-center text-indigo-400">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
-                    </svg>
+<body>
+    <header class="erp-topbar">
+        <div class="erp-topbar-inner">
+            <div class="erp-brand">
+                <div class="erp-brand-mark">
+                    <img src="/assets/images/lumora-logo.png" alt="Lumora">
                 </div>
-                <h1 class="text-2xl font-bold text-white mb-2">Decoupled Web Client</h1>
-                <p class="text-slate-400 text-sm mb-6 leading-relaxed">
-                    This standalone client communicates securely with the Inspired Academy / Lumora backend via RESTful APIs with bearer authentication and fail-closed tenant scoping.
-                </p>
-                <div class="grid grid-cols-2 gap-3 text-left text-xs bg-slate-900/60 p-4 rounded-xl border border-slate-700/60 font-mono">
-                    <div><span class="text-slate-500">API Endpoint:</span> <span class="text-emerald-400">/api/v1</span></div>
-                    <div><span class="text-slate-500">Auth Guard:</span> <span class="text-emerald-400">Bearer Token</span></div>
-                    <div><span class="text-slate-500">Tenancy:</span> <span class="text-emerald-400">Fail-Closed Scoped</span></div>
-                    <div><span class="text-slate-500">State:</span> <span class="text-emerald-400">Decoupled Active</span></div>
+                <div>
+                    <div class="erp-brand-title">Lumora School ERP</div>
+                    <div class="erp-brand-sub">Institutional Web Portal • Edge Gateway</div>
                 </div>
             </div>
-        </main>
+            <div class="erp-topbar-badges">
+                <div id="auth-status" class="erp-status-pill">Checking Gateway...</div>
+                <div class="erp-session-pill">Session 2026–2027</div>
+            </div>
+        </div>
+    </header>
 
-        <footer class="bg-slate-800 border-t border-slate-700 py-3 text-center text-xs text-slate-500">
-            &copy; 2026 Inspired Academy &bull; Lumora Multi-School Platform &bull; All Rights Reserved.
-        </footer>
-    </div>
+    <main class="erp-main">
+        <section class="erp-col-left">
+            <div class="erp-eyebrow">Zero-Trust Academic Gateway</div>
+            <h1 class="erp-hero-title">Lumora School ERP — Unified Campus Access</h1>
+            <p class="erp-subtitle">
+                Role-aware institutional portal serving Trustees, Principals, Bursars, Faculty, Librarians, Account Managers, Parents, and Students over one synchronized ledger.
+            </p>
 
-    <script src="/src/js/app.js"></script>
+            <div class="erp-card">
+                <div class="erp-card-head">
+                    <h2 class="erp-card-title">Real-Time Cluster Health Telemetry</h2>
+                    <span class="erp-health-tag" id="cluster-sla">Verifying Cluster</span>
+                </div>
+
+                <div class="erp-grid-3">
+                    <div class="erp-metric-tile">
+                        <span class="erp-meta-label">API Endpoint</span>
+                        <span class="erp-meta-value" id="api-endpoint-label">/api/v1</span>
+                    </div>
+                    <div class="erp-metric-tile">
+                        <span class="erp-meta-label">Database</span>
+                        <span class="erp-meta-value" id="db-status">Verifying...</span>
+                    </div>
+                    <div class="erp-metric-tile">
+                        <span class="erp-meta-label">Realtime Bus</span>
+                        <span class="erp-meta-value" id="realtime-status">Reverb WebSocket</span>
+                    </div>
+                </div>
+
+                <div class="erp-service-strip">
+                    <div class="erp-service-pill">
+                        <span>Razorpay Route 99/1 Webhook</span>
+                        <strong id="route-status">Ready</strong>
+                    </div>
+                    <div class="erp-service-pill">
+                        <span>Meta WhatsApp BYOK Relay</span>
+                        <strong id="wa-status">Tenant Isolated</strong>
+                    </div>
+                </div>
+
+                <div class="erp-actions">
+                    <a href="/login" id="portal-login-link" class="erp-btn-primary">Open Full 9-Role Campus Portal</a>
+                    <a href="/request-trial" id="onboarding-link" class="erp-btn-secondary">Campus Onboarding</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="erp-col-right">
+            <div class="erp-card" id="login-panel">
+                <div class="erp-auth-head">
+                    <h2 class="erp-card-title" style="font-size:19px;">Institutional Sign-In</h2>
+                    <p class="erp-subtitle" style="margin:0;">Enter your registered Email, Admission Number, or Mobile Phone.</p>
+                </div>
+                <form id="gateway-login-form">
+                    <div class="erp-field">
+                        <label class="erp-label" for="gateway-login">Email / Admission No / Registered Phone</label>
+                        <input class="erp-input" id="gateway-login" type="text" placeholder="e.g. raghav or parent@school.edu" autocomplete="username">
+                    </div>
+                    <div class="erp-field">
+                        <label class="erp-label" for="gateway-password">Password</label>
+                        <div class="erp-password-wrap">
+                            <input class="erp-input erp-input-bare" id="gateway-password" type="password" placeholder="Enter password" autocomplete="current-password">
+                            <button type="button" id="toggle-pw-btn" class="erp-pw-toggle">Show</button>
+                        </div>
+                    </div>
+                    <div class="erp-auth-row">
+                        <a href="/password/reset" id="otp-reset-link" class="erp-link-burgundy">Reset via WhatsApp / Email OTP</a>
+                    </div>
+                    <button type="submit" class="erp-btn-primary" style="width:100%;">Authenticate &amp; Open Workspace</button>
+                </form>
+                <div id="gateway-feedback" class="erp-alert" style="display:none;"></div>
+                <div class="erp-security-footer">
+                    <span>Bearer Token • Strict Tenant Isolation</span>
+                    <strong>CBSE Institutional ERP</strong>
+                </div>
+            </div>
+
+            <div class="erp-card" id="session-panel" style="display:none;">
+                <h2 class="erp-card-title" style="font-size:18px;" id="session-user-name">Campus Session</h2>
+                <p class="erp-subtitle" id="session-sync-meta" style="margin:4px 0 12px;">Active Session</p>
+                <div class="erp-pill" id="session-user-role" style="display:inline-block;margin-bottom:12px;">USER</div>
+                <ul class="erp-list" id="session-notices"></ul>
+                <div class="erp-actions">
+                    <button type="button" id="gateway-sync-btn" class="erp-btn-primary">Sync Now</button>
+                    <button type="button" id="gateway-signout-btn" class="erp-btn-secondary">Sign Out</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="erp-footer">
+        <div class="erp-footer-inner">
+            <div class="erp-sync-platforms">
+                <strong>Multi-Platform Sync:</strong>
+                <span><i class="erp-dot-green"></i> Web Portal (Live)</span>
+                <span><i class="erp-dot-green"></i> iOS Native (HIG)</span>
+                <span><i class="erp-dot-green"></i> Android Native (Material 3)</span>
+            </div>
+            <span>&copy; 2026 Lumora Multi-Campus ERP</span>
+        </div>
+    </footer>
+
+    <script src="/config.js"></script>
+    <script src="/js/app.js"></script>
 </body>
 </html>

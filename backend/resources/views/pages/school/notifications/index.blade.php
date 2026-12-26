@@ -12,7 +12,7 @@
     --lumora-card-border: rgba(16, 34, 61, 0.08);
 }
 .lumora-header {
-    background: linear-gradient(135deg, #10223D 0%, #1A365D 100%);
+    background: #10223D;
     color: #FFFFFF;
     border-radius: 14px;
     padding: 22px 28px;
@@ -149,19 +149,19 @@
         {{-- Filter Pills --}}
         <div class="d-flex flex-wrap align-items-center">
             @php $currentStatus = request('status'); @endphp
-            <a href="{{ route('notifications.index', array_merge(request()->except(['status', 'page']), [])) }}" 
+            <a href="{{ route('notifications.index', array_merge(request()->except(['status', 'page']), [])) }}"
                class="filter-pill {{ empty($currentStatus) ? 'active' : '' }}">
                 All Logs ({{ $sent_count + $queued_count + $failed_count }})
             </a>
-            <a href="{{ route('notifications.index', array_merge(request()->except(['page']), ['status' => 'sent'])) }}" 
+            <a href="{{ route('notifications.index', array_merge(request()->except(['page']), ['status' => 'sent'])) }}"
                class="filter-pill {{ $currentStatus === 'sent' ? 'active' : '' }}">
                 <i class="icon-checkmark3 mr-1 text-success"></i> Delivered ({{ $sent_count }})
             </a>
-            <a href="{{ route('notifications.index', array_merge(request()->except(['page']), ['status' => 'queued'])) }}" 
+            <a href="{{ route('notifications.index', array_merge(request()->except(['page']), ['status' => 'queued'])) }}"
                class="filter-pill {{ $currentStatus === 'queued' ? 'active' : '' }}">
                 <i class="icon-hour-glass2 mr-1 text-warning"></i> Queued ({{ $queued_count }})
             </a>
-            <a href="{{ route('notifications.index', array_merge(request()->except(['page']), ['status' => 'failed'])) }}" 
+            <a href="{{ route('notifications.index', array_merge(request()->except(['page']), ['status' => 'failed'])) }}"
                class="filter-pill {{ $currentStatus === 'failed' ? 'active' : '' }}">
                 <i class="icon-cross2 mr-1 text-danger"></i> Failed ({{ $failed_count }})
             </a>
@@ -233,7 +233,7 @@
                         <div class="text-muted font-size-xs" style="max-width: 320px; line-height: 1.4;">
                             {{ \Illuminate\Support\Str::limit($notif->message_body, 120) }}
                         </div>
-                        <button type="button" class="btn btn-link p-0 font-size-xs font-weight-semibold text-primary mt-1" 
+                        <button type="button" class="btn btn-link p-0 font-size-xs font-weight-semibold text-primary mt-1"
                                 onclick="viewMessageModal('{{ addslashes($notif->recipient_name ?? 'Parent') }}', '{{ $notif->recipient_phone }}', '{{ addslashes(str_replace(["\r", "\n"], [' ', '\n'], $notif->message_body)) }}', '{{ $notif->status }}')">
                             <i class="icon-bubbles mr-1"></i> View Full Chat
                         </button>
@@ -274,7 +274,7 @@
                                 </button>
                             </form>
                         @else
-                            <button type="button" class="btn btn-sm btn-light border px-2 py-1 text-muted" 
+                            <button type="button" class="btn btn-sm btn-light border px-2 py-1 text-muted"
                                     onclick="viewMessageModal('{{ addslashes($notif->recipient_name ?? 'Parent') }}', '{{ $notif->recipient_phone }}', '{{ addslashes(str_replace(["\r", "\n"], [' ', '\n'], $notif->message_body)) }}', '{{ $notif->status }}')"
                                     title="View Message">
                                 <i class="icon-eye font-size-xs"></i>

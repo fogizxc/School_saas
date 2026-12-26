@@ -52,7 +52,7 @@ class SendWhatsAppNotificationJob implements ShouldQueue
                 return;
             }
 
-            WhatsAppNotificationService::dispatch($notification);
+            WhatsAppNotificationService::dispatch($notification, true);
         });
     }
 
@@ -66,7 +66,7 @@ class SendWhatsAppNotificationJob implements ShouldQueue
             if ($notification) {
                 $notification->update([
                     'status' => 'failed',
-                    'delivery_status' => 'permanently_failed',
+                    'delivery_status' => 'permanent_failure',
                     'failed_at' => now(),
                     'error_message' => "Job exhausted {$this->tries} retries: " . substr($exception->getMessage(), 0, 500),
                 ]);

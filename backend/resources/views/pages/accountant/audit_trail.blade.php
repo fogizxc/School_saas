@@ -20,8 +20,8 @@
     --rose-50: #FFF1F2;
     --amber-600: #D97706;
     --amber-50: #FFFBEB;
-    --indigo-600: #4F46E5;
-    --indigo-50: #EEF2FF;
+    --slate-700: #334155;
+    --slate-100: #F1F5F9;
 }
 
 body {
@@ -112,7 +112,7 @@ body {
     font-weight: 700;
     font-size: 0.75rem;
     color: #FFFFFF;
-    background: linear-gradient(135deg, var(--lumora-navy), #25406B);
+    background: var(--lumora-navy);
 }
 
 .table-audit th {
@@ -169,7 +169,7 @@ body {
 {{-- TOP HEADER HERO --}}
 <div class="row mb-3 no-print">
     <div class="col-12">
-        <div class="audit-card p-4 d-flex justify-content-between align-items-center flex-wrap" style="background: linear-gradient(135deg, #10223D 0%, #1A365D 100%); color: #FFFFFF; border: none;">
+        <div class="audit-card p-4 d-flex justify-content-between align-items-center flex-wrap" style="background: #10223D; color: #FFFFFF; border: none;">
             <div>
                 <div class="d-flex align-items-center mb-1">
                     <span class="badge px-2 py-1 mr-2" style="background: rgba(213, 175, 98, 0.25); color: #F5E6C8; font-weight: 700; font-size: 0.75rem;">
@@ -222,7 +222,7 @@ body {
                 <div>
                     <span class="text-muted text-uppercase font-weight-semibold small">Audited Inflow</span>
                     <h3 class="font-weight-bold mb-0 mt-1 text-success">
-                        ${{ number_format($total_volume ?? 0, 2) }}
+                        ₹{{ number_format($total_volume ?? 0, 2) }}
                     </h3>
                     <small class="text-success"><i class="icon-arrow-up-right2 mr-1"></i> Verified collections</small>
                 </div>
@@ -251,16 +251,16 @@ body {
     </div>
 
     <div class="col-xl-3 col-sm-6">
-        <div class="metric-card" style="--metric-accent: #4F46E5;">
+        <div class="metric-card" style="--metric-accent: #10223D;">
             <div class="d-flex align-items-center justify-content-between">
                 <div>
                     <span class="text-muted text-uppercase font-weight-semibold small">Concessions / Waivers</span>
-                    <h3 class="font-weight-bold mb-0 mt-1" style="color: var(--indigo-600);">
-                        ${{ number_format($total_concessions ?? 0, 2) }}
+                    <h3 class="font-weight-bold mb-0 mt-1" style="color: var(--lumora-navy);">
+                        ₹{{ number_format($total_concessions ?? 0, 2) }}
                     </h3>
                     <small class="text-muted"><i class="icon-price-tag mr-1"></i> Scholarships approved</small>
                 </div>
-                <div class="metric-icon-wrap" style="background: var(--indigo-50); color: var(--indigo-600);">
+                <div class="metric-icon-wrap" style="background: var(--slate-100); color: var(--slate-700);">
                     <i class="icon-price-tags"></i>
                 </div>
             </div>
@@ -280,7 +280,7 @@ body {
                 <a href="{{ route('accountant.audit_trail', array_merge(request()->except('action', 'page'), ['action' => 'accountant_verified'])) }}" class="filter-pill {{ request('action') == 'accountant_verified' ? 'active' : '' }}">
                     <span class="badge badge-success mr-1" style="font-size: 8px;">●</span> Verified
                 </a>
-                <a href="{{ route('accountant.audit_trail', array_merge(request()->except('action', 'page'), ['action' => 'counter_collection'])) }}" class="filter-pill {{ request('action') == 'counter_collection' ? 'active' : '' }}">
+                <a href="{{ route('accountant.audit_trail', array_merge(request()->except('action', 'page'), ['action' => 'payment_recorded'])) }}" class="filter-pill {{ request('action') == 'payment_recorded' ? 'active' : '' }}">
                     <span class="badge badge-primary mr-1" style="font-size: 8px;">●</span> Counter POS
                 </a>
                 <a href="{{ route('accountant.audit_trail', array_merge(request()->except('action', 'page'), ['action' => 'offline_submitted'])) }}" class="filter-pill {{ request('action') == 'offline_submitted' ? 'active' : '' }}">
@@ -289,7 +289,7 @@ body {
                 <a href="{{ route('accountant.audit_trail', array_merge(request()->except('action', 'page'), ['action' => 'payment_rejected'])) }}" class="filter-pill {{ request('action') == 'payment_rejected' ? 'active' : '' }}">
                     <span class="badge badge-danger mr-1" style="font-size: 8px;">●</span> Rejections
                 </a>
-                <a href="{{ route('accountant.audit_trail', array_merge(request()->except('action', 'page'), ['action' => 'payment_reversed'])) }}" class="filter-pill {{ request('action') == 'payment_reversed' ? 'active' : '' }}">
+                <a href="{{ route('accountant.audit_trail', array_merge(request()->except('action', 'page'), ['action' => 'receipt_reversed'])) }}" class="filter-pill {{ request('action') == 'receipt_reversed' ? 'active' : '' }}">
                     <span class="badge badge-dark mr-1" style="font-size: 8px;">●</span> Reversals
                 </a>
                 <a href="{{ route('accountant.audit_trail', array_merge(request()->except('action', 'page'), ['action' => 'concession_applied'])) }}" class="filter-pill {{ request('action') == 'concession_applied' ? 'active' : '' }}">
@@ -349,7 +349,7 @@ body {
                             <span class="badge-audit" style="background: var(--emerald-50); color: var(--emerald-600); border: 1px solid rgba(5, 150, 105, 0.2);">
                                 <i class="icon-checkmark-circle mr-1"></i> VERIFIED
                             </span>
-                        @elseif($log->action == 'counter_collection')
+                        @elseif(in_array($log->action, ['counter_collection', 'payment_recorded']))
                             <span class="badge-audit" style="background: rgba(16, 34, 61, 0.08); color: var(--lumora-navy); border: 1px solid rgba(16, 34, 61, 0.2);">
                                 <i class="icon-credit-card mr-1"></i> COUNTER POS
                             </span>
@@ -361,12 +361,12 @@ body {
                             <span class="badge-audit" style="background: var(--rose-50); color: var(--rose-600); border: 1px solid rgba(225, 29, 72, 0.2);">
                                 <i class="icon-cross2 mr-1"></i> REJECTED
                             </span>
-                        @elseif($log->action == 'payment_reversed')
+                        @elseif(in_array($log->action, ['payment_reversed', 'receipt_reversed', 'reversal_approved']))
                             <span class="badge-audit" style="background: #1E293B; color: #FFFFFF;">
                                 <i class="icon-undo mr-1"></i> REVERSED
                             </span>
                         @elseif($log->action == 'concession_applied')
-                            <span class="badge-audit" style="background: var(--indigo-50); color: var(--indigo-600); border: 1px solid rgba(79, 70, 229, 0.2);">
+                            <span class="badge-audit" style="background: var(--slate-100); color: var(--slate-700); border: 1px solid #CBD5E1;">
                                 <i class="icon-price-tag mr-1"></i> CONCESSION
                             </span>
                         @else
@@ -403,12 +403,12 @@ body {
                     </td>
                     <td class="text-right">
                         @if($log->amount !== null && $log->amount != 0)
-                            @if(in_array($log->action, ['payment_reversed', 'payment_rejected']))
-                                <span class="font-weight-bold text-danger">-${{ number_format(abs($log->amount), 2) }}</span>
+                            @if(in_array($log->action, ['payment_reversed', 'receipt_reversed', 'reversal_approved', 'payment_rejected']))
+                                <span class="font-weight-bold text-danger">-₹{{ number_format(abs($log->amount), 2) }}</span>
                             @elseif($log->action == 'concession_applied')
-                                <span class="font-weight-bold" style="color: var(--indigo-600);">${{ number_format($log->amount, 2) }}</span>
+                                <span class="font-weight-bold" style="color: var(--slate-700);">₹{{ number_format($log->amount, 2) }}</span>
                             @else
-                                <span class="font-weight-bold text-success">+${{ number_format($log->amount, 2) }}</span>
+                                <span class="font-weight-bold text-success">+₹{{ number_format($log->amount, 2) }}</span>
                             @endif
                         @else
                             <span class="text-muted">—</span>

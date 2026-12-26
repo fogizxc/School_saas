@@ -85,6 +85,7 @@
         @foreach($displaySubjects as $index => $sub)
             @php
                 $colorList = ['#2563EB', '#10B981', '#7C3AED', '#D97706'];
+                $colorList = ['#2563EB', '#10B981', '#0F766E', '#D97706'];
                 $accentColor = $colorList[$index % count($colorList)];
                 $courseSchedule = $sub->schedule ?? ($index % 2 == 0 ? 'Mon, Wed, Fri • 8:30 AM' : 'Tue, Thu • 10:00 AM');
                 $courseProgress = $sub->progress ?? (65 + ($index * 7) % 30);

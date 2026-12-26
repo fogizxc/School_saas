@@ -13,6 +13,11 @@ class Pin extends Eloquent
 
     protected $fillable = ['code', 'user_id', 'student_id', 'times_used', 'used', 'school_id'];
 
+    protected $casts = [
+        'used'       => 'boolean',
+        'times_used' => 'integer',
+    ];
+
     public function user($foreign = NULL)
     {
         return $this->belongsTo(User::class, $foreign);

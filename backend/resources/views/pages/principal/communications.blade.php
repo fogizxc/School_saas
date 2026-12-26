@@ -22,7 +22,7 @@
         </div>
         <div class="mt-2 mt-md-0 d-flex align-items-center flex-wrap" style="gap: 8px;">
             <button type="button" class="btn btn-danger font-weight-bold px-3 py-2 shadow-sm" data-toggle="modal" data-target="#redAlertModal" style="border-radius: 8px; font-size: 12px;">
-                <i class="icon-warning2 mr-1"></i> 🚨 Emergency Red Alert
+                <i class="icon-warning2 mr-1"></i> Emergency Red Alert
             </button>
             <button type="button" class="btn btn-navy-student font-weight-bold px-3 py-2 shadow-sm" data-toggle="modal" data-target="#broadcastCircularModal" style="border-radius: 8px; font-size: 12px;">
                 <i class="icon-plus2 mr-1"></i> Broadcast New Directive

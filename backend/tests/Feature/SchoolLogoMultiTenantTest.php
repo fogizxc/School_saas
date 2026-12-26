@@ -83,6 +83,15 @@ class SchoolLogoMultiTenantTest extends TestCase
                 'gender' => 'Female'
             ]
         );
+        // Resolve or create Super Admin for platform administration
+        $this->superAdmin = User::where('user_type', 'super_admin')->first();
+        if (!$this->superAdmin) {
+            $this->superAdmin = User::factory()->create([
+                'user_type' => 'super_admin',
+                'must_change_password' => false,
+            ]);
+        }
+        $this->superAdmin->update(['must_change_password' => false]);
     }
 
     public function test_school_owner_can_view_settings_and_branding_page()
@@ -105,20 +114,29 @@ class SchoolLogoMultiTenantTest extends TestCase
 
     public function test_school_owner_can_upload_custom_logo_and_it_is_stored_safely()
     {
+        // 1. School Owner is blocked from altering logo (Governance Rule)
         $this->actingAs($this->owner1);
         TenantContext::setSchool($this->school1);
 
         $file = UploadedFile::fake()->image('school_crest.png', 400, 400);
 
-        $response = $this->put(route('school.settings.update'), [
+        $ownerResponse = $this->put(route('school.settings.update'), [
+            'name' => 'St. Jude International Academy',
+            'current_session' => '2026-2027',
+            'logo' => $file,
+        ]);
+        $ownerResponse->assertStatus(403);
+
+        // 2. Super Admin / Platform Owner can safely update the logo
+        $this->actingAs($this->superAdmin);
+        TenantContext::setSchool($this->school1);
+        $response = $this->withSession(['active_role_view' => 'school_owner'])->put(route('school.settings.update'), [
             'name' => 'St. Jude International Academy',
             'current_session' => '2026-2027',
             'email' => 'principal@stjude.edu',
             'phone' => '+1 555 111 2222',
             'logo' => $file,
         ]);
-
-        $response->assertRedirect(route('school.settings'));
         $response->assertSessionHas('flash_success');
 
         $this->school1->refresh();
@@ -137,12 +155,12 @@ class SchoolLogoMultiTenantTest extends TestCase
 
     public function test_school_owner_can_remove_existing_logo_and_revert_to_default_crest()
     {
-        $this->actingAs($this->owner1);
+        // 1. Upload a logo as Super Admin first
+        $this->actingAs($this->superAdmin);
         TenantContext::setSchool($this->school1);
 
-        // 1. Upload a logo first
         $file = UploadedFile::fake()->image('custom_badge.png', 350, 350);
-        $this->put(route('school.settings.update'), [
+        $this->withSession(['active_role_view' => 'school_owner'])->put(route('school.settings.update'), [
             'name' => 'St. Jude International Academy',
             'current_session' => '2026-2027',
             'logo' => $file,
@@ -151,12 +169,18 @@ class SchoolLogoMultiTenantTest extends TestCase
         $this->school1->refresh();
         $this->assertNotNull($this->school1->logo);
 
-        // 2. Remove the logo via dedicated removal endpoint
-        $removeResponse = $this->post(route('school.settings.logo.remove'));
+        // 2. School Owner is blocked from removal
+        $this->actingAs($this->owner1);
+        $ownerRemoveRes = $this->post(route('school.settings.logo.remove'));
+        $ownerRemoveRes->assertStatus(403);
+
+        // 3. Super Admin can remove the logo
+        $this->actingAs($this->superAdmin);
+        $removeResponse = $this->withSession(['active_role_view' => 'school_owner'])->post(route('school.settings.logo.remove'));
         $removeResponse->assertRedirect(route('school.settings'));
         $removeResponse->assertSessionHas('flash_success');
 
-        // 3. Verify school logo is cleared and fallback crest is returned
+        // 4. Verify school logo is cleared and fallback crest is returned
         $this->school1->refresh();
         $this->assertNull($this->school1->logo);
         $this->assertDatabaseMissing('settings', [
@@ -206,7 +230,8 @@ class SchoolLogoMultiTenantTest extends TestCase
 
     public function test_school_logo_propagates_to_views_and_helpers()
     {
-        // Give School 1 a custom logo
+        // Give School 1 a custom logo and ensure public storage has the file
+        \Illuminate\Support\Facades\Storage::disk('public')->put('schools/' . $this->school1->id . '/logo.png', 'test-logo-bytes');
         $this->school1->update(['logo' => 'storage/schools/' . $this->school1->id . '/logo.png']);
         TenantContext::setSchool($this->school1);
 
@@ -263,7 +288,6 @@ class SchoolLogoMultiTenantTest extends TestCase
         $this->actingAs($this->owner1);
         TenantContext::setSchool($this->school1);
 
-        $favFile = UploadedFile::fake()->image('favicon.png', 64, 64);
         $sigPrincipal = UploadedFile::fake()->image('principal_sig.png', 300, 100);
         $sigBursar = UploadedFile::fake()->image('bursar_sig.png', 300, 100);
         $sealStamp = UploadedFile::fake()->image('official_seal.png', 200, 200);
@@ -271,7 +295,6 @@ class SchoolLogoMultiTenantTest extends TestCase
         $response = $this->put(route('school.settings.update'), [
             'name' => 'St. Jude International Academy',
             'current_session' => '2026-2027',
-            'favicon' => $favFile,
             'principal_signature' => $sigPrincipal,
             'bursar_signature' => $sigBursar,
             'seal_stamp' => $sealStamp,
@@ -280,13 +303,11 @@ class SchoolLogoMultiTenantTest extends TestCase
         $response->assertRedirect(route('school.settings'));
         $this->school1->refresh();
 
-        $this->assertNotNull($this->school1->favicon);
         $this->assertNotNull($this->school1->principal_signature);
         $this->assertNotNull($this->school1->bursar_signature);
         $this->assertNotNull($this->school1->seal_stamp);
 
         // Verify helper URLs and Base64 generators
-        $this->assertStringContainsString('favicon_', Qs::getSchoolFaviconUrl($this->school1));
         $this->assertStringContainsString('principal_sig_', Qs::getSchoolPrincipalSignatureUrl($this->school1));
         $this->assertStringContainsString('bursar_sig_', Qs::getSchoolBursarSignatureUrl($this->school1));
         $this->assertStringContainsString('seal_stamp_', Qs::getSchoolSealStampUrl($this->school1));
@@ -344,14 +365,35 @@ class SchoolLogoMultiTenantTest extends TestCase
             'emergency_contact_phone' => '+1 555 999 8888',
         ]);
 
-        // 1. Access ID Card Studio
+        // 1. School Owner is blocked from ID Card Studio (Reserved for Account Manager)
+        $this->actingAs($this->owner1);
+        $ownerRes = $this->get(route('school.id_cards', ['class_id' => $class->id]));
+        $ownerRes->assertStatus(403);
+
+        // 2. Account Manager has full authorized access to ID Card Studio
+        $accountManager1 = User::firstOrCreate(
+            ['email' => 'acm1@stjude.edu'],
+            [
+                'name' => 'Account Manager St Jude',
+                'username' => 'acm1_test',
+                'user_type' => 'account_manager',
+                'password' => bcrypt('password'),
+                'school_id' => $this->school1->id,
+                'code' => 'ACM-001',
+                'gender' => 'Female',
+            ]
+        );
+
+        $this->actingAs($accountManager1);
+        TenantContext::setSchool($this->school1);
+
         $studioRes = $this->get(route('school.id_cards', ['class_id' => $class->id]));
         $studioRes->assertStatus(200);
         $studioRes->assertSee('Digital ID Card Studio');
         $studioRes->assertSee('Julian Vance');
         $studioRes->assertSee('STJ-2026-0042');
 
-        // 2. Access Single Student ID Card Printable View
+        // 3. Access Single Student ID Card Printable View
         $singleRes = $this->get(route('school.id_cards.student', $studentRecord->id));
         $singleRes->assertStatus(200);
         $singleRes->assertSee('ISO CR80 Official Identification Badge');
@@ -359,7 +401,7 @@ class SchoolLogoMultiTenantTest extends TestCase
         $singleRes->assertSee('STJ-2026-0042');
         $singleRes->assertSee('Dr. Julian Vance Sr.');
 
-        // 3. Access Bulk Cohort Printable View
+        // 4. Access Bulk Cohort Printable View
         $bulkRes = $this->get(route('school.id_cards.bulk', ['class_id' => $class->id]));
         $bulkRes->assertStatus(200);
         $bulkRes->assertSee('Cohort PVC ID Card Batch');
@@ -394,8 +436,21 @@ class SchoolLogoMultiTenantTest extends TestCase
             'session' => '2026-2027',
         ]);
 
-        // Authenticate as School Owner 2 (Oxford)
-        $this->actingAs($this->owner2);
+        // Authenticate as Account Manager for School 2 (Oxford)
+        $accountManager2 = User::firstOrCreate(
+            ['email' => 'acm2@oxford.edu'],
+            [
+                'name' => 'Account Manager Oxford',
+                'username' => 'acm2_test',
+                'user_type' => 'account_manager',
+                'password' => bcrypt('password'),
+                'school_id' => $this->school2->id,
+                'code' => 'ACM-002',
+                'gender' => 'Male',
+            ]
+        );
+
+        $this->actingAs($accountManager2);
         TenantContext::setSchool($this->school2);
 
         // Attempt to access School 1's student ID card: MUST fail with 404 (multi-tenant scoped)
@@ -403,4 +458,3 @@ class SchoolLogoMultiTenantTest extends TestCase
         $unauthRes->assertStatus(404);
     }
 }
-

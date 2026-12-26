@@ -11,7 +11,6 @@ use App\Models\School;
 use App\Models\Section;
 use App\Models\StudentRecord;
 use App\Models\Subject;
-use App\Services\AutoPromotionService;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;

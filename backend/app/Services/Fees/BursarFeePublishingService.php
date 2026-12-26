@@ -2,22 +2,20 @@
 
 namespace App\Services\Fees;
 
+use App\Models\ClassFeeStructure;
 use App\Models\FeeStructureInstalment;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\StudentRecord;
-use App\Services\TenantContext;
 use App\Services\WhatsAppNotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 class BursarFeePublishingService
 {
-    protected ParentContactResolutionService $contactResolver;
-
-    public function __construct(ParentContactResolutionService $contactResolver)
+    public function __construct(protected ParentContactResolutionService $contactResolver)
     {
-        $this->contactResolver = $contactResolver;
     }
 
     /**
@@ -33,70 +31,52 @@ class BursarFeePublishingService
         return DB::transaction(function () use ($instalment, $bursarUserId, $params) {
             $structure = $instalment->structure;
             if (!$structure || !$structure->isPublished()) {
-                throw new \InvalidArgumentException('Cannot publish an instalment for an unpublished or draft fee structure.');
+                throw new InvalidArgumentException('Cannot publish an instalment for an unpublished or draft fee structure.');
             }
 
             $schoolId = $structure->school_id;
             $classId = $structure->my_class_id;
-
-            // 1. Update instalment publishing metadata
-            $dueDate = $params['due_date'] ?? $instalment->due_date ?? now()->addDays(14)->toDateString();
+            $dueDate = (string) ($params['due_date'] ?? $instalment->due_date?->toDateString() ?? now()->addDays(14)->toDateString());
             $graceDays = isset($params['grace_period_days']) ? (int) $params['grace_period_days'] : $instalment->grace_period_days;
             $lateFeeDaily = isset($params['late_fee_daily_amount']) ? (float) $params['late_fee_daily_amount'] : ($instalment->late_fee_daily_amount ?: 100.00);
 
-            $instalment->status = 'published';
-            $instalment->due_date = $dueDate;
-            $instalment->grace_period_days = $graceDays;
-            $instalment->late_fee_daily_amount = $lateFeeDaily;
-            $instalment->published_by = $bursarUserId;
-            $instalment->published_at = now();
+            $instalment->forceFill([
+                'status' => 'published',
+                'due_date' => $dueDate,
+                'grace_period_days' => $graceDays,
+                'late_fee_daily_amount' => $lateFeeDaily,
+                'published_by' => $bursarUserId,
+                'published_at' => now(),
+            ]);
 
-            // 2. Create or sync matching core Payment record
-            $paymentTitle = "{$instalment->title} Fee - " . ($structure->my_class->name ?? "Class {$classId}");
-            $payment = Payment::withoutGlobalScopes()->where('school_id', $schoolId)
-                ->where('my_class_id', $classId)
-                ->where('year', $structure->year)
-                ->where('fee_head', $instalment->title)
-                ->first();
-
-            if (!$payment) {
-                $payment = Payment::create([
-                    'school_id' => $schoolId,
-                    'title' => $paymentTitle,
-                    'amount' => (int) round((float) $instalment->total_amount),
-                    'my_class_id' => $classId,
-                    'description' => "Official {$instalment->title} fee payable for academic session {$structure->year}",
-                    'year' => $structure->year,
-                    'ref_no' => 'PAY-' . strtoupper(Str::random(10)),
-                    'fee_head' => $instalment->title,
-                    'due_date' => $dueDate,
-                    'late_fee' => $lateFeeDaily,
-                    'concession_allowed' => 1,
-                ]);
-            } else {
-                $payment->update([
-                    'amount' => (int) round((float) $instalment->total_amount),
-                    'due_date' => $dueDate,
-                    'late_fee' => $lateFeeDaily,
-                ]);
-            }
-
+            $payment = $this->syncClassPayment($structure, $instalment, $dueDate, $lateFeeDaily);
             $instalment->payment_id = $payment->id;
             $instalment->save();
 
-            // 3. Find conditional items in the class structure
             $structureItems = $structure->items()->with('component')->get();
-            $transportItem = $structureItems->first(fn($i) => $i->component && ($i->component->category === 'transport' || $i->applicable_condition === 'transport_required'));
-            $hostelItem = $structureItems->first(fn($i) => $i->component && ($i->component->category === 'hostel' || $i->applicable_condition === 'hostel_required'));
-            $admissionItem = $structureItems->first(fn($i) => $i->component && ($i->billing_type === 'admission_only' || $i->applicable_condition === 'new_admission'));
+            $transportItem = $structureItems->first(fn ($i) => $i->component && ($i->component->category === 'transport' || $i->applicable_condition === 'transport_required'));
+            $hostelItem = $structureItems->first(fn ($i) => $i->component && ($i->component->category === 'hostel' || $i->applicable_condition === 'hostel_required'));
+            $admissionItem = $structureItems->first(fn ($i) => $i->component && ($i->billing_type === 'admission_only' || $i->applicable_condition === 'new_admission'));
 
-            // 4. Query active students in this class
             $students = StudentRecord::withoutGlobalScopes()
                 ->where('school_id', $schoolId)
                 ->where('my_class_id', $classId)
                 ->where('grad', 0)
+                ->where(function ($q) {
+                    $q->whereNull('student_status')
+                        ->orWhereNotIn('student_status', ['transferred', 'withdrawn']);
+                })
                 ->with(['user', 'my_parent'])
                 ->get();
+
+            $existingRecords = $students->isNotEmpty()
+                ? PaymentRecord::withoutGlobalScopes()
+                    ->where('school_id', $schoolId)
+                    ->where('payment_id', $payment->id)
+                    ->whereIn('student_id', $students->pluck('user_id')->filter()->unique())
+                    ->get()
+                    ->keyBy('student_id')
+                : collect();
 
             $billedCount = 0;
             $totalBilledAmount = 0.00;
@@ -105,70 +85,20 @@ class BursarFeePublishingService
             $exceptions = [];
 
             foreach ($students as $student) {
-                // Calculate student-specific payable
-                $studentPayable = (float) $instalment->total_amount;
-
-                // Transport conditional fee
-                if ($student->transport_required && $transportItem && $transportItem->is_included) {
-                    $studentPayable += (float) $transportItem->term_1_amount;
-                }
-
-                // Hostel conditional fee
-                if ($student->hostel_required && $hostelItem && $hostelItem->is_included) {
-                    $studentPayable += (float) $hostelItem->term_1_amount;
-                }
-
-                // Admission fee (only Term 1 for new admissions)
-                if ($instalment->instalment_number === 1 && $student->student_status === 'new_admission' && $admissionItem && $admissionItem->is_included) {
-                    $studentPayable += (float) $admissionItem->term_1_amount;
-                }
-
-                // Check existing payment record for this student
-                $pr = PaymentRecord::withoutGlobalScopes()->where('school_id', $schoolId)
-                    ->where('payment_id', $payment->id)
-                    ->where('student_id', $student->user_id)
-                    ->first();
-
+                $studentPayable = $this->computeStudentPayable($instalment, $student, $transportItem, $hostelItem, $admissionItem);
+                $pr = $existingRecords->get($student->user_id);
                 $concession = $pr ? (float) $pr->concession_amount : 0.00;
                 $finalPayable = max(0.00, $studentPayable - $concession);
-
-                // Priority Father-First Contact Resolution
                 $contact = $this->contactResolver->resolveContact($student);
 
-                if (!$pr) {
-                    $pr = PaymentRecord::create([
-                        'school_id' => $schoolId,
-                        'payment_id' => $payment->id,
-                        'student_id' => $student->user_id,
-                        'fee_structure_instalment_id' => $instalment->id,
-                        'amt_paid' => 0.00,
-                        'balance' => $finalPayable,
-                        'paid' => 0,
-                        'year' => $structure->year,
-                        'ref_no' => 'PR-' . strtoupper(Str::random(10)),
-                        'status' => 'unpaid',
-                        'due_date' => $dueDate,
-                        'concession_amount' => $concession,
-                        'late_fee_amount' => 0.00,
-                        'contact_routed_to' => $contact['routed_to'],
-                        'contact_recipient_phone' => $contact['phone'],
-                        'notification_status' => ($contact['status'] === 'valid') ? 'pending' : 'skipped_no_contact',
-                    ]);
-                } else {
-                    $pr->update([
-                        'fee_structure_instalment_id' => $instalment->id,
-                        'balance' => max(0.00, $finalPayable - (float) $pr->amt_paid),
-                        'due_date' => $dueDate,
-                        'contact_routed_to' => $contact['routed_to'],
-                        'contact_recipient_phone' => $contact['phone'],
-                        'notification_status' => ($contact['status'] === 'valid') ? 'pending' : 'skipped_no_contact',
-                    ]);
+                $pr = $this->upsertStudentPaymentRecord($pr, $structure, $payment, $instalment, $student, $dueDate, $finalPayable, $concession, $contact);
+                if ($student->user_id) {
+                    $existingRecords->put($student->user_id, $pr);
                 }
 
                 $billedCount++;
                 $totalBilledAmount += $finalPayable;
 
-                // Dispatch Father-First Notification
                 if ($contact['status'] === 'valid') {
                     $notif = WhatsAppNotificationService::queueFeeInstalmentPublishedNotification(
                         $pr,
@@ -215,5 +145,118 @@ class BursarFeePublishingService
                 'exceptions' => $exceptions,
             ];
         });
+    }
+
+    private function syncClassPayment(ClassFeeStructure $structure, FeeStructureInstalment $instalment, string $dueDate, float $lateFeeDaily): Payment
+    {
+        $schoolId = $structure->school_id;
+        $classId = $structure->my_class_id;
+
+        $payment = Payment::withoutGlobalScopes()
+            ->where('school_id', $schoolId)
+            ->where('my_class_id', $classId)
+            ->where('year', $structure->year)
+            ->where('fee_head', $instalment->title)
+            ->first();
+
+        $amount = (int) round((float) $instalment->total_amount);
+
+        if (!$payment) {
+            return Payment::create([
+                'school_id' => $schoolId,
+                'title' => "{$instalment->title} Fee - " . ($structure->my_class->name ?? "Class {$classId}"),
+                'amount' => $amount,
+                'my_class_id' => $classId,
+                'description' => "Official {$instalment->title} fee payable for academic session {$structure->year}",
+                'year' => $structure->year,
+                'ref_no' => 'PAY-' . strtoupper(Str::random(10)),
+                'fee_head' => $instalment->title,
+                'due_date' => $dueDate,
+                'late_fee' => $lateFeeDaily,
+                'concession_allowed' => 1,
+            ]);
+        }
+
+        $payment->update([
+            'amount' => $amount,
+            'due_date' => $dueDate,
+            'late_fee' => $lateFeeDaily,
+        ]);
+
+        return $payment;
+    }
+
+    private function computeStudentPayable(
+        FeeStructureInstalment $instalment,
+        StudentRecord $student,
+        mixed $transportItem,
+        mixed $hostelItem,
+        mixed $admissionItem
+    ): float {
+        $payable = (float) $instalment->total_amount;
+
+        if ($student->transport_required && $transportItem && $transportItem->is_included) {
+            $payable += (float) $transportItem->term_1_amount;
+        }
+
+        if ($student->hostel_required && $hostelItem && $hostelItem->is_included) {
+            $payable += (float) $hostelItem->term_1_amount;
+        }
+
+        if ($instalment->instalment_number === 1 && $student->student_status === 'new_admission' && $admissionItem && $admissionItem->is_included) {
+            $payable += (float) $admissionItem->term_1_amount;
+        }
+
+        return $payable;
+    }
+
+    private function upsertStudentPaymentRecord(
+        ?PaymentRecord $pr,
+        ClassFeeStructure $structure,
+        Payment $payment,
+        FeeStructureInstalment $instalment,
+        StudentRecord $student,
+        string $dueDate,
+        float $finalPayable,
+        float $concession,
+        array $contact
+    ): PaymentRecord {
+        $notificationStatus = ($contact['status'] === 'valid') ? 'pending' : 'skipped_no_contact';
+
+        if (!$pr) {
+            return PaymentRecord::create([
+                'school_id' => $structure->school_id,
+                'payment_id' => $payment->id,
+                'student_id' => $student->user_id,
+                'fee_structure_instalment_id' => $instalment->id,
+                'amt_paid' => 0.00,
+                'balance' => $finalPayable,
+                'paid' => 0,
+                'year' => $structure->year,
+                'ref_no' => 'PR-' . strtoupper(Str::random(10)),
+                'status' => 'unpaid',
+                'due_date' => $dueDate,
+                'concession_amount' => $concession,
+                'late_fee_amount' => 0.00,
+                'contact_routed_to' => $contact['routed_to'],
+                'contact_recipient_phone' => $contact['phone'],
+                'notification_status' => $notificationStatus,
+            ]);
+        }
+
+        $updatedBalance = max(0.00, $finalPayable - (float) $pr->amt_paid);
+        $isPaidNow = $updatedBalance <= 0.009;
+        $pr->update([
+            'fee_structure_instalment_id' => $instalment->id,
+            'balance' => $updatedBalance,
+            'paid' => $isPaidNow ? 1 : 0,
+            'status' => $isPaidNow ? 'paid' : ((float) $pr->amt_paid > 0 ? 'partial' : 'unpaid'),
+            'due_date' => $dueDate,
+            'contact_routed_to' => $contact['routed_to'],
+            'contact_recipient_phone' => $contact['phone'],
+            'notification_status' => $notificationStatus,
+        ]);
+
+        return $pr;
     }
 }

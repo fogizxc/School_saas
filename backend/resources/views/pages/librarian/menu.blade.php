@@ -1,5 +1,5 @@
 <li class="nav-item">
-    <a href="{{ route('librarian.dashboard') }}" class="nav-link {{ Route::is('librarian.dashboard') ? 'active' : '' }}" data-title="Library Operations Cockpit">
+    <a href="{{ route('librarian.dashboard') }}" class="nav-link {{ Route::is('librarian.dashboard') ? 'active' : '' }}" data-title="Library Dashboard">
         <i class="icon-meter-fast"></i>
         <span>Library Dashboard</span>
     </a>

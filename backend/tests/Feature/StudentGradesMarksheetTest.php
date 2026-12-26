@@ -78,7 +78,7 @@ class StudentGradesMarksheetTest extends TestCase
 
         $res->assertStatus(200);
         $res->assertSee('Term Examination Results Locked');
-        $res->assertSee('Executive Moderation Underway');
+        $res->assertSee('Results Pending Review');
     }
 
     public function test_student_marksheet_pdf_and_print_generation()

@@ -5,70 +5,73 @@ namespace App\Services;
 use App\Helpers\Qs;
 use App\Models\Exam;
 use App\Models\Mark;
-use App\Models\MyClass;
-use App\Models\Section;
+use App\Models\StudentDailyAttendance;
 use App\Models\StudentRecord;
-use App\Models\Subject;
-use App\User;
+use App\Scopes\SchoolScope;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class ReportCardService
 {
-    /**
-     * Grading Scale Definitions
-     */
-    const SCALE_CBSE = 'cbse';
-    const SCALE_GPA = 'gpa';
-    const SCALE_IB = 'ib';
-    const SCALE_STANDARD = 'standard';
+    public const SCALE_CBSE = 'cbse';
+    public const SCALE_GPA = 'gpa';
+    public const SCALE_IB = 'ib';
+    public const SCALE_STANDARD = 'standard';
+
+    private const GRADE_LADDERS = [
+        self::SCALE_CBSE => [
+            [91, 'A1', '10.0', 'Outstanding', 'badge-success'],
+            [81, 'A2', '9.0', 'Excellent', 'badge-success'],
+            [71, 'B1', '8.0', 'Very Good', 'badge-info'],
+            [61, 'B2', '7.0', 'Good', 'badge-info'],
+            [51, 'C1', '6.0', 'Satisfactory', 'badge-warning'],
+            [41, 'C2', '5.0', 'Average', 'badge-warning'],
+            [33, 'D',  '4.0', 'Pass', 'badge-secondary'],
+            [21, 'E1', '0.0', 'Needs Remedial', 'badge-danger'],
+            [-INF, 'E2', '0.0', 'Critical Concern', 'badge-danger'],
+        ],
+        self::SCALE_IB => [
+            [88, '7', '7.0', 'Superior / Exemplary', 'badge-success'],
+            [76, '6', '6.0', 'Very Good', 'badge-success'],
+            [64, '5', '5.0', 'Good Analytical Grasp', 'badge-info'],
+            [52, '4', '4.0', 'Competent Competency', 'badge-warning'],
+            [40, '3', '3.0', 'Mediocre Mastery', 'badge-warning'],
+            [28, '2', '2.0', 'Poor Conceptual Base', 'badge-danger'],
+            [-INF, '1', '1.0', 'Very Poor', 'badge-danger'],
+        ],
+        self::SCALE_GPA => [
+            [93, 'A+', '4.0', 'Summa Cum Laude', 'badge-success'],
+            [88, 'A',  '3.8', 'Magna Cum Laude', 'badge-success'],
+            [82, 'B+', '3.3', 'Cum Laude', 'badge-info'],
+            [75, 'B',  '3.0', 'Proficient', 'badge-info'],
+            [68, 'C+', '2.3', 'Developing', 'badge-warning'],
+            [60, 'C',  '2.0', 'Adequate', 'badge-warning'],
+            [50, 'D',  '1.0', 'Marginal', 'badge-secondary'],
+            [-INF, 'F', '0.0', 'Failed', 'badge-danger'],
+        ],
+        self::SCALE_STANDARD => [
+            [80, 'A', '4.0', 'Distinction', 'badge-success'],
+            [70, 'B', '3.0', 'Commendable', 'badge-info'],
+            [60, 'C', '2.0', 'Credit', 'badge-warning'],
+            [50, 'D', '1.0', 'Pass', 'badge-secondary'],
+            [-INF, 'F', '0.0', 'Fail', 'badge-danger'],
+        ],
+    ];
 
     /**
      * Convert percentage score into target curriculum grading format
      */
     public static function evaluateScore($score, $scale = self::SCALE_CBSE)
     {
-        $score = floatval($score);
+        $score = (float) $score;
+        $ladder = self::GRADE_LADDERS[$scale] ?? self::GRADE_LADDERS[self::SCALE_STANDARD];
 
-        switch ($scale) {
-            case self::SCALE_CBSE:
-                if ($score >= 91) return ['grade' => 'A1', 'point' => '10.0', 'status' => 'Outstanding', 'badge' => 'badge-success'];
-                if ($score >= 81) return ['grade' => 'A2', 'point' => '9.0', 'status' => 'Excellent', 'badge' => 'badge-success'];
-                if ($score >= 71) return ['grade' => 'B1', 'point' => '8.0', 'status' => 'Very Good', 'badge' => 'badge-info'];
-                if ($score >= 61) return ['grade' => 'B2', 'point' => '7.0', 'status' => 'Good', 'badge' => 'badge-info'];
-                if ($score >= 51) return ['grade' => 'C1', 'point' => '6.0', 'status' => 'Satisfactory', 'badge' => 'badge-warning'];
-                if ($score >= 41) return ['grade' => 'C2', 'point' => '5.0', 'status' => 'Average', 'badge' => 'badge-warning'];
-                if ($score >= 33) return ['grade' => 'D',  'point' => '4.0', 'status' => 'Pass', 'badge' => 'badge-secondary'];
-                if ($score >= 21) return ['grade' => 'E1', 'point' => '0.0', 'status' => 'Needs Remedial', 'badge' => 'badge-danger'];
-                return ['grade' => 'E2', 'point' => '0.0', 'status' => 'Critical Concern', 'badge' => 'badge-danger'];
-
-            case self::SCALE_IB:
-                if ($score >= 88) return ['grade' => '7', 'point' => '7.0', 'status' => 'Superior / Exemplary', 'badge' => 'badge-success'];
-                if ($score >= 76) return ['grade' => '6', 'point' => '6.0', 'status' => 'Very Good', 'badge' => 'badge-success'];
-                if ($score >= 64) return ['grade' => '5', 'point' => '5.0', 'status' => 'Good Analytical Grasp', 'badge' => 'badge-info'];
-                if ($score >= 52) return ['grade' => '4', 'point' => '4.0', 'status' => 'Competent Competency', 'badge' => 'badge-warning'];
-                if ($score >= 40) return ['grade' => '3', 'point' => '3.0', 'status' => 'Mediocre Mastery', 'badge' => 'badge-warning'];
-                if ($score >= 28) return ['grade' => '2', 'point' => '2.0', 'status' => 'Poor Conceptual Base', 'badge' => 'badge-danger'];
-                return ['grade' => '1', 'point' => '1.0', 'status' => 'Very Poor', 'badge' => 'badge-danger'];
-
-            case self::SCALE_GPA:
-                if ($score >= 93) return ['grade' => 'A+', 'point' => '4.0', 'status' => 'Summa Cum Laude', 'badge' => 'badge-success'];
-                if ($score >= 88) return ['grade' => 'A',  'point' => '3.8', 'status' => 'Magna Cum Laude', 'badge' => 'badge-success'];
-                if ($score >= 82) return ['grade' => 'B+', 'point' => '3.3', 'status' => 'Cum Laude', 'badge' => 'badge-info'];
-                if ($score >= 75) return ['grade' => 'B',  'point' => '3.0', 'status' => 'Proficient', 'badge' => 'badge-info'];
-                if ($score >= 68) return ['grade' => 'C+', 'point' => '2.3', 'status' => 'Developing', 'badge' => 'badge-warning'];
-                if ($score >= 60) return ['grade' => 'C',  'point' => '2.0', 'status' => 'Adequate', 'badge' => 'badge-warning'];
-                if ($score >= 50) return ['grade' => 'D',  'point' => '1.0', 'status' => 'Marginal', 'badge' => 'badge-secondary'];
-                return ['grade' => 'F',  'point' => '0.0', 'status' => 'Failed', 'badge' => 'badge-danger'];
-
-            case self::SCALE_STANDARD:
-            default:
-                if ($score >= 80) return ['grade' => 'A', 'point' => '4.0', 'status' => 'Distinction', 'badge' => 'badge-success'];
-                if ($score >= 70) return ['grade' => 'B', 'point' => '3.0', 'status' => 'Commendable', 'badge' => 'badge-info'];
-                if ($score >= 60) return ['grade' => 'C', 'point' => '2.0', 'status' => 'Credit', 'badge' => 'badge-warning'];
-                if ($score >= 50) return ['grade' => 'D', 'point' => '1.0', 'status' => 'Pass', 'badge' => 'badge-secondary'];
-                return ['grade' => 'F', 'point' => '0.0', 'status' => 'Fail', 'badge' => 'badge-danger'];
+        foreach ($ladder as [$min, $grade, $point, $status, $badge]) {
+            if ($score >= $min) {
+                return ['grade' => $grade, 'point' => $point, 'status' => $status, 'badge' => $badge];
+            }
         }
+
+        return ['grade' => 'F', 'point' => '0.0', 'status' => 'Fail', 'badge' => 'badge-danger'];
     }
 
     /**
@@ -77,20 +80,19 @@ class ReportCardService
     public static function buildReportCard($studentId, $examId = null, $scale = self::SCALE_CBSE)
     {
         $user = Auth::user();
-        $query = StudentRecord::withoutGlobalScope(\App\Scopes\SchoolScope::class)
+        $resolvedSchoolId = TenantContext::getSchoolId() ?: $user?->school_id;
+        $query = StudentRecord::withoutGlobalScope(SchoolScope::class)
             ->with(['user', 'my_class', 'section'])
             ->where(function ($q) use ($studentId) {
                 $q->where('id', $studentId)->orWhere('user_id', $studentId);
             });
 
-        if ($user && !empty($user->school_id)) {
-            $query->where(function ($q) use ($user) {
-                $q->where('school_id', $user->school_id)->orWhereNull('school_id');
-            });
+        if ($resolvedSchoolId) {
+            $query->where('school_id', $resolvedSchoolId);
         }
 
         $student = $query->firstOrFail();
-        $schoolId = $student->school_id ?: (Auth::user()?->school_id ?: 1);
+        $schoolId = $student->school_id ?: $resolvedSchoolId;
         $currentSession = Qs::getCurrentSession();
 
         // Get target exam or latest available
@@ -99,14 +101,18 @@ class ReportCardService
             $exam = Exam::first();
         }
 
-        // Pull registered marks
-        $query = Mark::where('student_id', $student->user_id);
+        // Pull registered marks (supporting both user_id and student_record id mappings)
+        $marksQuery = Mark::withoutGlobalScopes()
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where(function ($q) use ($student) {
+                $q->where('student_id', $student->user_id)->orWhere('student_id', $student->id);
+            });
         if ($exam) {
-            $query->where('exam_id', $exam->id);
+            $marksQuery->where('exam_id', $exam->id);
         }
-        $marks = $query->with('subject')->get();
+        $marks = $marksQuery->with('subject')->get();
 
-        // If no direct marks exist, generate realistic academic roster for demo/preview
+        // If no direct marks exist, return empty subject roster (never fabricate scores)
         $subjectsData = [];
         $totalMax = 0;
         $totalEarned = 0;
@@ -115,14 +121,20 @@ class ReportCardService
             foreach ($marks as $m) {
                 $subName = $m->subject ? $m->subject->name : 'Subject ' . $m->subject_id;
                 $max = 100;
-                $earned = $m->tex1 ?: ($m->tex2 ?: ($m->tex3 ?: ($m->exm ?: ($m->tca ?: 75))));
+                $earned = $m->tex1 !== null ? (float) $m->tex1
+                    : ($m->tex2 !== null ? (float) $m->tex2
+                    : ($m->tex3 !== null ? (float) $m->tex3
+                    : (($m->tca !== null || $m->exm !== null) ? (float) (($m->tca ?? 0) + ($m->exm ?? 0)) : 0)));
+                $hasComponentScores = $m->exm !== null || $m->tca !== null;
+                $theory = $hasComponentScores ? round((float) ($m->exm ?? 0), 1) : round($earned, 1);
+                $practical = $hasComponentScores ? round((float) ($m->tca ?? 0), 1) : 0.0;
                 $eval = self::evaluateScore($earned, $scale);
 
                 $subjectsData[] = [
                     'name' => $subName,
                     'code' => $m->subject ? ($m->subject->slug ?? strtoupper(substr($subName, 0, 3))) : 'GEN',
-                    'theory' => round($earned * 0.7, 1),
-                    'practical' => round($earned * 0.3, 1),
+                    'theory' => $theory,
+                    'practical' => $practical,
                     'total' => round($earned, 1),
                     'grade' => $eval['grade'],
                     'point' => $eval['point'],
@@ -133,82 +145,40 @@ class ReportCardService
                 $totalEarned += $earned;
                 $totalMax += $max;
             }
-        } else {
-            // Curated foundational subjects
-            $baselineSubjects = [
-                ['name' => 'English Literature & Language', 'code' => 'ENG', 'score' => 88],
-                ['name' => 'Mathematics & Numerical Analysis', 'code' => 'MAT', 'score' => 92],
-                ['name' => 'Physical & Life Sciences', 'code' => 'SCI', 'score' => 84],
-                ['name' => 'World History & Social Studies', 'code' => 'SOC', 'score' => 79],
-                ['name' => 'Computer Science & Computational Logic', 'code' => 'CSC', 'score' => 95],
-                ['name' => 'Fine Arts & Aesthetics', 'code' => 'ART', 'score' => 90],
-            ];
-
-            foreach ($baselineSubjects as $bs) {
-                $eval = self::evaluateScore($bs['score'], $scale);
-                $subjectsData[] = [
-                    'name' => $bs['name'],
-                    'code' => $bs['code'],
-                    'theory' => round($bs['score'] * 0.7, 1),
-                    'practical' => round($bs['score'] * 0.3, 1),
-                    'total' => $bs['score'],
-                    'grade' => $eval['grade'],
-                    'point' => $eval['point'],
-                    'status' => $eval['status'],
-                    'badge' => $eval['badge'],
-                ];
-
-                $totalEarned += $bs['score'];
-                $totalMax += 100;
-            }
         }
 
         $overallPercentage = $totalMax > 0 ? round(($totalEarned / $totalMax) * 100, 1) : 0;
-        $overallEval = self::evaluateScore($overallPercentage, $scale);
+        $overallEval = $totalMax > 0
+            ? self::evaluateScore($overallPercentage, $scale)
+            : ['grade' => 'Pending', 'point' => 0, 'status' => 'Awaiting Marks', 'badge' => 'secondary'];
 
-        // Co-Scholastic & Behavioral Indicators
-        $coScholastic = [
-            ['skill' => 'Intellectual Curiosity & Classroom Engagement', 'rating' => 'Exemplary (A+)', 'score' => 96],
-            ['skill' => 'Team Collaboration & Peer Leadership', 'rating' => 'Consistently Strong (A)', 'score' => 90],
-            ['skill' => 'Discipline, Punctuality & Respect for Ethos', 'rating' => 'Flawless (A+)', 'score' => 98],
-            ['skill' => 'Physical Fitness, Athletics & Sportsmanship', 'rating' => 'Proficient (B+)', 'score' => 85],
-            ['skill' => 'Creative Expression & Problem Solving', 'rating' => 'Commendable (A)', 'score' => 92],
-        ];
+        $coScholastic = [];
 
-        // Academic Trajectory Early Warning Check (drop > 15% or < 50%)
+        // Academic Trajectory Early Warning Check
         $atRisk = false;
         $atRiskWarning = null;
-        if ($overallPercentage < 50) {
+        if ($totalMax > 0 && $overallPercentage < 50) {
             $atRisk = true;
             $atRiskWarning = 'CRITICAL ALERT: Student overall performance falls below foundational benchmark. Mandatory academic tutorial intervention required.';
         }
 
-        // Attendance stats
-        $totalWorkingDays = 112;
-        $presentDays = 106;
-        $attendanceRate = round(($presentDays / $totalWorkingDays) * 100, 1);
+        $attStats = StudentDailyAttendance::withoutGlobalScopes()
+            ->where('student_id', $student->user_id)
+            ->selectRaw("COUNT(*) as total_days, SUM(CASE WHEN status IN ('present', 'late', 'excused') THEN 1 ELSE 0 END) as present_days")
+            ->toBase()
+            ->first();
+        $totalWorkingDays = (int) ($attStats->total_days ?? 0);
+        $presentDays = (int) ($attStats->present_days ?? 0);
+        $attendanceRate = $totalWorkingDays > 0 ? round(($presentDays / $totalWorkingDays) * 100, 1) : 0.0;
 
-        // Teacher Remarks Generator
-        $remarksBank = [
-            'top' => 'An intellectually gifted scholar who consistently demonstrates critical thinking, exceptional work ethic, and scholarly maturity. A role model in academic rigor.',
-            'high' => 'Shows remarkable aptitude and enthusiasm across core disciplines. Demonstrates keen analytical reasoning and active participation in seminars.',
-            'average' => 'Maintains steady progress with commendable diligence. Continued focus on structured problem-solving will yield further academic distinction.',
-            'remedial' => 'Shows clear potential but requires targeted tutorial assistance in foundational concepts. Homeroom advisory meeting recommended.',
-        ];
-
-        if ($overallPercentage >= 85) {
-            $teacherRemarks = $remarksBank['top'];
-        } elseif ($overallPercentage >= 70) {
-            $teacherRemarks = $remarksBank['high'];
-        } elseif ($overallPercentage >= 50) {
-            $teacherRemarks = $remarksBank['average'];
-        } else {
-            $teacherRemarks = $remarksBank['remedial'];
-        }
+        $teacherRemarks = match (true) {
+            $overallPercentage >= 85 => 'An intellectually gifted scholar who consistently demonstrates critical thinking, exceptional work ethic, and scholarly maturity. A role model in academic rigor.',
+            $overallPercentage >= 70 => 'Shows remarkable aptitude and enthusiasm across core disciplines. Demonstrates keen analytical reasoning and active participation in seminars.',
+            $overallPercentage >= 50 => 'Maintains steady progress with commendable diligence. Continued focus on structured problem-solving will yield further academic distinction.',
+            default => 'Shows clear potential but requires targeted tutorial assistance in foundational concepts. Homeroom advisory meeting recommended.',
+        };
 
         $principalRemarks = 'Approved and conferred with institutional seal. Validated for academic advancement to the subsequent evaluation term.';
-
-        // Digital Verification Seal
         $authHash = strtoupper(substr(hash('sha256', $student->adm_no . $currentSession . $overallPercentage), 0, 16));
 
         return [
@@ -234,13 +204,13 @@ class ReportCardService
             'at_risk' => $atRisk,
             'at_risk_warning' => $atRiskWarning,
             'promotion_status' => $student->promotion_status ?: 'regular',
-            'promotion_stamp' => $student->promotion_status === 'promoted' ? 'PROMOTED TO NEXT CLASS' : (
-                $student->promotion_status === 'grace_promoted' ? 'PROMOTED UNDER HEAD OF SCHOOL GRACE' : (
-                    $student->promotion_status === 'retained' ? 'RETAINED IN CURRENT CLASS' : (
-                        $student->promotion_status === 'graduated' ? 'OFFICIALLY GRADUATED (ALUMNUS)' : 'IN CONTINUOUS EVALUATION'
-                    )
-                )
-            ),
+            'promotion_stamp' => match ($student->promotion_status) {
+                'promoted' => 'PROMOTED TO NEXT CLASS',
+                'grace_promoted' => 'PROMOTED UNDER HEAD OF SCHOOL GRACE',
+                'retained' => 'RETAINED IN CURRENT CLASS',
+                'graduated' => 'OFFICIALLY GRADUATED (ALUMNUS)',
+                default => 'IN CONTINUOUS EVALUATION',
+            },
         ];
     }
 }

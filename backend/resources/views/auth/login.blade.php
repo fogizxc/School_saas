@@ -42,7 +42,7 @@
         background-size: cover;
     }
 
-    /* Ambient natural lighting overlay matching mockup */
+    /* Subtle dark wash over background photo */
     .login-bg-viewport::after {
         content: '';
         position: absolute;
@@ -273,7 +273,7 @@
         width: 100%;
     }
 
-    /* Seamless, Unboxed Luxury Portal Card (No Box-in-a-Box) */
+    /* Unboxed Luxury Portal Card (No Box-in-a-Box) */
     .portal-outer-card {
         background: rgba(255, 255, 255, 0.96);
         border-radius: 30px;
@@ -288,7 +288,7 @@
         overflow: hidden;
     }
 
-    /* Inner Card Frame: Seamless, Organic, Integrated */
+    /* Inner Card Frame: Unboxed, Integrated */
     .portal-inner-card {
         border: none;
         background: transparent;
@@ -583,75 +583,43 @@
         font-weight: 500;
     }
 
-    /* Sign In Button with Luxury Liquid Ambient Shimmer */
+    /* Sign In Button */
     .portal-submit-button {
         position: relative;
         overflow: hidden;
         width: 100%;
         height: clamp(50px, 3.4vw, 54px);
-        background: linear-gradient(180deg, #6E1426 0%, #560E1D 100%);
+        background: #6E1426;
         border: none;
-        border-radius: 14px;
+        border-radius: 12px;
         color: #FFFFFF;
         font-family: 'Manrope', sans-serif;
         font-size: clamp(15.5px, 1.05vw, 17px);
         font-weight: 700;
-        letter-spacing: 0.2px;
+        letter-spacing: 0.1px;
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 10px;
         cursor: pointer;
-        transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
-        box-shadow: 0 6px 20px rgba(102, 18, 36, 0.32);
-    }
-
-    /* Ambient Liquid Shimmer Gleam */
-    .portal-submit-button::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: -120%;
-        width: 60%;
-        height: 100%;
-        background: linear-gradient(
-            115deg,
-            transparent,
-            rgba(255, 255, 255, 0.12),
-            rgba(255, 255, 255, 0.30),
-            rgba(255, 255, 255, 0.12),
-            transparent
-        );
-        transform: skewX(-20deg);
-        transition: left 0.75s cubic-bezier(0.4, 0, 0.2, 1);
-        pointer-events: none;
-    }
-
-    .portal-submit-button:hover::before {
-        left: 160%;
+        transition: background-color 0.18s ease;
     }
 
     .portal-submit-button:hover {
-        background: linear-gradient(180deg, #5A0E1D 0%, #460A16 100%);
-        transform: translateY(-1.5px);
-        box-shadow: 0 10px 28px rgba(102, 18, 36, 0.44);
+        background: #520D1B;
     }
 
     .portal-submit-button:active {
-        transform: translateY(0);
         background: #3F0A15;
-        box-shadow: 0 4px 12px rgba(102, 18, 36, 0.3);
     }
 
     /* Submitting / Loading State */
     .portal-submit-button:disabled,
     .portal-submit-button.is-submitting {
-        opacity: 0.92;
+        opacity: 0.9;
         cursor: not-allowed;
         pointer-events: none;
-        background: linear-gradient(180deg, #4A0B16 0%, #36070E 100%) !important;
-        transform: none !important;
-        box-shadow: 0 4px 14px rgba(102, 18, 36, 0.25) !important;
+        background: #4A0B16 !important;
     }
 
     .btn-spinner-icon {
@@ -922,15 +890,12 @@
             border-radius: 10px;
             font-size: 13.5px;
             font-weight: 700;
-            letter-spacing: 0.1px;
-            background: linear-gradient(135deg, #6E1426 0%, #4A0B18 100%);
-            box-shadow: 0 6px 16px -4px rgba(110, 20, 38, 0.35);
-            transition: all 0.18s ease;
+            background: #6E1426;
+            transition: background-color 0.18s ease;
         }
 
         .portal-submit-button:active {
-            transform: scale(0.985);
-            box-shadow: 0 3px 8px rgba(110, 20, 38, 0.2);
+            background: #4A0B18;
         }
 
         .card-security-badge-footer {
@@ -997,7 +962,7 @@
 
         <!-- Left Column: Brand & Value Proposition (Shifted Upward, Completely Unboxed with Feathered Blur Blend) -->
         <section class="hero-intro-col">
-            <!-- Seamless Organic Blur Blend with Environment -->
+            <!-- Natural Blur Blend with Environment -->
             <div class="hero-blur-blend"></div>
 
             <div class="hero-brand-lockup">
@@ -1143,7 +1108,7 @@
                                         <circle cx="12" cy="7" r="4"></circle>
                                     </svg>
                                 </span>
-                                <input type="text" id="identity" name="identity" value="{{ old('identity', request('autofill')) }}" required autofocus placeholder="Username, Admission No. or Email" class="portal-text-input">
+                                <input type="text" id="identity" name="identity" value="{{ old('identity') }}" required autofocus placeholder="Username, Admission No. or Email" class="portal-text-input">
                             </div>
                         </div>
 
@@ -1160,7 +1125,7 @@
                                         <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                                     </svg>
                                 </span>
-                                <input type="password" id="password" name="password" value="{{ request('autofill') ? 'lumora123' : '' }}" required placeholder="Password" class="portal-text-input" style="padding-right: 48px;">
+                                <input type="password" id="password" name="password" value="" required placeholder="Password" class="portal-text-input" style="padding-right: 48px;">
                                 <button type="button" class="password-eye-toggle" id="togglePwdBtn" aria-label="Toggle password visibility">
                                     <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -1206,7 +1171,7 @@
                             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                             <polyline points="9 12 11 14 15 10"></polyline>
                         </svg>
-                        <span>Protected by <strong>Lumora Security Engine</strong><br><small style="font-size: 10.5px; opacity: 0.85;">Zero Cross-Tenant Leakage &bull; Encrypted</small></span>
+                        <span>Protected by <strong>{{ config('app.name', 'CampusHub') }}</strong><br><small style="font-size: 10.5px; opacity: 0.85;">Role-Based School Portal &bull; <a href="{{ route('public.trial.show') }}" style="color:#4E0D1B; font-weight:600; text-decoration:underline;">Request School Trial</a></small></span>
                     </div>
 
                 </div>

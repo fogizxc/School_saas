@@ -132,6 +132,10 @@
                                     <span class="badge badge-success px-2 py-1 font-size-xs font-weight-bold" style="background: #E8F5E9; color: #2E7D32;">
                                         {{ $ex['status'] }}
                                     </span>
+                                @elseif(($ex['badge'] ?? '') == 'danger')
+                                    <span class="badge badge-danger px-2 py-1 font-size-xs font-weight-bold" style="background: #FEE2E2; color: #B91C1C;">
+                                        {{ $ex['status'] }}
+                                    </span>
                                 @else
                                     <span class="badge badge-warning px-2 py-1 font-size-xs font-weight-bold" style="background: #FEF3C7; color: #92400E;">
                                         {{ $ex['status'] }}

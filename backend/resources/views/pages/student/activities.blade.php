@@ -64,37 +64,37 @@
                 'name' => 'Robotics & STEM',
                 'icon' => 'icon-atom2',
                 'color' => '#4E0D1B',
-                'day' => 'Wednesdays, 3:30 PM',
-                'room' => 'Robotics Lab 2',
-                'advisor' => 'Dr. Vance (Faculty Advisor)',
-                'members' => '32 Students',
+                'day' => 'Wednesdays, After School',
+                'room' => 'STEM & Innovation Lab',
+                'advisor' => 'STEM Department Faculty',
+                'members' => 'Open Enrollment',
             ],
             [
                 'name' => 'Debate & Oratory',
                 'icon' => 'icon-bubble-lines4',
                 'color' => '#10223D',
-                'day' => 'Tuesdays, 4:00 PM',
-                'room' => 'Lecture Hall 102',
-                'advisor' => 'Mrs. Davis (English Faculty)',
-                'members' => '24 Students',
+                'day' => 'Tuesdays, After School',
+                'room' => 'Seminar Hall',
+                'advisor' => 'Languages Department Faculty',
+                'members' => 'Open Enrollment',
             ],
             [
                 'name' => 'Chamber Music',
                 'icon' => 'icon-music',
                 'color' => '#B68D40',
-                'day' => 'Mondays, 3:30 PM',
-                'room' => 'Orchestra Hall B',
-                'advisor' => 'Maestro Rossi',
-                'members' => '18 Students',
+                'day' => 'Mondays, After School',
+                'room' => 'Fine Arts & Music Room',
+                'advisor' => 'Performing Arts Faculty',
+                'members' => 'Open Enrollment',
             ],
             [
                 'name' => 'Chess & Strategy',
                 'icon' => 'icon-trophy2',
                 'color' => '#10B981',
-                'day' => 'Thursdays, 3:30 PM',
-                'room' => 'Student Quad Pavilion',
-                'advisor' => 'Coach Marcus',
-                'members' => '28 Students',
+                'day' => 'Thursdays, After School',
+                'room' => 'Student Activity Hall',
+                'advisor' => 'Sports & Co-Curricular Coordinator',
+                'members' => 'Open Enrollment',
             ],
         ];
     @endphp
@@ -166,7 +166,7 @@
                     </div>
                     <div class="pt-3 border-top d-flex align-items-center justify-content-between">
                         <span class="font-size-xs text-muted"><i class="icon-users4 mr-1"></i> Open to All Grades</span>
-                        <button type="button" class="btn btn-sm btn-navy-student font-size-xs px-3 font-weight-bold" onclick="this.innerHTML = '<i class=\'icon-checkmark-circle mr-1\'></i> Reminder Set ✓'; this.classList.remove('btn-navy-student'); this.classList.add('btn-success');">
+                        <button type="button" class="btn btn-sm btn-navy-student font-size-xs px-3 font-weight-bold" onclick="this.innerHTML = '<i class=\'icon-checkmark-circle mr-1\'></i> Reminder Set'; this.classList.remove('btn-navy-student'); this.classList.add('btn-success');">
                             <i class="icon-bell2 mr-1"></i> Add to Calendar
                         </button>
                     </div>

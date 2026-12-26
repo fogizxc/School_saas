@@ -24,37 +24,43 @@
     </div>
 
     <!-- Quick Help Directory Cards -->
+    @php
+        $helpSchool = $school ?? (\Auth::check() && \Auth::user()->school_id ? \App\Models\School::find(\Auth::user()->school_id) : null);
+        $helpStudentRec = \Auth::check() ? \App\Models\StudentRecord::where('user_id', \Auth::id())->with('section.teacher')->first() : null;
+        $helpClassTeacher = $helpStudentRec?->section?->teacher?->name ?? 'Assigned Class Teacher';
+        $helpEmail = $helpSchool?->email ?: (\App\Helpers\Qs::getSetting('system_email') ?: 'School Helpdesk');
+    @endphp
     <div class="row mb-4">
         <div class="col-sm-6 col-xl-3 mb-3">
             <div class="student-card p-3 text-center h-100">
                 <div class="mb-2" style="font-size: 26px; color: #4E0D1B;"><i class="icon-user-tie"></i></div>
                 <div class="font-weight-bold text-dark font-size-sm">Class Teacher</div>
-                <div class="text-muted font-size-xs mt-1">Mrs. Davis</div>
-                <div class="font-size-xs text-success mt-1"><i class="icon-primitive-dot"></i> Room 204 • Mon-Fri 8am-4pm</div>
+                <div class="text-muted font-size-xs mt-1">{{ $helpClassTeacher }}</div>
+                <div class="font-size-xs text-success mt-1"><i class="icon-primitive-dot"></i> Academic Homeroom Desk</div>
             </div>
         </div>
         <div class="col-sm-6 col-xl-3 mb-3">
             <div class="student-card p-3 text-center h-100">
                 <div class="mb-2" style="font-size: 26px; color: #10223D;"><i class="icon-heart5"></i></div>
-                <div class="font-weight-bold text-dark font-size-sm">School Counselor</div>
-                <div class="text-muted font-size-xs mt-1">Dr. Vance</div>
+                <div class="font-weight-bold text-dark font-size-sm">Student Counselor</div>
+                <div class="text-muted font-size-xs mt-1">Pastoral Wellbeing Desk</div>
                 <div class="font-size-xs text-muted mt-1">Wellness Suite • Confidential</div>
             </div>
         </div>
         <div class="col-sm-6 col-xl-3 mb-3">
             <div class="student-card p-3 text-center h-100">
                 <div class="mb-2" style="font-size: 26px; color: #B45309;"><i class="icon-screen3"></i></div>
-                <div class="font-weight-bold text-dark font-size-sm">IT & Portal Support</div>
-                <div class="text-muted font-size-xs mt-1">Computer Lab B</div>
-                <div class="font-size-xs text-muted mt-1">helpdesk@lumora.edu</div>
+                <div class="font-weight-bold text-dark font-size-sm">IT &amp; Portal Support</div>
+                <div class="text-muted font-size-xs mt-1">{{ $helpSchool?->name ?? 'School Administration' }}</div>
+                <div class="font-size-xs text-muted mt-1">{{ $helpEmail }}</div>
             </div>
         </div>
         <div class="col-sm-6 col-xl-3 mb-3">
             <div class="student-card p-3 text-center h-100">
                 <div class="mb-2" style="font-size: 26px; color: #10B981;"><i class="icon-books"></i></div>
-                <div class="font-weight-bold text-dark font-size-sm">Media & Library Desk</div>
-                <div class="text-muted font-size-xs mt-1">Building C, 1st Floor</div>
-                <div class="font-size-xs text-muted mt-1">Open till 5:00 PM</div>
+                <div class="font-weight-bold text-dark font-size-sm">Media &amp; Library Desk</div>
+                <div class="text-muted font-size-xs mt-1">School Library Desk</div>
+                <div class="font-size-xs text-muted mt-1">Open During School Hours</div>
             </div>
         </div>
     </div>
@@ -146,7 +152,7 @@
 
                 <form method="POST" action="{{ route('student.support.ticket') }}">
                     @csrf
-                    
+
                     <div class="form-group mb-3">
                         <label class="font-weight-bold font-size-xs text-muted mb-1">Department / Category *</label>
                         <select name="category" class="form-control" style="border-radius: 8px;" required>

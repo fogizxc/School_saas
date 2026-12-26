@@ -10,6 +10,18 @@
     <title>{{ Qs::getSystemName() ?? config('app.name', 'LUMORA CLUSTER ACADEMY') }} — School Management Portal</title>
 
     @include('partials.login.inc_top')
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+                for (var r of regs) { r.unregister(); }
+            });
+            if (window.caches) {
+                caches.keys().then(function(names) {
+                    for (var n of names) { caches.delete(n); }
+                });
+            }
+        }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link

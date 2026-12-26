@@ -227,7 +227,7 @@ return array(
          *
          * @var bool
          */
-        "enable_remote" => true,
+        "enable_remote" => filter_var(env('DOMPDF_ENABLE_REMOTE', false), FILTER_VALIDATE_BOOLEAN),
 
         /**
          * A ratio applied to the fonts height to be more like browsers' line height

@@ -170,7 +170,7 @@
         {{-- 2. Principal's Golden Distinction / Honors --}}
         @if(isset($studentHonors) && $studentHonors->isNotEmpty())
             @foreach($studentHonors as $honor)
-                <div class="report-card-item mb-3 shadow-sm" data-category="honor" style="background: linear-gradient(135deg, rgba(213, 175, 98, 0.08) 0%, #FFFFFF 100%); border-radius: 12px; border: 1px solid #D5AF62; border-left: 6px solid #D5AF62 !important; padding: 18px 22px;">
+                <div class="report-card-item mb-3 shadow-sm" data-category="honor" style="background: #FFFDF8; border-radius: 12px; border: 1px solid #D5AF62; border-left: 6px solid #D5AF62 !important; padding: 18px 22px;">
                     <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 12px;">
                         <div class="d-flex align-items-start" style="gap: 14px; flex: 1; min-width: 260px;">
                             <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0" style="width: 44px; height: 44px; background: #D5AF62; color: #10223D; margin-top: 2px;">

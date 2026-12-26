@@ -12,10 +12,33 @@
         </a>
     </div>
 
-    <form method="POST" action="{{ route('super_admin.schools.update', $school->id) }}">
+    <form method="POST" action="{{ route('super_admin.schools.update', $school->id) }}" enctype="multipart/form-data">
         @csrf
         @method('PUT')
         <div class="card-body p-4">
+            {{-- Official School Crest / Logo (Software Owner Exclusive) --}}
+            <div class="p-3 mb-4 rounded" style="background: #FFFDF8; border: 1.5px solid #D5AF62;">
+                <div class="row align-items-center">
+                    <div class="col-auto">
+                        <div style="width: 70px; height: 70px; border-radius: 12px; border: 1.5px dashed #D5AF62; background: #FFFFFF; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 4px;">
+                            <img id="editLogoPreview" src="{{ \App\Helpers\Qs::getSchoolLogoUrl($school) }}" alt="Crest Preview" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="d-flex align-items-center flex-wrap mb-1" style="gap: 8px;">
+                            <label class="font-weight-bold mb-0" style="color: #10223D; font-size: 14px;">
+                                Official School Crest / Logo
+                            </label>
+                            <span class="badge px-2 py-1 font-size-xs font-weight-bold" style="background: rgba(118, 46, 66, 0.15); color: #762E42; border: 1px solid rgba(118, 46, 66, 0.3); border-radius: 6px;">
+                                <i class="icon-lock2 mr-1"></i> Software Owner Exclusive
+                            </span>
+                        </div>
+                        <input type="file" name="logo" class="form-control-file" accept="image/png,image/jpeg,image/jpg,image/svg+xml,image/webp" onchange="if(this.files&&this.files[0]){var r=new FileReader();r.onload=function(e){document.getElementById('editLogoPreview').src=e.target.result;};r.readAsDataURL(this.files[0]);}">
+                        <small class="text-muted d-block mt-1">Upload to replace institutional crest across all certificates, ID cards, and receipts.</small>
+                    </div>
+                </div>
+            </div>
+
             <h6 class="font-weight-bold text-uppercase font-size-xs text-muted mb-3">School Identity</h6>
             <div class="row">
                 <div class="col-md-6 form-group">

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\PaymentRecord;
 use App\Models\School;
+use App\Services\TenantContext;
 use App\Services\WhatsAppNotificationService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
@@ -15,8 +16,8 @@ class ProcessDailyPenaltiesAndDunning extends Command
      *
      * @var string
      */
-    protected $signature = 'fees:process-daily-penalties-and-dunning 
-                            {--date= : Reference evaluation date (YYYY-MM-DD)} 
+    protected $signature = 'fees:process-daily-penalties-and-dunning
+                            {--date= : Reference evaluation date (YYYY-MM-DD)}
                             {--school= : Optional specific School ID to filter}';
 
     /**
@@ -26,6 +27,13 @@ class ProcessDailyPenaltiesAndDunning extends Command
      */
     protected $description = 'Accrue automated daily late penalties (default ₹100/day) and dispatch 4-stage WhatsApp dunning notices (Day 0, Day 3, Day 7, Day 9)';
 
+    private const DUNNING_STAGES = [
+        0 => ['column' => 'reminder_stage_0_sent_at', 'key' => 'stage_0', 'label' => 'Stage 0 (Due Date)'],
+        3 => ['column' => 'reminder_stage_3_sent_at', 'key' => 'stage_3', 'label' => 'Stage 3 (+3 Days Overdue)'],
+        7 => ['column' => 'reminder_stage_7_sent_at', 'key' => 'stage_7', 'label' => 'Stage 7 (+7 Days Overdue)'],
+        9 => ['column' => 'reminder_stage_9_sent_at', 'key' => 'stage_9', 'label' => 'Stage 9 (+9 Days Final Warning)'],
+    ];
+
     /**
      * Execute the console command.
      *
@@ -33,7 +41,7 @@ class ProcessDailyPenaltiesAndDunning extends Command
      */
     public function handle()
     {
-        return \App\Services\TenantContext::runAsPlatform(function () {
+        return TenantContext::runAsPlatform(function () {
             $evalDateStr = $this->option('date');
             $evalDate = $evalDateStr ? Carbon::parse($evalDateStr)->startOfDay() : Carbon::today();
             $targetSchoolId = $this->option('school');
@@ -41,11 +49,7 @@ class ProcessDailyPenaltiesAndDunning extends Command
             $this->info("=== Processing Daily Late Penalties & Automated WhatsApp Dunning ===");
             $this->info("Evaluation Date: " . $evalDate->toDateString());
 
-            $schoolsQuery = School::query();
-            if ($targetSchoolId) {
-                $schoolsQuery->where('id', $targetSchoolId);
-            }
-            $schools = $schoolsQuery->get();
+            $schools = School::when($targetSchoolId, fn ($q) => $q->where('id', $targetSchoolId))->get();
 
             if ($schools->isEmpty()) {
                 $this->warn("No active institutions found for processing.");
@@ -61,72 +65,68 @@ class ProcessDailyPenaltiesAndDunning extends Command
             ];
 
             foreach ($schools as $school) {
-                $this->line("Processing Institution: [ID {$school->id}] {$school->name}");
+                TenantContext::syncSchoolTimezone($school);
+                $schoolEvalDate = $evalDateStr ? Carbon::parse($evalDateStr)->startOfDay() : Carbon::today();
+                $this->line("Processing Institution: [ID {$school->id}] {$school->name} ({$schoolEvalDate->toDateString()})");
 
                 $dailyFine = (float) ($school->daily_late_fine ?? 100.00);
                 $fineEnabled = (bool) ($school->late_fine_enabled ?? true);
                 $maxCap = (float) ($school->max_late_fine_cap ?? 0.00);
 
-                // Fetch unpaid payment records with a valid due_date
-                $records = PaymentRecord::withoutGlobalScopes()
+                // Fetch unpaid payment records with a valid due_date in memory-safe 200-row chunks
+                PaymentRecord::withoutGlobalScopes()
                     ->where('school_id', $school->id)
                     ->where('paid', false)
                     ->whereNotNull('due_date')
-                    ->with(['student.student_record.my_class', 'student.student_record.my_parent', 'payment'])
-                    ->get();
+                    ->whereHas('student.student_record', function ($q) {
+                        $q->withoutGlobalScopes()
+                            ->where('grad', 0)
+                            ->where(function ($sub) {
+                                $sub->whereNull('student_status')->orWhereNotIn('student_status', ['transferred', 'withdrawn']);
+                            });
+                    })
+                    ->with(['student.student_record.my_class', 'student.student_record.my_parent', 'payment', 'fee_structure_instalment'])
+                    ->chunkById(200, function ($records) use ($schoolEvalDate, $dailyFine, $fineEnabled, $maxCap, &$totalPenaltiesAccrued, &$totalDunningDispatched) {
+                        foreach ($records as $pr) {
+                            $instalment = $pr->fee_structure_instalment;
+                            $graceDays = max(0, (int) ($instalment?->grace_period_days ?? 0));
+                            $effDailyFine = ($instalment && (float) ($instalment->late_fee_daily_amount ?? 0) > 0)
+                                ? (float) $instalment->late_fee_daily_amount
+                                : $dailyFine;
 
-                foreach ($records as $pr) {
-                    $dueDate = Carbon::parse($pr->due_date)->startOfDay();
-                    $diffDays = (int) $dueDate->diffInDays($evalDate, false); // Positive if evalDate > dueDate
+                            $dueDate = Carbon::parse($pr->due_date)->startOfDay();
+                            $diffDays = (int) $dueDate->diffInDays($schoolEvalDate, false);
+                            $chargeableDays = max(0, $diffDays - $graceDays);
 
-                    // 1. Automated Daily Penalty Accrual
-                    if ($fineEnabled && $diffDays > 0) {
-                        $accruedFine = $diffDays * $dailyFine;
-                        if ($maxCap > 0 && $accruedFine > $maxCap) {
-                            $accruedFine = $maxCap;
+                            // 1. Automated Daily Penalty Accrual (never retroactively decrease existing accrued fine or ignore grace days)
+                            if ($fineEnabled && $chargeableDays > 0 && $effDailyFine > 0) {
+                                $accruedFine = $chargeableDays * $effDailyFine;
+                                if ($maxCap > 0 && $accruedFine > $maxCap) {
+                                    $accruedFine = $maxCap;
+                                }
+
+                                if ($accruedFine > (float) $pr->late_fee_amount) {
+                                    $pr->late_fee_amount = $accruedFine;
+                                    $pr->recalculateBalance();
+                                    $pr->save();
+                                    $totalPenaltiesAccrued++;
+                                }
+                            }
+
+                            // 2. 4-Stage Automated Dunning Schedule (resilient if a cron day was missed, stamps only on queued result)
+                            foreach (self::DUNNING_STAGES as $stageDays => $stage) {
+                                $column = $stage['column'];
+                                if ($diffDays >= $stageDays && is_null($pr->$column) && WhatsAppNotificationService::queueDunningNotification($pr, $stageDays)) {
+                                    $pr->update([$column => now()]);
+                                    $totalDunningDispatched[$stage['key']]++;
+                                    $detail = $stageDays === 0
+                                        ? 'Ward: ' . ($pr->student->name ?? 'Student')
+                                        : "Fine: ₹{$pr->late_fee_amount}";
+                                    $this->info("  -> {$stage['label']} WhatsApp sent for PR #{$pr->id} ({$detail})");
+                                }
+                            }
                         }
-
-                        if ((float)$pr->late_fee_amount !== (float)$accruedFine) {
-                            $pr->late_fee_amount = $accruedFine;
-                            $pr->recalculateBalance();
-                            $pr->save();
-                            $totalPenaltiesAccrued++;
-                        }
-                    }
-
-                    // 2. 4-Stage Automated Dunning Schedule
-                    // Stage 1: Day 0 (Due Date)
-                    if ($diffDays === 0 && is_null($pr->reminder_stage_0_sent_at)) {
-                        WhatsAppNotificationService::queueDunningNotification($pr, 0);
-                        $pr->update(['reminder_stage_0_sent_at' => now()]);
-                        $totalDunningDispatched['stage_0']++;
-                        $this->info("  -> Stage 0 (Due Date) WhatsApp sent for PR #{$pr->id} (Ward: " . ($pr->student->name ?? 'Student') . ")");
-                    }
-
-                    // Stage 2: Day +3 (3 Days Overdue)
-                    if ($diffDays >= 3 && is_null($pr->reminder_stage_3_sent_at)) {
-                        WhatsAppNotificationService::queueDunningNotification($pr, 3);
-                        $pr->update(['reminder_stage_3_sent_at' => now()]);
-                        $totalDunningDispatched['stage_3']++;
-                        $this->info("  -> Stage 3 (+3 Days Overdue) WhatsApp sent for PR #{$pr->id} (Fine: ₹{$pr->late_fee_amount})");
-                    }
-
-                    // Stage 3: Day +7 (7 Days Overdue)
-                    if ($diffDays >= 7 && is_null($pr->reminder_stage_7_sent_at)) {
-                        WhatsAppNotificationService::queueDunningNotification($pr, 7);
-                        $pr->update(['reminder_stage_7_sent_at' => now()]);
-                        $totalDunningDispatched['stage_7']++;
-                        $this->info("  -> Stage 7 (+7 Days Overdue) WhatsApp sent for PR #{$pr->id} (Fine: ₹{$pr->late_fee_amount})");
-                    }
-
-                    // Stage 4: Day +9 (9 Days Overdue - Final Notice before Admit Card Hold)
-                    if ($diffDays >= 9 && is_null($pr->reminder_stage_9_sent_at)) {
-                        WhatsAppNotificationService::queueDunningNotification($pr, 9);
-                        $pr->update(['reminder_stage_9_sent_at' => now()]);
-                        $totalDunningDispatched['stage_9']++;
-                        $this->info("  -> Stage 9 (+9 Days Final Warning) WhatsApp sent for PR #{$pr->id} (Fine: ₹{$pr->late_fee_amount})");
-                    }
-                }
+                    });
             }
 
             $this->info("Summary:");

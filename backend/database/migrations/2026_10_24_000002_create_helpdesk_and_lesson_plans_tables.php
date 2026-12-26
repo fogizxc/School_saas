@@ -17,7 +17,7 @@ class CreateHelpdeskAndLessonPlansTables extends Migration
         if (!Schema::hasTable('helpdesk_tickets')) {
             Schema::create('helpdesk_tickets', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('user_id')->index();
                 $table->string('user_type', 30)->default('student'); // student, parent
                 $table->string('ticket_no', 60)->unique();
@@ -37,7 +37,7 @@ class CreateHelpdeskAndLessonPlansTables extends Migration
         if (!Schema::hasTable('teacher_lesson_plans')) {
             Schema::create('teacher_lesson_plans', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('teacher_id')->index();
                 $table->string('week', 100);
                 $table->string('unit', 255);

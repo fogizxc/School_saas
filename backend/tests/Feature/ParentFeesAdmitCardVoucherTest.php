@@ -53,6 +53,63 @@ class ParentFeesAdmitCardVoucherTest extends TestCase
         }
 
         $this->student = $this->studentRecord->user;
+
+        $structure = \App\Models\ClassFeeStructure::create([
+            'school_id'        => $schoolId,
+            'my_class_id'      => $this->studentRecord->my_class_id,
+            'year'             => '2026-2027',
+            'version'          => 1,
+            'status'           => 'published',
+            'instalment_count' => 4,
+            'recurring_total'  => 6000,
+            'annual_total'     => 0,
+            'total_annual_fee' => 6000,
+            'published_at'     => now(),
+        ]);
+
+        foreach ([1 => '1st Installment', 2 => '2nd Installment', 3 => '3rd Installment', 4 => '4th Installment'] as $num => $title) {
+            \App\Models\FeeStructureInstalment::create([
+                'class_fee_structure_id' => $structure->id,
+                'instalment_number'      => $num,
+                'title'                  => $title,
+                'recurring_amount'       => 1500,
+                'annual_amount'          => 0,
+                'total_amount'           => 1500,
+                'status'                 => $num <= 2 ? 'published' : 'draft',
+                'due_date'               => now()->addMonths(($num - 1) * 3)->toDateString(),
+            ]);
+        }
+
+        $payment = \App\Models\Payment::create([
+            'school_id'   => $schoolId,
+            'title'       => '1st Installment Tuition',
+            'amount'      => 1500,
+            'my_class_id' => $this->studentRecord->my_class_id,
+            'year'        => '2026-2027',
+            'ref_no'      => 'PAY-FEE-' . uniqid(),
+        ]);
+
+        $pr = PaymentRecord::create([
+            'school_id'  => $schoolId,
+            'payment_id' => $payment->id,
+            'student_id' => $this->student->id,
+            'amt_paid'   => 1500,
+            'balance'    => 0,
+            'paid'       => true,
+            'year'       => '2026-2027',
+            'ref_no'     => 'PR-FEE-' . uniqid(),
+        ]);
+
+        Receipt::create([
+            'pr_id'          => $pr->id,
+            'school_id'      => $schoolId,
+            'receipt_no'     => 'LUM-FEE-REC-' . uniqid(),
+            'amt_paid'       => 1500,
+            'balance'        => 0,
+            'year'           => '2026-2027',
+            'status'         => 'verified',
+            'payment_method' => 'bank_transfer',
+        ]);
     }
 
     public function test_parent_fees_page_renders_whole_year_schedule_with_blurred_future_installments()
@@ -65,7 +122,7 @@ class ParentFeesAdmitCardVoucherTest extends TestCase
         $res->assertSee('School Fees & Financial Standing', false);
         $res->assertSee('Outstanding Balance Due');
         $res->assertSee('Itemized Class Fee Schedule');
-        
+
         // 1st Installment (Paid)
         $res->assertSee('1st Installment');
         $res->assertSee('Paid in Full');

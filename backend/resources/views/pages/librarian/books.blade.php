@@ -25,24 +25,6 @@
         </div>
     </div>
 
-    {{-- Non-Tech Quick Guide Ribbon --}}
-    <div class="lumora-user-guide-ribbon mb-4 p-3 d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between" style="background: linear-gradient(135deg, rgba(16,34,61,0.04) 0%, rgba(213,175,98,0.08) 100%); border: 1.5px solid #ECE4D8; border-radius: 14px;">
-        <div class="d-flex align-items-center mb-2 mb-md-0">
-            <div class="mr-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; border-radius: 10px; background: #10223D; color: #D5AF62; font-size: 16px;">
-                <i class="icon-info22"></i>
-            </div>
-            <div>
-                <div style="font-size: 13.5px; font-weight: 700; color: #10223D;">Quick Guide: Adding &amp; Organizing Books</div>
-                <div style="font-size: 12px; color: #64748B;">Keep the catalog up to date in 3 simple steps:</div>
-            </div>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-3" style="font-size: 12px; color: #10223D;">
-            <div class="d-flex align-items-center mr-3"><span class="badge badge-pill badge-primary mr-1" style="background:#10223D; font-size:10px;">1</span> Click "+ Add New Book"</div>
-            <div class="d-flex align-items-center mr-3"><span class="badge badge-pill badge-warning mr-1" style="background:#D5AF62; color:#10223D; font-size:10px;">2</span> Enter Title, Author &amp; Shelf Location</div>
-            <div class="d-flex align-items-center"><span class="badge badge-pill badge-success mr-1" style="background:#4E0D1B; font-size:10px;">3</span> Instant Reflection in Student Portal</div>
-        </div>
-    </div>
-
     {{-- Live Search & Filter Bar --}}
     <div class="teacher-card shadow-sm p-3 mb-4" style="background: #FFFFFF; border: 1.5px solid #ECE4D8; border-radius: 18px;">
         <div class="row align-items-center">
@@ -167,6 +149,7 @@
                     @empty
                     <tr>
                         <td colspan="6" class="text-center py-4 text-muted">No books in catalog. Click "+ Add New Book" above!</td>
+                        <td colspan="6" class="text-center py-4 text-muted">No books in catalog. Click Add New Book above.</td>
                     </tr>
                     @endforelse
 
@@ -192,6 +175,55 @@
         </div>
     </div>
 </div>
+
+@foreach($books as $b)
+    {{-- Edit Modal --}}
+    <div class="modal fade" id="editBookModal{{ $b->id }}" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content lumora-modal-animated" style="border-radius: 18px; border: 1.5px solid #ECE4D8; overflow: hidden;">
+                <div class="modal-header py-3 px-4" style="background: #10223D; color: #FAF6F0;">
+                    <h5 class="modal-title font-weight-bold" style="font-size: 16px; color: #FAF6F0;">
+                        <i class="icon-pencil mr-2 text-warning"></i> Edit Book Details
+                    </h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form method="POST" action="{{ route('librarian.books.update', $b->id) }}">
+                    @csrf
+                    <div class="modal-body p-4">
+                        <div class="form-group mb-3">
+                            <label class="font-weight-bold" style="font-size: 12px; color: #10223D;">Book Title <span class="text-danger">*</span></label>
+                            <input type="text" name="name" value="{{ $b->name }}" required class="form-control" style="border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 13.5px; height: 40px;">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label class="font-weight-bold" style="font-size: 12px; color: #10223D;">Author</label>
+                            <input type="text" name="author" value="{{ $b->author }}" class="form-control" style="border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 13.5px; height: 40px;">
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <label class="font-weight-bold" style="font-size: 12px; color: #10223D;">Category / Classification</label>
+                                <input type="text" name="book_type" value="{{ $b->book_type }}" class="form-control" style="border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 13.5px; height: 40px;">
+                            </div>
+                            <div class="col-6">
+                                <label class="font-weight-bold" style="font-size: 12px; color: #10223D;">Total Copies</label>
+                                <input type="number" name="total_copies" value="{{ $b->total_copies }}" required min="1" class="form-control" style="border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 13.5px; height: 40px;">
+                            </div>
+                        </div>
+                        <div class="form-group mb-0">
+                            <label class="font-weight-bold" style="font-size: 12px; color: #10223D;">Shelf Stack Location</label>
+                            <input type="text" name="location" value="{{ $b->location }}" class="form-control" placeholder="e.g. Shelf B-04" style="border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 13.5px; height: 40px;">
+                        </div>
+                    </div>
+                    <div class="modal-footer py-3 px-4" style="background: #FAF6F0; border-top: 1.5px solid #ECE4D8;">
+                        <button type="button" class="btn btn-outline-secondary font-weight-bold" data-dismiss="modal" style="border-radius: 10px;">Cancel</button>
+                        <button type="submit" class="btn btn-navy-teacher font-weight-bold shadow-sm" style="border-radius: 10px;">Save Updates</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+@endforeach
 
 {{-- Add New Book Modal --}}
 <div class="modal fade" id="newBookModal" tabindex="-1" role="dialog" aria-hidden="true">

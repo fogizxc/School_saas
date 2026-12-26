@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Helpers\Qs;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use App\Services\SchoolGovernanceService;
@@ -26,7 +25,7 @@ class SchoolGovernanceApiController extends Controller
     public function telemetry(School $school): JsonResponse
     {
         $user = Auth::user();
-        if (!$this->canViewTelemetry($user, $school)) {
+        if (!$this->canManageSchoolGovernance($user, $school)) {
             return response()->json(['ok' => false, 'status' => 'error', 'message' => 'Unauthorized access to institutional telemetry.'], 403);
         }
 
@@ -118,18 +117,6 @@ class SchoolGovernanceApiController extends Controller
     protected function isPlatformSuperAdmin($user): bool
     {
         return $user && in_array($user->user_type, ['software_owner', 'super_admin']);
-    }
-
-    /**
-     * Check if user can view institutional telemetry.
-     */
-    protected function canViewTelemetry($user, School $school): bool
-    {
-        if ($this->isPlatformSuperAdmin($user)) {
-            return true;
-        }
-
-        return $user && in_array($user->user_type, ['school_owner', 'admin']) && (int) $user->school_id === (int) $school->id;
     }
 
     /**

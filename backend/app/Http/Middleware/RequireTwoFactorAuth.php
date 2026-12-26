@@ -48,8 +48,8 @@ class RequireTwoFactorAuth
         // 1. User has already enrolled (two_factor_confirmed_at is set)
         // 2. User has explicit two_factor_enforced flag set
         // 3. User is staff and STAFF_MFA_ENFORCED env / config is enabled
-        $isStaff = in_array($user->user_type, Qs::getStaff());
-        $isGloballyEnforced = config('auth.staff_mfa_enforced', env('STAFF_MFA_ENFORCED', false));
+        $isStaff = in_array($user->user_type, array_merge(Qs::getStaff(), ['account_manager']), true);
+        $isGloballyEnforced = (bool) config('auth.staff_mfa_enforced', false);
         $mustEnforce = $user->two_factor_enforced || ($isStaff && $isGloballyEnforced) || !is_null($user->two_factor_confirmed_at);
 
         if (!$mustEnforce) {

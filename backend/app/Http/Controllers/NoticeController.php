@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Helpers\Qs;
 use App\Models\Notice;
-use App\Services\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -15,27 +14,69 @@ class NoticeController extends Controller
         $this->middleware('auth');
     }
 
+    protected function canManageNotices(): bool
+    {
+        return Qs::userIsSuperAdmin() || Qs::userIsTeamSA() || Qs::userIsAdmin() || Qs::userIsAccountant();
+    }
+
+    protected function validateNotice(Request $request, bool $includeActive = false): array
+    {
+        $rules = [
+            'title' => 'required|string|max:255',
+            'content' => 'required|string',
+            'event_date' => 'nullable|date',
+            'audience' => 'required|in:all,students,parents,staff',
+            'priority' => 'required|in:normal,high,urgent',
+        ];
+        if ($includeActive) {
+            $rules['is_active'] = 'nullable|boolean';
+        }
+
+        return $request->validate($rules);
+    }
+
     /**
      * Display notices and calendar events for the active school.
      */
     public function index(Request $request)
     {
-        $schoolId = TenantContext::getSchoolId();
+        $canManageAll = $this->canManageNotices();
+        $allowedAudiences = $this->allowedAudiencesForCurrentUser();
 
-        $query = Notice::orderBy('created_at', 'desc');
-
-        if ($request->has('audience') && in_array($request->audience, ['all', 'students', 'parents', 'staff'])) {
-            $query->where('audience', $request->audience);
+        $query = Notice::with('creator')->orderBy('created_at', 'desc');
+        if (!$canManageAll) {
+            $query->where('is_active', true)->whereIn('audience', $allowedAudiences);
         }
 
-        $notices = $query->paginate(15);
-        $upcomingEvents = Notice::whereNotNull('event_date')
-            ->where('event_date', '>=', now()->toDateString())
-            ->orderBy('event_date', 'asc')
-            ->take(5)
-            ->get();
+        if ($request->filled('audience') && in_array($request->audience, ['all', 'students', 'parents', 'staff'])) {
+            if ($canManageAll || in_array($request->audience, $allowedAudiences)) {
+                $query->where('audience', $request->audience);
+            }
+        }
 
-        return view('pages.notices.index', compact('notices', 'upcomingEvents'));
+        $notices = $query->paginate(15)->withQueryString();
+
+        $eventsQuery = Notice::whereNotNull('event_date')
+            ->where('is_active', true)
+            ->where('event_date', '>=', now()->toDateString())
+            ->orderBy('event_date', 'asc');
+        if (!$canManageAll) {
+            $eventsQuery->whereIn('audience', $allowedAudiences);
+        }
+        $upcomingEvents = $eventsQuery->take(5)->get();
+
+        return view('pages.notices.index', compact('notices', 'upcomingEvents', 'canManageAll', 'allowedAudiences'));
+    }
+
+    protected function allowedAudiencesForCurrentUser(): array
+    {
+        if (Qs::userIsStudent()) {
+            return ['all', 'students'];
+        }
+        if (Qs::userIsParent()) {
+            return ['all', 'parents'];
+        }
+        return ['all', 'staff'];
     }
 
     /**
@@ -43,18 +84,11 @@ class NoticeController extends Controller
      */
     public function store(Request $request)
     {
-        if (!Qs::userIsTeamSA() && !Qs::userIsAdmin() && !Qs::userIsAccountant()) {
+        if (!$this->canManageNotices()) {
             return back()->with('pop_error', 'Unauthorized to publish school notices.');
         }
 
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'content' => 'required|string',
-            'event_date' => 'nullable|date',
-            'audience' => 'required|in:all,students,parents,staff',
-            'priority' => 'required|in:normal,high,urgent',
-        ]);
-
+        $validated = $this->validateNotice($request);
         $validated['created_by'] = Auth::id();
         $validated['is_active'] = true;
 
@@ -68,22 +102,13 @@ class NoticeController extends Controller
      */
     public function update(Request $request, $id)
     {
-        if (!Qs::userIsTeamSA() && !Qs::userIsAdmin()) {
+        if (!$this->canManageNotices()) {
             return back()->with('pop_error', 'Unauthorized to modify school notices.');
         }
 
         $notice = Notice::findOrFail($id);
-
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'content' => 'required|string',
-            'event_date' => 'nullable|date',
-            'audience' => 'required|in:all,students,parents,staff',
-            'priority' => 'required|in:normal,high,urgent',
-            'is_active' => 'nullable|boolean',
-        ]);
-
-        $validated['is_active'] = $request->has('is_active');
+        $validated = $this->validateNotice($request, true);
+        $validated['is_active'] = $request->boolean('is_active');
 
         $notice->update($validated);
 

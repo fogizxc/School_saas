@@ -37,6 +37,7 @@ class SubscriptionInvoice extends Model
     {
         return [
             'starter'    => 2499,
+            'standard'   => 4999,
             'growth'     => 4999,
             'premium'    => 6699,
             'mega'       => 8999,
@@ -50,6 +51,7 @@ class SubscriptionInvoice extends Model
     {
         return [
             'starter'    => 599,
+            'standard'   => 999,
             'growth'     => 999,
             'premium'    => 1499,
             'mega'       => 2499,
@@ -62,6 +64,7 @@ class SubscriptionInvoice extends Model
     {
         $labels = [
             'starter'    => 'Starter',
+            'standard'   => 'Standard',
             'growth'     => 'Growth',
             'premium'    => 'Premium',
             'mega'       => 'Mega',

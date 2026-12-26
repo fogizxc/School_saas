@@ -9,8 +9,20 @@
         </a>
     </div>
     <div class="d-flex align-items-center" style="gap: 10px;">
+        @php
+            $promPdfUrl = isset($is_public_verification) && $is_public_verification
+                ? route('promotions.verify_public.pdf', $certificate['code'])
+                : (Auth::check() && Auth::user()->user_type === 'parent'
+                    ? route('parent.promotion_certificate.pdf')
+                    : (Auth::check() && Auth::user()->user_type === 'student'
+                        ? route('student.promotion_certificate.pdf')
+                        : route('principal.certificates.promotion.pdf', $certificate['code'])));
+        @endphp
         <a href="{{ route('promotions.verify_public', $certificate['code']) }}" target="_blank" class="btn btn-sm btn-outline-primary font-weight-semibold">
             <i class="icon-link mr-1"></i> Public Verification Link
+        </a>
+        <a href="{{ $promPdfUrl }}" class="btn btn-sm btn-outline-danger font-weight-bold">
+            <i class="icon-file-pdf mr-1"></i> Download PDF
         </a>
         <button onclick="window.print()" class="btn btn-sm btn-navy-student font-weight-bold" style="background: #10223D; color: #fff;">
             <i class="icon-printer mr-1 text-warning"></i> Print Official Certificate
@@ -20,7 +32,7 @@
 
 <!-- Certificate Canvas Frame -->
 <div class="card shadow-lg mx-auto p-4 p-md-5" style="max-width: 900px; border-radius: 20px; border: 8px double #CBD5E1; background: #FFFCF5; position: relative; overflow: hidden;">
-    
+
     <!-- Decorative Watermark Seal Background -->
     <div style="position: absolute; right: -50px; bottom: -50px; opacity: 0.04; font-size: 320px; pointer-events: none; color: #10223D;">
         <i class="icon-certificate"></i>
@@ -53,8 +65,8 @@
         </div>
 
         <p class="font-size-md text-muted mx-auto" style="max-width: 650px; line-height: 1.7;">
-            Having fulfilled all curricular requisites, demonstration of subject mastery, and exemplary conduct across the 
-            academic session <strong class="text-dark">{{ $certificate['from_session'] }}</strong> in 
+            Having fulfilled all curricular requisites, demonstration of subject mastery, and exemplary conduct across the
+            academic session <strong class="text-dark">{{ $certificate['from_session'] }}</strong> in
             <strong class="text-dark">{{ $certificate['from_class'] }}</strong>, is hereby officially conferred the standing of:
         </p>
 
@@ -66,7 +78,7 @@
         </div>
 
         <p class="font-size-md text-muted mx-auto" style="max-width: 650px;">
-            And is officially advanced and matriculated into <strong class="text-dark" style="font-size: 18px;">{{ $certificate['to_class'] }}</strong> 
+            And is officially advanced and matriculated into <strong class="text-dark" style="font-size: 18px;">{{ $certificate['to_class'] }}</strong>
             for the upcoming academic year <strong class="text-dark">{{ $certificate['to_session'] }}</strong>.
         </p>
 
@@ -100,16 +112,16 @@
         </div>
     </div>
 
-    <!-- Cryptographic Verification Bar -->
+    <!-- Verification Bar -->
     <div class="mt-4 pt-3 text-center border-top border-light font-size-xs text-muted d-flex justify-content-between align-items-center flex-wrap" style="gap: 10px;">
         <div>
             Issued Date: <strong class="text-dark">{{ $certificate['issued_at'] }}</strong>
         </div>
         <div>
-            Digital Certificate Code: <code class="font-weight-bold text-dark">{{ $certificate['code'] }}</code>
+            Certificate Code: <code class="font-weight-bold text-dark">{{ $certificate['code'] }}</code>
         </div>
         <div>
-            Tamper-Proof Seal Hash: <code class="text-muted">{{ $certificate['gold_seal_hash'] }}</code>
+            Reference Hash: <code class="text-muted">{{ $certificate['gold_seal_hash'] }}</code>
         </div>
     </div>
 </div>

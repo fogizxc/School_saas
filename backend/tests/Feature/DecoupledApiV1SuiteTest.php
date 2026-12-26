@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Book;
 use App\Models\Exam;
 use App\Models\MyClass;
 use App\Models\Payment;
@@ -12,7 +11,6 @@ use App\Models\Section;
 use App\Models\StudentRecord;
 use App\Models\Subject;
 use App\Services\GatewayPaymentService;
-use App\Services\TwoFactorAuthService;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
@@ -287,10 +285,23 @@ class DecoupledApiV1SuiteTest extends TestCase
      */
     public function test_teacher_gradebook_save_with_boundary_validation()
     {
-        $class = MyClass::first() ?: MyClass::create(['name' => 'Grade 10', 'class_type_id' => 1]);
-        $section = Section::first() ?: Section::create(['name' => 'A', 'my_class_id' => $class->id]);
-        $subject = Subject::first() ?: Subject::create(['name' => 'Physics', 'slug' => 'PHY', 'my_class_id' => $class->id, 'teacher_id' => $this->teacher->id]);
-        $exam = Exam::first() ?: Exam::create(['name' => 'Term 1 Exam', 'year' => '2026-2027', 'term' => 1]);
+        $class = MyClass::where('school_id', $this->school->id)->first() ?: MyClass::create(['name' => 'Grade 10', 'class_type_id' => 1, 'school_id' => $this->school->id]);
+        $section = Section::where('my_class_id', $class->id)->first() ?: Section::create(['name' => 'A', 'my_class_id' => $class->id, 'school_id' => $this->school->id]);
+        $subject = Subject::where('my_class_id', $class->id)->where('teacher_id', $this->teacher->id)->first()
+            ?: Subject::create(['name' => 'Physics', 'slug' => 'PHY-' . Str::random(4), 'my_class_id' => $class->id, 'teacher_id' => $this->teacher->id, 'school_id' => $this->school->id]);
+        $exam = Exam::where('school_id', $this->school->id)->first() ?: Exam::create(['name' => 'Term 1 Exam', 'year' => '2026-2027', 'term' => 1, 'school_id' => $this->school->id]);
+
+        StudentRecord::withoutGlobalScopes()->updateOrCreate(
+            ['user_id' => $this->student->id],
+            [
+                'school_id'   => $this->school->id,
+                'my_class_id' => $class->id,
+                'section_id'  => $section->id,
+                'adm_no'      => 'API-STU-' . $this->student->id,
+                'session'     => \App\Helpers\Qs::getCurrentSession(),
+                'grad'        => 0,
+            ]
+        );
 
         // Invalid boundary: CA1 > 30 should fail 422
         $failRes = $this->withHeader('Authorization', 'Bearer ' . $this->teacher->api_token)
@@ -378,7 +389,7 @@ class DecoupledApiV1SuiteTest extends TestCase
      */
     public function test_librarian_books_and_circulation()
     {
-        $class = MyClass::first() ?: MyClass::create(['name' => 'Grade 10', 'class_type_id' => 1]);
+        $class = MyClass::where('school_id', $this->school->id)->first() ?: MyClass::create(['name' => 'Grade 10', 'class_type_id' => 1, 'school_id' => $this->school->id]);
 
         $storeRes = $this->withHeader('Authorization', 'Bearer ' . $this->librarian->api_token)
             ->postJson('/api/v1/librarian/books', [

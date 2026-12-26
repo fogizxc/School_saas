@@ -16,6 +16,11 @@ class Kernel extends ConsoleKernel
         \App\Console\Commands\SendMorningAbsenceAlerts::class,
         \App\Console\Commands\SendMonthlyFeeDunning::class,
         \App\Console\Commands\ProcessDailyPenaltiesAndDunning::class,
+        \App\Console\Commands\AuditLedgerIntegrityCommand::class,
+        \App\Console\Commands\WarmSystemCacheCommand::class,
+        \App\Console\Commands\BackupCloudCommand::class,
+        \App\Console\Commands\ProcessSubscriptionExpirationsCommand::class,
+        \App\Console\Commands\ProductionReadinessCheckCommand::class,
     ];
 
     /**
@@ -29,7 +34,11 @@ class Kernel extends ConsoleKernel
         $schedule->command('attendance:morning-absence-alerts')->dailyAt('09:15')->withoutOverlapping();
         $schedule->command('fees:monthly-dunning')->monthlyOn(1, '09:00')->withoutOverlapping();
         $schedule->command('fees:process-daily-penalties-and-dunning')->dailyAt('00:05')->withoutOverlapping();
+        $schedule->command('lumora:check-subscriptions')->dailyAt('00:15')->withoutOverlapping();
+        $schedule->command('lumora:backup-cloud --prune')->dailyAt('02:00')->withoutOverlapping();
         $schedule->job(new \App\Jobs\GenerateMonthlyCommissionInvoicesJob())->monthlyOn(1, '01:00')->withoutOverlapping();
+        $schedule->command('lumora:warm-cache --prune')->dailyAt('04:00')->withoutOverlapping();
+        $schedule->command('lumora:audit-integrity')->dailyAt('23:55')->withoutOverlapping();
     }
 
     /**

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\ClassType;
-use App\Models\GatewayOrder;
 use App\Models\Grade;
 use App\Models\MyClass;
 use App\Models\Payment;

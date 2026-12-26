@@ -16,8 +16,8 @@ return new class extends Migration
             Schema::create('offline_fee_commissions', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('school_id');
-                $table->unsignedBigInteger('receipt_id')->nullable();
-                $table->unsignedBigInteger('payment_record_id')->nullable();
+                $table->unsignedInteger('receipt_id')->nullable();
+                $table->unsignedInteger('payment_record_id')->nullable();
                 $table->string('receipt_no', 100)->nullable();
                 $table->decimal('offline_amount', 12, 2);
                 $table->decimal('commission_rate', 5, 2)->default(1.00); // 1%

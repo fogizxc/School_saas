@@ -37,6 +37,11 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="{{ route('software_owner.onboard') }}" class="nav-link {{ Route::is('software_owner.onboard*') ? 'active' : '' }}" data-title="Onboard School">
+                            <i class="icon-plus-circle2"></i><span>Onboard School</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="{{ route('software_owner.subscriptions') }}" class="nav-link {{ Route::is('software_owner.subscriptions') ? 'active' : '' }}" data-title="Subscriptions">
                             <i class="icon-cash3"></i><span>Subscriptions</span>
                             @php $pendingSubs = \App\Models\SubscriptionInvoice::where('status','pending')->count(); @endphp
@@ -146,6 +151,16 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="{{ route('account_manager.student_management') }}" class="nav-link {{ Route::is('account_manager.student_management*') ? 'active' : '' }}" data-title="Student Management">
+                            <i class="icon-graduation2"></i><span>Student Management</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('account_manager.id_cards') }}" class="nav-link {{ Route::is('account_manager.id_cards*') || Route::is('school.id_cards*') ? 'active' : '' }}" data-title="ID Card Studio">
+                            <i class="icon-vcard"></i><span>ID Card Studio</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="{{ route('account_manager.nursery_intake') }}" class="nav-link {{ Route::is('account_manager.nursery_intake') ? 'active' : '' }}" data-title="Nursery Intake Desk">
                             <i class="icon-user-plus"></i><span>Nursery Intake Desk</span>
                         </a>
@@ -168,7 +183,7 @@
                     <div class="active-class-expanded">
                         <div class="d-flex align-items-center justify-content-between mb-1">
                             <span style="font-size: 11px; font-weight: 600; color: #D5AF62;">Credential Desk</span>
-                            <i class="icon-key text-warning" style="font-size: 12px;"></i>
+                            <i class="icon-key" style="font-size: 12px; color: #D5AF62;"></i>
                         </div>
                         <div style="font-size: 12.5px; font-weight: 600; letter-spacing: -0.2px;">Account Manager Desk</div>
                         <div style="font-size: 10px; color: #94A3B8; margin-top: 3px;">Full Identity &amp; Access Authority</div>
@@ -184,7 +199,7 @@
             <div class="parent-sidebar-brand position-relative px-3 py-3" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
                 <div class="d-flex align-items-center parent-sidebar-brand-content" style="width: 100%; min-width: 0;">
                     <div class="parent-brand-logo-wrap mr-2 d-flex align-items-center justify-content-center" data-title="{{ \App\Services\TenantContext::getSchool()->name ?? 'Lumora' }} Proprietor Desk" style="width: 44px; height: 44px; min-width: 44px; cursor: pointer;">
-                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;">
+                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;" onerror="this.onerror=null;this.src='{{ asset('assets/images/lumora-badge-square-light.png') }}';">
                     </div>
                     <div class="parent-sidebar-brand-text pr-2">
                         <div class="font-weight-bold text-white" style="font-size: 13.5px; letter-spacing: -0.2px; line-height: 1.25; word-break: break-word;">
@@ -203,62 +218,89 @@
 
             <div class="parent-sidebar-nav-wrapper mt-2">
                 <ul class="nav nav-sidebar parent-portal-nav" data-nav-type="accordion">
+                    {{-- 1. Executive Cockpit --}}
                     <li class="nav-item">
                         <a href="{{ route('owner.dashboard') }}" class="nav-link {{ Route::is('owner.dashboard') || (Route::is('dashboard') && Qs::userIsSchoolOwner()) ? 'active' : '' }}" data-title="Executive Cockpit">
                             <i class="icon-meter-fast"></i>
                             <span>Executive Cockpit</span>
                         </a>
                     </li>
+
+                    {{-- 2. Classes & Sections (Primary Ownership) --}}
                     <li class="nav-item">
-                        <a href="{{ route('owner.directives') }}" class="nav-link {{ Route::is('owner.directives') ? 'active' : '' }}" data-title="Strategic Decrees">
-                            <i class="icon-megaphone"></i>
-                            <span>Strategic Decrees</span>
+                        <a href="{{ route('owner.classes') }}" class="nav-link {{ Route::is('owner.classes*') ? 'active' : '' }}" data-title="Academic Classes & Sections">
+                            <i class="icon-windows2"></i>
+                            <span>Classes &amp; Sections</span>
                         </a>
                     </li>
+
+                    {{-- 3. Fee Structure Builder (Primary Ownership) --}}
                     <li class="nav-item">
-                        <a href="{{ route('owner.finances') }}" class="nav-link {{ Route::is('owner.finances') ? 'active' : '' }}" data-title="Financial Health">
-                            <i class="icon-cash3"></i>
-                            <span>Financial Health</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ route('owner.fee_structures') }}" class="nav-link {{ Route::is('owner.fee_structures*') ? 'active' : '' }}" data-title="Fee Structure Builder">
+                        <a href="{{ route('owner.fee_structures') }}" class="nav-link {{ Route::is('owner.fee_structures*') ? 'active' : '' }}" data-title="Class Fee Structures">
                             <i class="icon-calculator2"></i>
                             <span>Fee Structure Builder</span>
                         </a>
                     </li>
+
+                    {{-- 4. Financial Health & Ledger --}}
                     <li class="nav-item">
-                        <a href="{{ route('owner.audit_ledger') }}" class="nav-link {{ Route::is('owner.audit_ledger') ? 'active' : '' }}" data-title="Bursar Audit Ledger">
-                            <i class="icon-shield-check"></i>
-                            <span>Bursar Audit Ledger</span>
+                        <a href="{{ route('owner.finances') }}" class="nav-link {{ Route::is('owner.finances*') || Route::is('owner.audit_ledger') ? 'active' : '' }}" data-title="Financial Health">
+                            <i class="icon-cash3"></i>
+                            <span>Financial Health</span>
                         </a>
                     </li>
+
+                    {{-- 4b. Daily Fee Counter Day-End Cash Handover --}}
                     <li class="nav-item">
-                        <a href="{{ route('owner.faculty') }}" class="nav-link {{ Route::is('owner.faculty') ? 'active' : '' }}" data-title="Faculty & Staff">
-                            <i class="icon-users4"></i>
-                            <span>Faculty &amp; Staff</span>
+                        <a href="{{ route('owner.cash_handover') }}" class="nav-link {{ Route::is('owner.cash_handover*') ? 'active' : '' }}" data-title="Daily Cash Handover">
+                            <i class="icon-cash"></i>
+                            <span>Daily Cash Handover</span>
                         </a>
                     </li>
+
+                    {{-- 4c. Bank & Settlement Accounts --}}
                     <li class="nav-item">
-                        <a href="{{ route('owner.academics') }}" class="nav-link {{ Route::is('owner.academics') ? 'active' : '' }}" data-title="Academic Standing">
-                            <i class="icon-graduation2"></i>
-                            <span>Academic Standing</span>
+                        <a href="{{ route('owner.payment_settings') }}" class="nav-link {{ Route::is('owner.payment_settings*') ? 'active' : '' }}" data-title="Bank & Payout Accounts">
+                            <i class="icon-library2"></i>
+                            <span>Bank &amp; Payout Accounts</span>
                         </a>
                     </li>
+
+                    {{-- 5. 1% Offline Processing Fee Ledger per Student --}}
                     <li class="nav-item">
-                        <a href="{{ route('owner.campus') }}" class="nav-link {{ Route::is('owner.campus') ? 'active' : '' }}" data-title="Campus Profile">
-                            <i class="icon-office"></i>
-                            <span>Campus Profile</span>
+                        <a href="{{ route('owner.offline_commission') }}" class="nav-link {{ Route::is('owner.offline_commission*') ? 'active' : '' }}" data-title="1% Offline Fee Commission Bill">
+                            <i class="icon-coins"></i>
+                            <span>1% Offline Fee Bill</span>
                         </a>
                     </li>
+
+                    {{-- 5b. Academic Session Rollover Wizard --}}
                     <li class="nav-item">
-                        <a href="{{ route('owner.export_dossier') }}" target="_blank" class="nav-link" data-title="Board Dossier Export">
-                            <i class="icon-printer2"></i>
-                            <span>Board Dossier Export</span>
+                        <a href="{{ route('owner.session_rollover') }}" class="nav-link {{ Route::is('owner.session_rollover*') ? 'active' : '' }}" data-title="Session Rollover Wizard">
+                            <i class="icon-calendar52"></i>
+                            <span>Session Rollover</span>
                         </a>
                     </li>
+
+                    {{-- 6. School Settings & Profile --}}
                     <li class="nav-item">
-                        <a href="{{ route('owner.subscription') }}" class="nav-link {{ Route::is('owner.subscription') ? 'active' : '' }}" data-title="SaaS License & Subscription">
+                        <a href="{{ route('owner.settings') }}" class="nav-link {{ Route::is('owner.settings*') ? 'active' : '' }}" data-title="School Profile & Settings">
+                            <i class="icon-gear"></i>
+                            <span>School Settings</span>
+                        </a>
+                    </li>
+
+                    {{-- 6. Meta WhatsApp Cloud API (BYOK) --}}
+                    <li class="nav-item">
+                        <a href="{{ route('owner.whatsapp_settings') }}" class="nav-link {{ Route::is('owner.whatsapp_settings*') ? 'active' : '' }}" data-title="WhatsApp Meta BYOK">
+                            <i class="icon-bubbles4"></i>
+                            <span>WhatsApp API (BYOK)</span>
+                        </a>
+                    </li>
+
+                    {{-- 7. SaaS License & Subscription --}}
+                    <li class="nav-item">
+                        <a href="{{ route('owner.subscription') }}" class="nav-link {{ Route::is('owner.subscription*') ? 'active' : '' }}" data-title="SaaS License & Subscription">
                             <i class="icon-credit-card"></i>
                             <span>SaaS License &amp; Subs</span>
                             @php
@@ -274,152 +316,31 @@
                             @endif
                         </a>
                     </li>
-                    <li class="nav-item">
-                        <a href="{{ route('owner.offline_commission') }}" class="nav-link {{ Route::is('owner.offline_commission*') ? 'active' : '' }}" data-title="1% Offline Processing Fee">
-                            <i class="icon-coins"></i>
-                            <span>1% Offline Fee Ledger</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ route('owner.payment_settings') }}" class="nav-link {{ Route::is('owner.payment_settings*') ? 'active' : '' }}" data-title="Institutional Bank Account & Payouts">
-                            <i class="icon-cash3"></i>
-                            <span>Bank Account &amp; Payouts</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ route('owner.whatsapp_settings') }}" class="nav-link {{ Route::is('owner.whatsapp_settings*') ? 'active' : '' }}" data-title="Meta WhatsApp Cloud API & Automated Dunning">
-                            <i class="icon-bubbles4"></i>
-                            <span>WhatsApp API &amp; Dunning</span>
-                        </a>
-                    </li>
-                    <!-- Absorbed School Admin Operations Suite -->
-                    <li class="nav-item-divider my-2" style="border-top: 1px solid rgba(255,255,255,0.1);"></li>
-                    <li class="nav-item-header text-uppercase" style="letter-spacing: 0.8px; color: #D5AF62 !important; padding: 6px 15px; font-weight: 800; font-size: 10px;">
-                        Campus Administration
-                    </li>
 
-                    {{-- Student Admissions & Records --}}
-                    <li class="nav-item nav-item-submenu {{ in_array(Route::currentRouteName(), ['students.create', 'students.import.index', 'students.list', 'students.index', 'students.promotion_manage', 'students.graduated']) ? 'nav-item-expanded nav-item-open' : '' }}">
-                        <a href="#" class="nav-link" data-title="Admissions & Students">
-                            <i class="icon-users"></i>
-                            <span>Admissions &amp; Students</span>
-                        </a>
-                        <ul class="nav nav-group-sub">
-                            <li class="nav-item">
-                                <a href="{{ route('students.create') }}" class="nav-link {{ Route::is('students.create') ? 'active' : '' }}">
-                                    Admit New Student
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a href="{{ route('students.index') }}" class="nav-link {{ Route::is('students.index') ? 'active' : '' }}">
-                                    Student Directory
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a href="{{ route('students.import.index') }}" class="nav-link {{ Route::is('students.import.index') ? 'active' : '' }}">
-                                    39-Col Bulk Import
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a href="{{ route('students.promotion_manage') }}" class="nav-link {{ Route::is('students.promotion_manage') ? 'active' : '' }}">
-                                    Class Promotions
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a href="{{ route('students.graduated') }}" class="nav-link {{ Route::is('students.graduated') ? 'active' : '' }}">
-                                    Alumni &amp; Graduated
-                                </a>
-                            </li>
-                        </ul>
-                    </li>
-
-                    {{-- Academic Architecture --}}
-                    <li class="nav-item nav-item-submenu {{ in_array(Route::currentRouteName(), ['classes.index', 'classes.edit', 'sections.index', 'subjects.index', 'tt.index', 'exams.index', 'grades.index']) ? 'nav-item-expanded nav-item-open' : '' }}">
-                        <a href="#" class="nav-link" data-title="Academic Architecture">
-                            <i class="icon-books"></i>
-                            <span>Academic Setup</span>
-                        </a>
-                        <ul class="nav nav-group-sub">
-                            <li class="nav-item">
-                                <a href="{{ route('classes.index') }}" class="nav-link {{ Route::is('classes.index') ? 'active' : '' }}">
-                                    Class Levels
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a href="{{ route('sections.index') }}" class="nav-link {{ Route::is('sections.index') ? 'active' : '' }}">
-                                    Class Sections
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a href="{{ route('subjects.index') }}" class="nav-link {{ Route::is('subjects.index') ? 'active' : '' }}">
-                                    Subject Catalog
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a href="{{ route('tt.index') }}" class="nav-link {{ Route::is('tt.index') ? 'active' : '' }}">
-                                    Master Timetables
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a href="{{ route('exams.index') }}" class="nav-link {{ Route::is('exams.index') ? 'active' : '' }}">
-                                    Term Exams Setup
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a href="{{ route('grades.index') }}" class="nav-link {{ Route::is('grades.index') ? 'active' : '' }}">
-                                    Grading Scales
-                                </a>
-                            </li>
-                        </ul>
-                    </li>
-
-                    {{-- Facilities & Campus Accounts --}}
+                    {{-- 7. Account & Security --}}
+                    {{-- 8. Campus Academics, Dorms & Notices --}}
                     <li class="nav-item">
-                        <a href="{{ route('users.index') }}" class="nav-link {{ Route::is('users.index') ? 'active' : '' }}" data-title="Campus Staff & User Accounts">
-                            <i class="icon-user-check"></i>
-                            <span>Campus User Accounts</span>
+                        <a href="{{ route('owner.academics') }}" class="nav-link {{ Route::is('owner.academics*') ? 'active' : '' }}" data-title="Academic &amp; Faculty Oversight">
+                            <i class="icon-graduation2"></i>
+                            <span>Academic Oversight</span>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="{{ route('dorms.index') }}" class="nav-link {{ Route::is('dorms.index') ? 'active' : '' }}" data-title="Boarding Dormitories">
-                            <i class="icon-home7"></i>
-                            <span>Boarding Dormitories</span>
+                        <a href="{{ route('dorms.index') }}" class="nav-link {{ Route::is('dorms.*') ? 'active' : '' }}" data-title="Hostels &amp; Dormitories">
+                            <i class="icon-home2"></i>
+                            <span>Hostels &amp; Dormitories</span>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="{{ route('notices.index') }}" class="nav-link {{ Route::is('notices.index') ? 'active' : '' }}" data-title="Campus Noticeboard">
-                            <i class="icon-pin"></i>
-                            <span>Campus Noticeboard</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ route('school.settings') }}" class="nav-link {{ Route::is('school.settings') ? 'active' : '' }}" data-title="School Settings & Branding">
-                            <i class="icon-gear"></i>
-                            <span>School Identity Settings</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ route('school.id_cards') }}" class="nav-link {{ Route::is('school.id_cards*') ? 'active' : '' }}" data-title="Student & Staff ID Card Studio">
-                            <i class="icon-vcard"></i>
-                            <span>ID Card Studio</span>
+                        <a href="{{ route('notices.index') }}" class="nav-link {{ Route::is('notices.*') ? 'active' : '' }}" data-title="School Noticeboard">
+                            <i class="icon-megaphone"></i>
+                            <span>Noticeboard &amp; Calendar</span>
                         </a>
                     </li>
 
-                    <li class="nav-item-divider my-2" style="border-top: 1px solid rgba(255,255,255,0.1);"></li>
+                    {{-- 9. Account & Security --}}
                     <li class="nav-item">
-                        <a href="{{ route('principal.dashboard') }}" class="nav-link" data-title="Inspect Principal Cockpit">
-                            <i class="icon-user-tie"></i>
-                            <span>Principal Desk &rarr;</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ route('accountant.daily_report') }}" class="nav-link" data-title="Inspect Daily Cashflow">
-                            <i class="icon-chart-bars"></i>
-                            <span>Daily Cashflow &rarr;</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ route('my_account') }}" class="nav-link {{ Route::is('my_account') ? 'active' : '' }}" data-title="Owner Security &amp; Settings">
+                        <a href="{{ route('my_account') }}" class="nav-link {{ Route::is('my_account') ? 'active' : '' }}" data-title="Owner Security & Settings">
                             <i class="icon-user-lock"></i>
                             <span>Account &amp; Security</span>
                         </a>
@@ -443,7 +364,7 @@
             <div class="parent-sidebar-brand position-relative px-3 py-3" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
                 <div class="d-flex align-items-center parent-sidebar-brand-content" style="width: 100%; min-width: 0;">
                     <div class="parent-brand-logo-wrap mr-2 d-flex align-items-center justify-content-center" data-title="{{ \App\Services\TenantContext::getSchool()->name ?? 'Lumora' }} Inspired Academy" style="width: 44px; height: 44px; min-width: 44px; cursor: pointer;">
-                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;">
+                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;" onerror="this.onerror=null;this.src='{{ asset('assets/images/lumora-badge-square-light.png') }}';">
                     </div>
                     <div class="parent-sidebar-brand-text pr-2">
                         <div class="font-weight-bold text-white" style="font-size: 13.5px; letter-spacing: -0.2px; line-height: 1.25; word-break: break-word;">
@@ -536,6 +457,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="{{ route('parent.ptm') }}" class="nav-link {{ Route::is('parent.ptm*') ? 'active' : '' }}" data-title="PTM & Teacher Chat">
+                            <i class="icon-bubbles3"></i>
+                            <span>PTM &amp; Teacher Connect</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="{{ route('parent.support') }}" class="nav-link {{ Route::is('parent.support') ? 'active' : '' }}" data-title="Support">
                             <i class="icon-question4"></i>
                             <span>Support</span>
@@ -569,7 +496,7 @@
             <div class="parent-sidebar-brand position-relative px-3 py-3" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
                 <div class="d-flex align-items-center parent-sidebar-brand-content" style="width: 100%; min-width: 0;">
                     <div class="parent-brand-logo-wrap mr-2 d-flex align-items-center justify-content-center" data-title="{{ \App\Services\TenantContext::getSchool()->name ?? 'Lumora' }} Inspired Academy" style="width: 44px; height: 44px; min-width: 44px; cursor: pointer;">
-                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;">
+                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;" onerror="this.onerror=null;this.src='{{ asset('assets/images/lumora-badge-square-light.png') }}';">
                     </div>
                     <div class="parent-sidebar-brand-text pr-2">
                         <div class="font-weight-bold text-white" style="font-size: 13.5px; letter-spacing: -0.2px; line-height: 1.25; word-break: break-word;">
@@ -686,11 +613,15 @@
                     $myStudentRecord = \App\Models\StudentRecord::where('user_id', Auth::user()->id)->with(['my_class', 'section'])->first();
                     $studentClassName = $myStudentRecord && $myStudentRecord->my_class ? $myStudentRecord->my_class->name : 'Class 5';
                     $studentSectionName = $myStudentRecord && $myStudentRecord->section ? $myStudentRecord->section->name : 'A';
+                    $studentClassName = $myStudentRecord && $myStudentRecord->my_class ? $myStudentRecord->my_class->name : 'Unassigned';
+                    $studentSectionName = $myStudentRecord && $myStudentRecord->section ? $myStudentRecord->section->name : '';
                 @endphp
                 <div class="teacher-active-class-pill mx-3 my-4 p-3" data-title="Enrolled Class: {{ $studentClassName }} (Sec {{ $studentSectionName }})" style="background: #D5AF62; color: #10223D; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.12);">
+                <div class="teacher-active-class-pill mx-3 my-4 p-3" data-title="Enrolled Class: {{ $studentClassName }}{{ $studentSectionName ? ' (Sec ' . $studentSectionName . ')' : '' }}" style="background: #D5AF62; color: #10223D; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.12);">
                     <div class="active-class-expanded">
                         <div style="font-size: 11px; font-weight: 600; opacity: 0.9;">Enrolled Class</div>
                         <div style="font-size: 13px; font-weight: 700; letter-spacing: -0.2px; margin-top: 1px;">{{ $studentClassName }} - {{ $studentSectionName }}</div>
+                        <div style="font-size: 13px; font-weight: 700; letter-spacing: -0.2px; margin-top: 1px;">{{ $studentClassName }}{{ $studentSectionName ? ' - ' . $studentSectionName : '' }}</div>
                     </div>
                     <div class="active-class-mini" style="display: none;">
                         <span style="font-size: 11px; font-weight: 700; color: #10223D; letter-spacing: -0.3px;">{{ substr($studentClassName, 0, 3) }}</span>
@@ -702,7 +633,7 @@
             <div class="parent-sidebar-brand position-relative px-3 py-3" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
                 <div class="d-flex align-items-center parent-sidebar-brand-content" style="width: 100%; min-width: 0;">
                     <div class="parent-brand-logo-wrap mr-2 d-flex align-items-center justify-content-center" data-title="{{ \App\Services\TenantContext::getSchool()->name ?? 'Lumora' }} Inspired Academy" style="width: 44px; height: 44px; min-width: 44px; cursor: pointer;">
-                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;">
+                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;" onerror="this.onerror=null;this.src='{{ asset('assets/images/lumora-badge-square-light.png') }}';">
                     </div>
                     <div class="parent-sidebar-brand-text pr-2">
                         <div class="font-weight-bold text-white" style="font-size: 13.5px; letter-spacing: -0.2px; line-height: 1.25; word-break: break-word;">
@@ -765,9 +696,27 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="{{ route('tt.index') }}" class="nav-link {{ Route::is('tt.index') || Route::is('ttr.show') ? 'active' : '' }}" data-title="Class Timetables">
+                            <i class="icon-calendar3"></i>
+                            <span>Class Timetables</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('marks.index') }}" class="nav-link {{ Route::is('marks.index') || Route::is('marks.manage') ? 'active' : '' }}" data-title="Exam Marks Entry">
+                            <i class="icon-graduation2"></i>
+                            <span>Exam Marks Entry</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="{{ route('teacher.noticeboard') }}" class="nav-link {{ Route::is('teacher.noticeboard') ? 'active' : '' }}" data-title="Noticeboard">
                             <i class="icon-newspaper"></i>
                             <span>Noticeboard</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('teacher.ptm') }}" class="nav-link {{ Route::is('teacher.ptm*') ? 'active' : '' }}" data-title="PTM & Parent Messages">
+                            <i class="icon-bubbles3"></i>
+                            <span>PTM &amp; Parent Messages</span>
                         </a>
                     </li>
                     @if(Qs::teacherIsClassTeacher())
@@ -815,7 +764,7 @@
             <div class="parent-sidebar-brand position-relative px-3 py-3" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
                 <div class="d-flex align-items-center parent-sidebar-brand-content" style="width: 100%; min-width: 0;">
                     <div class="parent-brand-logo-wrap mr-2 d-flex align-items-center justify-content-center" data-title="{{ \App\Services\TenantContext::getSchool()->name ?? 'Lumora' }} Inspired Academy" style="width: 44px; height: 44px; min-width: 44px; cursor: pointer;">
-                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;">
+                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;" onerror="this.onerror=null;this.src='{{ asset('assets/images/lumora-badge-square-light.png') }}';">
                     </div>
                     <div class="parent-sidebar-brand-text pr-2">
                         <div class="font-weight-bold text-white" style="font-size: 13.5px; letter-spacing: -0.2px; line-height: 1.25; word-break: break-word;">
@@ -845,6 +794,12 @@
                         <a href="{{ route('accountant.daily_report') }}" class="nav-link {{ Route::is('accountant.daily_report') ? 'active' : '' }}" data-title="Accountant Desk">
                             <i class="icon-cash3"></i>
                             <span>Accountant Desk</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('accountant.student_management') }}" class="nav-link {{ Route::is('accountant.student_management*') ? 'active' : '' }}" data-title="Student Management">
+                            <i class="icon-graduation2"></i>
+                            <span>Student Management</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -896,6 +851,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="{{ route('accountant.platform_commission') }}" class="nav-link {{ Route::is('accountant.platform_commission*') ? 'active' : '' }}" data-title="1% Platform Commission">
+                            <i class="icon-coins"></i>
+                            <span>1% Platform Commission</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="{{ route('accountant.audit_trail') }}" class="nav-link {{ Route::is('accountant.audit_trail') ? 'active' : '' }}" data-title="Financial Audit Trail">
                             <i class="icon-history"></i>
                             <span>Financial Audit Trail</span>
@@ -937,7 +898,7 @@
             <div class="parent-sidebar-brand position-relative px-3 py-3" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
                 <div class="d-flex align-items-center parent-sidebar-brand-content" style="width: 100%; min-width: 0;">
                     <div class="parent-brand-logo-wrap mr-2 d-flex align-items-center justify-content-center" data-title="{{ \App\Services\TenantContext::getSchool()->name ?? 'Lumora' }} Inspired Academy" style="width: 44px; height: 44px; min-width: 44px; cursor: pointer;">
-                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;">
+                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;" onerror="this.onerror=null;this.src='{{ asset('assets/images/lumora-badge-square-light.png') }}';">
                     </div>
                     <div class="parent-sidebar-brand-text pr-2">
                         <div class="font-weight-bold text-white" style="font-size: 13.5px; letter-spacing: -0.2px; line-height: 1.25; word-break: break-word;">
@@ -975,6 +936,26 @@
                             <span>Scholars & Outlier Radar</span>
                         </a>
                     </li>
+                    <li class="nav-item nav-item-submenu {{ in_array(Route::currentRouteName(), ['students.index', 'students.list', 'students.show']) ? 'nav-item-expanded nav-item-open' : '' }}">
+                        <a href="#" class="nav-link" data-title="Active Students & Class Rosters">
+                            <i class="icon-address-book"></i>
+                            <span>Students &amp; Class Rosters</span>
+                        </a>
+                        <ul class="nav nav-group-sub">
+                            <li class="nav-item">
+                                <a href="{{ route('students.index') }}" class="nav-link {{ Route::is('students.index') ? 'active' : '' }}">
+                                    Student Directory
+                                </a>
+                            </li>
+                            @foreach(App\Models\MyClass::orderBy('pipeline_order')->orderBy('id')->get() as $c)
+                                <li class="nav-item">
+                                    <a href="{{ route('students.list', $c->id) }}" class="nav-link {{ request()->is('students/list/'.$c->id) ? 'active' : '' }}">
+                                        {{ $c->name }}
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </li>
                     <li class="nav-item">
                         <a href="{{ route('principal.discipline') }}" class="nav-link {{ Route::is('principal.discipline*') ? 'active' : '' }}" data-title="Discipline & Fines">
                             <i class="icon-shield-notice"></i>
@@ -985,6 +966,54 @@
                         <a href="{{ route('principal.academics') }}" class="nav-link {{ Route::is('principal.academics') ? 'active' : '' }}" data-title="Academic Oversight & Results Gate">
                             <i class="icon-graduation2"></i>
                             <span>Academic Oversight</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('principal.exams.index') }}" class="nav-link {{ Route::is('principal.exams*') || Route::is('exams*') ? 'active' : '' }}" data-title="Term Examinations Setup">
+                            <i class="icon-file-text"></i>
+                            <span>Term Examinations</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('subjects.index') }}" class="nav-link {{ Route::is('subjects.*') ? 'active' : '' }}" data-title="Subjects &amp; Faculty Map">
+                            <i class="icon-books"></i>
+                            <span>Subjects &amp; Mapping</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('grades.index') }}" class="nav-link {{ Route::is('grades.*') ? 'active' : '' }}" data-title="Grading Scale">
+                            <i class="icon-stats-bars"></i>
+                            <span>Grading Scale</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('tt.index') }}" class="nav-link {{ Route::is('tt.*') || Route::is('ttr.*') ? 'active' : '' }}" data-title="Class Timetables">
+                            <i class="icon-calendar52"></i>
+                            <span>Class Timetables</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('marks.tabulation') }}" class="nav-link {{ Route::is('marks.*') ? 'active' : '' }}" data-title="Exam Marks &amp; Tabulation">
+                            <i class="icon-table2"></i>
+                            <span>Marks &amp; Tabulation</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('pins.index') }}" class="nav-link {{ Route::is('pins.*') ? 'active' : '' }}" data-title="Result Access Pins">
+                            <i class="icon-key"></i>
+                            <span>Result Access Pins</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('dorms.index') }}" class="nav-link {{ Route::is('dorms.*') ? 'active' : '' }}" data-title="Hostels &amp; Dormitories">
+                            <i class="icon-home2"></i>
+                            <span>Hostels &amp; Dormitories</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('notices.index') }}" class="nav-link {{ Route::is('notices.*') ? 'active' : '' }}" data-title="Official Noticeboard">
+                            <i class="icon-newspaper"></i>
+                            <span>Noticeboard &amp; Calendar</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -1024,6 +1053,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="{{ route('students.transferred') }}" class="nav-link {{ Route::is('students.transferred*') ? 'active' : '' }}" data-title="Departed & Transferred Scholars">
+                            <i class="icon-user-cancel"></i>
+                            <span>Departed Scholars</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="{{ route('my_account') }}" class="nav-link {{ Route::is('my_account') ? 'active' : '' }}" data-title="Executive Security">
                             <i class="icon-user-lock"></i>
                             <span>Executive Security</span>
@@ -1047,7 +1082,7 @@
             <div class="parent-sidebar-brand position-relative px-3 py-3" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
                 <div class="d-flex align-items-center parent-sidebar-brand-content" style="width: 100%; min-width: 0;">
                     <div class="parent-brand-logo-wrap mr-2 d-flex align-items-center justify-content-center" data-title="Library & Media Desk" style="width: 44px; height: 44px; min-width: 44px; cursor: pointer;">
-                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain;">
+                        <img src="{{ Qs::getSchoolLogoUrl() }}" alt="School Logo" width="42" height="42" style="width: 42px; height: 42px; object-fit: contain; image-rendering: -webkit-optimize-contrast;" onerror="this.onerror=null;this.src='{{ asset('assets/images/lumora-badge-square-light.png') }}';">
                     </div>
                     <div class="parent-sidebar-brand-text pr-2">
                         <div class="font-weight-bold text-white" style="font-size: 13.5px; letter-spacing: -0.2px; line-height: 1.25;">
@@ -1082,6 +1117,12 @@
                         <a href="{{ route('librarian.circulation') }}" class="nav-link {{ Route::is('librarian.circulation*') ? 'active' : '' }}" data-title="Circulation Desk">
                             <i class="icon-loop3"></i>
                             <span>Circulation Desk</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('notices.index') }}" class="nav-link {{ Route::is('notices.*') ? 'active' : '' }}" data-title="Noticeboard &amp; Calendar">
+                            <i class="icon-calendar52"></i>
+                            <span>Noticeboard &amp; Calendar</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -1134,6 +1175,10 @@
                         <i class="icon-office mr-1 text-warning"></i>
                         {{ \App\Services\TenantContext::getSchool()->name ?? 'Lumora Platform' }}
                     </div>
+            <div class="parent-sidebar-brand position-relative px-3 py-3" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+                <div class="parent-sidebar-brand-text">
+                    <div class="font-weight-bold text-white" style="font-size: 13.5px;">{{ \App\Services\TenantContext::getSchool()->name ?? 'Lumora' }}</div>
+                    <div style="font-size: 10.5px; color: #D5AF62;">{{ ucwords(str_replace('_', ' ', Auth::user()->user_type)) }}</div>
                 </div>
             </div>
 
@@ -1152,10 +1197,15 @@
                 </li>
 
                 @if(Qs::userIsTeamAccount())
+            <div class="parent-sidebar-nav-wrapper mt-2">
+                <ul class="nav nav-sidebar parent-portal-nav" data-nav-type="accordion">
                     <li class="nav-item">
                         <a href="{{ route('accountant.dashboard') }}" class="nav-link {{ Route::is('accountant.dashboard') ? 'active' : '' }}">
                             <i class="icon-cash3"></i>
                             <span>Accountant Desk</span>
+                        <a href="{{ route('dashboard') }}" class="nav-link {{ Route::is('dashboard') || Route::is('home') ? 'active' : '' }}">
+                            <i class="icon-home4"></i>
+                            <span>Dashboard</span>
                         </a>
                     </li>
                 @endif
@@ -1167,6 +1217,9 @@
                         <a href="{{ route('my_children') }}" class="nav-link {{ Route::is('my_children') ? 'active' : '' }}">
                             <i class="icon-users4"></i>
                             <span>My Children</span>
+                        <a href="{{ route('notices.index') }}" class="nav-link {{ Route::is('notices.*') ? 'active' : '' }}">
+                            <i class="icon-megaphone"></i>
+                            <span>Noticeboard &amp; Calendar</span>
                         </a>
                     </li>
                 @endif
@@ -1175,7 +1228,7 @@
                 @if(Qs::userIsTeamSAT())
                     <li class="nav-item-header">People & Admissions</li>
 
-                    <li class="nav-item nav-item-submenu {{ in_array(Route::currentRouteName(), ['students.create', 'students.import.index', 'students.list', 'students.edit', 'students.show', 'students.promotion', 'students.promotion_manage', 'students.graduated']) ? 'nav-item-expanded nav-item-open' : '' }}">
+                    <li class="nav-item nav-item-submenu {{ in_array(Route::currentRouteName(), ['students.create', 'students.import.index', 'students.list', 'students.edit', 'students.show', 'students.promotion', 'students.promotion_manage', 'students.graduated', 'students.transferred']) ? 'nav-item-expanded nav-item-open' : '' }}">
                         <a href="#" class="nav-link">
                             <i class="icon-users"></i>
                             <span>Students</span>
@@ -1217,6 +1270,11 @@
                                 <li class="nav-item">
                                     <a href="{{ route('students.graduated') }}" class="nav-link {{ Route::is('students.graduated') ? 'active' : '' }}">
                                         Graduated Students
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ route('students.transferred') }}" class="nav-link {{ Route::is('students.transferred') ? 'active' : '' }}">
+                                        Departed &amp; Transferred
                                     </a>
                                 </li>
                             @endif
@@ -1268,6 +1326,9 @@
                         <a href="{{ route('tt.index') }}" class="nav-link {{ in_array(Route::currentRouteName(), ['tt.index', 'ttr.edit', 'ttr.show', 'ttr.manage']) ? 'active' : '' }}">
                             <i class="icon-calendar52"></i>
                             <span>Timetables & Routines</span>
+                        <a href="{{ route('my_account') }}" class="nav-link {{ Route::is('my_account') ? 'active' : '' }}">
+                            <i class="icon-user-lock"></i>
+                            <span>Security &amp; Password</span>
                         </a>
                     </li>
 
@@ -1411,6 +1472,8 @@
                     </a>
             </ul>
         </div>
+                </ul>
+            </div>
         @endif
     </div>
 </div>

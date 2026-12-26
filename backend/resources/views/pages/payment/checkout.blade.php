@@ -19,7 +19,7 @@
     background: #ffffff;
 }
 .checkout-header {
-    background: linear-gradient(135deg, var(--lumora-navy) 0%, #1e3656 100%);
+    background: var(--lumora-navy);
     color: #ffffff;
     padding: 30px;
     border-bottom: 4px solid var(--lumora-gold);
@@ -129,26 +129,40 @@
                     </div>
                 </div>
 
-                {{-- Checkout Form with Secure Server-Side Callback Simulation --}}
+                {{-- Checkout Form: Official Razorpay Checkout JS when live/real keys are configured --}}
                 <form action="{{ route('gateway.callback') }}" method="POST" id="checkoutForm">
                     @csrf
-                    <input type="hidden" name="order_id" value="{{ $order->order_id }}">
-                    <input type="hidden" name="gateway" id="selectedGateway" value="razorpay">
-                    <input type="hidden" name="payment_id" id="paymentIdField" value="pay_{{ time() }}_{{ mt_rand(100000, 999999) }}">
-                    <input type="hidden" name="signature" id="signatureField" value="sig_{{ hash('sha256', $order->order_id . '|mock') }}">
+                    <input type="hidden" name="order_id" id="orderIdField" value="{{ $order->order_id }}">
+                    <input type="hidden" name="gateway" id="selectedGateway" value="{{ $gateway ?? 'razorpay' }}">
+                    <input type="hidden" name="payment_id" id="paymentIdField" value="">
+                    <input type="hidden" name="signature" id="signatureField" value="">
 
                     <div class="p-3 bg-light rounded mb-4 text-center font-size-xs text-muted">
                         <i class="icon-shield-check text-success mr-1"></i>
-                        Server-Side Webhook & Signature Verification Active &bull; 256-Bit SSL Encrypted &bull; Instant WhatsApp Delivery
+                        @if(!empty($isRealRazorpay))
+                            Official Razorpay Route Encrypted Checkout &bull; 99% Direct School Bank Settlement &bull; Instant Receipt
+                        @else
+                            Sandbox Verification Mode Active &bull; Configure Master Razorpay Keys to Launch Live Checkout
+                        @endif
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center">
                         <a href="javascript:history.back()" class="btn btn-outline-secondary font-weight-semibold">
                             &larr; Cancel
                         </a>
-                        <button type="submit" class="btn btn-lg font-weight-bold text-white px-4" style="background-color: var(--lumora-burgundy); border-radius: 8px;">
-                            <i class="icon-lock2 mr-2"></i> Pay ₹{{ number_format($amount, 2) }}
-                        </button>
+                        @if(!empty($isRealRazorpay))
+                            <button type="button" id="razorpayPayBtn" onclick="launchRazorpayCheckout()" class="btn btn-lg font-weight-bold text-white px-4" style="background-color: var(--lumora-burgundy); border-radius: 8px;">
+                                <i class="icon-lock2 mr-2"></i> Pay ₹{{ number_format($amount, 2) }} Securely
+                            </button>
+                        @elseif(!empty($allowSimulatedFallback))
+                            <button type="button" onclick="submitSandboxCheckout()" class="btn btn-lg font-weight-bold text-white px-4" style="background-color: var(--lumora-burgundy); border-radius: 8px;">
+                                <i class="icon-lock2 mr-2"></i> Complete Sandbox Payment ₹{{ number_format($amount, 2) }}
+                            </button>
+                        @else
+                            <div class="alert alert-danger mb-0 py-2 px-3 font-size-xs">
+                                Online checkout is temporarily unavailable: Master payment gateway keys are not configured.
+                            </div>
+                        @endif
                     </div>
                 </form>
             </div>
@@ -156,12 +170,15 @@
     </div>
 </div>
 
+@if(!empty($isRealRazorpay))
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+@endif
 <script>
 function selectGateway(gw) {
     document.getElementById('selectedGateway').value = gw;
     document.getElementById('opt-razorpay').classList.remove('selected');
     document.getElementById('opt-cashfree').classList.remove('selected');
-    
+
     if (gw === 'razorpay') {
         document.getElementById('opt-razorpay').classList.add('selected');
         document.getElementById('gw_razorpay').checked = true;
@@ -169,6 +186,46 @@ function selectGateway(gw) {
         document.getElementById('opt-cashfree').classList.add('selected');
         document.getElementById('gw_cashfree').checked = true;
     }
+}
+
+function launchRazorpayCheckout() {
+    if (typeof Razorpay === 'undefined') {
+        alert('Razorpay Checkout SDK could not load. Please check your internet connection and retry.');
+        return;
+    }
+    var options = {
+        key: @json($masterKeyId ?? ''),
+        amount: {{ (int) round((float) $amount * 100) }},
+        currency: @json($order->currency ?? 'INR'),
+        name: @json($pr->student->school->name ?? Qs::getSetting('system_name')),
+        description: @json($pr->payment->title ?? 'Institutional Fee Payment'),
+        order_id: @json($order->order_id),
+        prefill: {
+            name: @json($pr->student->name ?? Auth::user()?->name ?? ''),
+            email: @json(Auth::user()?->email ?? $pr->student->email ?? ''),
+            contact: @json(Auth::user()?->phone ?? $pr->student->phone ?? '')
+        },
+        theme: { color: '#762E42' },
+        handler: function (response) {
+            document.getElementById('orderIdField').value = response.razorpay_order_id || @json($order->order_id);
+            document.getElementById('paymentIdField').value = response.razorpay_payment_id;
+            document.getElementById('signatureField').value = response.razorpay_signature;
+            document.getElementById('selectedGateway').value = 'razorpay';
+            document.getElementById('checkoutForm').submit();
+        }
+    };
+    var rzp = new Razorpay(options);
+    rzp.on('payment.failed', function (response) {
+        alert('Payment failed: ' + (response.error && response.error.description ? response.error.description : 'Transaction declined.'));
+    });
+    rzp.open();
+}
+
+function submitSandboxCheckout() {
+    document.getElementById('selectedGateway').value = 'mock';
+    document.getElementById('paymentIdField').value = 'pay_sandbox_' + Date.now();
+    document.getElementById('signatureField').value = 'mock_valid_signature';
+    document.getElementById('checkoutForm').submit();
 }
 </script>
 

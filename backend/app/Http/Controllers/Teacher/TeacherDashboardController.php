@@ -2,50 +2,67 @@
 
 namespace App\Http\Controllers\Teacher;
 
-use App\Http\Controllers\Controller;
+use App\Helpers\Mk;
 use App\Helpers\Qs;
-use App\Models\MyClass;
-use App\Models\Section;
-use App\Models\Subject;
-use App\Models\StudentRecord;
-use App\Models\Notice;
+use App\Http\Controllers\Controller;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
-use App\Models\ParentTeacherMessage;
 use App\Models\AttendanceExcuse;
+use App\Models\Exam;
 use App\Models\HomeroomThought;
+use App\Models\Mark;
+use App\Models\ParentTeacherMessage;
+use App\Models\PtmSlot;
+use App\Models\StaffLeaveRequest;
+use App\Models\StudentDailyAttendance;
+use App\Models\StudentRecord;
+use App\Models\Subject;
+use App\Models\SyllabusTracker;
+use App\Models\TeacherAttendance;
+use App\Models\TeacherLessonPlan;
+use App\Models\TermResultRelease;
+use App\Models\TimeTable;
+use App\Models\TimetableSubstitution;
+use App\Models\Notice;
 use App\Services\AcademicCollaborationService;
-use App\User;
+use App\Services\PrincipalCollaborationService;
+use App\Services\PtmAndMessagingService;
+use App\Services\TeacherWorkspaceService;
 use App\Services\TenantContext;
+use App\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use PDF;
 
 class TeacherDashboardController extends Controller
 {
-    public function __construct()
+    public function __construct(protected ?TeacherWorkspaceService $workspaceService = null)
     {
         $this->middleware(['auth', 'teacher']);
+        $this->workspaceService = $this->workspaceService ?: app(TeacherWorkspaceService::class);
+    }
+
+    protected function workspace(): TeacherWorkspaceService
+    {
+        return $this->workspaceService ??= app(TeacherWorkspaceService::class);
     }
 
     /**
-     * Get or initialize default teacher profile data
+     * Get or initialize active teacher profile data
      */
     protected function getTeacherData()
     {
-        $user = Auth::user();
-        $school = TenantContext::getSchool() ?: [
-            'name' => \App\Helpers\Qs::getSetting('system_name') ?: 'Lumora Demonstration Academy',
-            'address' => 'Knowledge Boulevard, New Delhi, India',
-            'phone' => '+91 98765 43210',
-            'email' => 'contact@lumoracluster.com',
-            'code' => 'LUM-001',
-        ];
+        return $this->workspace()->getTeacherContext(Auth::user());
+    }
 
-        // Default active class
-        $activeClass = 'Grade 5-B';
-        $activeSubject = 'General Science & English';
-
-        return [$user, $school, $activeClass, $activeSubject];
+    protected function currentSchoolId(?User $user = null): ?int
+    {
+        $schoolId = TenantContext::getSchoolId() ?: ($user ?? Auth::user())?->school_id;
+        return $schoolId ? (int) $schoolId : null;
     }
 
     /**
@@ -55,118 +72,103 @@ class TeacherDashboardController extends Controller
     {
         [$user, $school, $activeClass, $activeSubject] = $this->getTeacherData();
 
-        // 1. Today's Schedule (matching the image)
-        $todaySchedule = [
-            [
-                'time' => '8:30 AM',
-                'class' => 'Grade 5-B',
-                'subject' => 'English Language',
-                'status' => 'Completed',
-                'badge' => 'completed',
-                'room' => 'Room 102 • Humanities Block',
-            ],
-            [
-                'time' => '10:00 AM',
-                'class' => 'Grade 5-B',
-                'subject' => 'General Science & Practical Lab',
-                'status' => 'Ongoing/Active',
-                'badge' => 'ongoing',
-                'room' => 'Lab B • Science Wing',
-            ],
-            [
-                'time' => '1:00 PM',
-                'class' => 'Grade 4-A',
-                'subject' => 'Science & Discovery',
-                'status' => 'Upcoming',
-                'badge' => 'upcoming',
-                'room' => 'Lab A • Technology Complex',
-            ],
-            [
-                'time' => '2:30 PM',
-                'class' => 'Grade 5-B',
-                'subject' => 'Tutorial Clinic & Reading',
-                'status' => 'Upcoming',
-                'badge' => 'upcoming',
-                'room' => 'Room 102 • Mrs. Davis Desk',
-            ],
-        ];
+        $schoolId = $this->currentSchoolId($user);
 
-        // 2. Classroom Attendance Today (matching image: 94%, 24 Present, 1 Absent, 1 Excused)
+        // 1. Live Pending & Classroom Metrics from DB (single aggregate query)
+        $attStats = StudentDailyAttendance::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->whereDate('attendance_date', today())
+            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) as present, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) as absent, SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) as excused")
+            ->toBase()
+            ->first();
+        $attTotal = (int) ($attStats->total ?? 0);
+        $attPresent = (int) ($attStats->present ?? 0);
+        $attAbsent = (int) ($attStats->absent ?? 0);
+        $attExcused = (int) ($attStats->excused ?? 0);
+        $attRate = $attTotal > 0 ? (int) round(($attPresent / $attTotal) * 100) : 0;
+
         $attendanceToday = session('teacher_attendance_today', [
-            'class' => 'Grade 5-B',
-            'rate' => 94,
-            'present' => 24,
-            'absent' => 1,
-            'excused' => 1,
-            'total' => 26,
-            'date' => date('l, F j, Y'),
+            'class'   => $activeClass,
+            'rate'    => $attRate,
+            'present' => $attPresent,
+            'absent'  => $attAbsent,
+            'excused' => $attExcused,
+            'total'   => $attTotal,
+            'date'    => date('l, F j, Y'),
         ]);
 
-        // 3. Pending Tasks & Grading (matching image action required)
-        $studentSubmissions = session('student_assignment_submissions', []);
-        $submittedCount = 18 + count($studentSubmissions);
+        $submittedCount = AssignmentSubmission::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('status', 'submitted')
+            ->count();
+        $pendingExcuses = AttendanceExcuse::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('status', 'pending')
+            ->count();
+        $plannedUnits = TeacherLessonPlan::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('teacher_id', $user?->id ?: 0)
+            ->where('status', '!=', 'Completed')
+            ->count();
+
+        $todaySchedule = [];
+        $teacherSubjects = Subject::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('teacher_id', $user?->id ?: 0)
+            ->with('my_class')
+            ->take(4)
+            ->get();
+        foreach ($teacherSubjects as $idx => $subj) {
+            $todaySchedule[] = [
+                'time'    => ['9:00 AM', '10:30 AM', '12:00 PM', '2:00 PM'][$idx % 4],
+                'class'   => $subj->my_class?->name ?: $activeClass,
+                'subject' => $subj->name,
+                'status'  => 'Scheduled',
+                'badge'   => 'upcoming',
+                'room'    => 'Classroom',
+            ];
+        }
 
         $pendingTasks = [
             [
-                'id' => 1,
-                'title' => 'Grade Science Lab 3',
-                'meta' => $submittedCount . '/25 submitted',
-                'subtext' => 'Lab report submissions awaiting evaluation & scoring',
+                'id'           => 1,
+                'title'        => 'Pending Assignment Submissions',
+                'meta'         => $submittedCount . ' awaiting review',
+                'subtext'      => 'Student submissions queued for grading and feedback',
                 'action_label' => 'Grade Now',
                 'action_route' => route('teacher.assignments'),
-                'highlight' => true,
+                'highlight'    => $submittedCount > 0,
             ],
             [
-                'id' => 2,
-                'title' => "Review Leo Jenkins' Excuse Note",
-                'meta' => 'Submitted today by Sarah Jenkins',
-                'subtext' => 'Medical dental procedure absence authorization request',
-                'action_label' => 'Review Note',
+                'id'           => 2,
+                'title'        => 'Attendance Excuse Notes',
+                'meta'         => $pendingExcuses . ' pending approval',
+                'subtext'      => 'Guardian leave and absence authorization requests',
+                'action_label' => 'Review Notes',
                 'action_route' => route('teacher.attendance'),
-                'highlight' => false,
+                'highlight'    => $pendingExcuses > 0,
             ],
             [
-                'id' => 3,
-                'title' => 'Prepare English Lesson Plan',
-                'meta' => 'Upcoming Unit 4 Syllabus',
-                'subtext' => 'Creative writing and persuasive speech structure',
+                'id'           => 3,
+                'title'        => 'Curriculum Lesson Planner',
+                'meta'         => $plannedUnits . ' active unit(s)',
+                'subtext'      => 'Upcoming syllabus pacing and teaching plans',
                 'action_label' => 'Open Planner',
                 'action_route' => route('teacher.planner'),
-                'highlight' => false,
+                'highlight'    => false,
             ],
         ];
 
-        // 4. Quick Gradebook Overview (matching image)
-        $quickGradebook = [
-            [
-                'assignment' => 'Math Quiz 4',
-                'average' => 'B+',
-                'average_score' => '84%',
-                'action' => 'Class ranking',
-                'btn_class' => 'btn-outline-dark',
-            ],
-            [
-                'assignment' => 'Science Lab 3',
-                'average' => 'Ongoing',
-                'average_score' => $submittedCount . ' Turned In',
-                'action' => 'Quick-grade',
-                'btn_class' => 'btn-navy-teacher',
-            ],
-            [
-                'assignment' => 'English Essay',
-                'average' => 'A-',
-                'average_score' => '89%',
-                'action' => 'Quick-grade',
-                'btn_class' => 'btn-navy-teacher',
-            ],
-            [
-                'assignment' => 'Social Studies Project',
-                'average' => 'A',
-                'average_score' => '92%',
-                'action' => 'Class ranking',
-                'btn_class' => 'btn-outline-dark',
-            ],
-        ];
+        $quickGradebook = [];
+        $recentAssignments = Assignment::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('teacher_id', $user?->id ?: 0)
+            ->latest('id')
+            ->take(4)
+            ->get();
+        foreach ($recentAssignments as $ra) {
+            $quickGradebook[] = [
+                'assignment'    => $ra->title,
+                'average'       => $ra->subject_name ?: $activeSubject,
+                'average_score' => ($ra->points ?: 100) . ' Max',
+                'action'        => 'Review',
+                'btn_class'     => 'btn-navy-teacher',
+            ];
+        }
 
         // 5. Parent-Teacher Messages (matching image)
         $parentMessages = $this->getCombinedMessages();
@@ -179,16 +181,16 @@ class TeacherDashboardController extends Controller
             ->get();
 
         $isClassTeacher = Qs::teacherIsClassTeacher();
-        $classTeacherClass = Qs::getTeacherHomeroomClass() ?? 'Grade 5-B';
+        $classTeacherClass = Qs::getTeacherHomeroomClass();
 
         // Cross-wiring: Timetable Cover Duty assigned by Principal today
-        $assignedSubstitutions = \App\Models\TimetableSubstitution::with(['absentTeacher', 'myClass', 'subject'])
+        $assignedSubstitutions = TimetableSubstitution::with(['absentTeacher', 'myClass', 'subject'])
             ->where('substitute_teacher_id', $user->id)
             ->whereDate('substitution_date', today())
             ->get();
 
         // Cross-wiring: Teacher's daily roll call status recorded by Principal
-        $facultyAttendanceToday = \App\Models\TeacherAttendance::where('teacher_id', $user->id)
+        $facultyAttendanceToday = TeacherAttendance::where('teacher_id', $user->id)
             ->whereDate('attendance_date', today())
             ->first();
 
@@ -216,47 +218,38 @@ class TeacherDashboardController extends Controller
      */
     protected function getCombinedMessages()
     {
-        AcademicCollaborationService::ensureBaselineMessages();
         $messages = [];
-
-        $parentProfiles = [
-            0 => ['name' => 'Sarah Jenkins', 'relation' => "Leo's Mother • Grade 5-B", 'avatar' => asset('assets/images/parent-sarah.jpg')],
-            1 => ['name' => 'Dr. David Kaba', 'relation' => "Rohan's Father • Grade 5-B", 'avatar' => asset('assets/images/student-leo.jpg')],
-            2 => ['name' => 'Elena Rostova', 'relation' => "Marcus's Mother • Grade 5-B", 'avatar' => asset('assets/images/student-emma.jpg')],
-            3 => ['name' => 'Michael Chang', 'relation' => "Chloe's Father • Grade 5-B", 'avatar' => asset('assets/images/teacher-davis.jpg')],
-            4 => ['name' => 'Amina Bello', 'relation' => "Tariq's Mother • Grade 5-B", 'avatar' => asset('assets/images/parent-sarah.jpg')],
-        ];
+        $schoolId = $this->currentSchoolId();
 
         try {
-            $dbMsgs = ParentTeacherMessage::with(['parent', 'student'])->orderBy('id', 'desc')->get();
-            foreach ($dbMsgs as $idx => $dm) {
-                $prof = $parentProfiles[$idx % count($parentProfiles)];
-
-                $rawName = $dm->parent ? $dm->parent->name : null;
-                $parentName = (!empty($rawName) && !in_array($rawName, ['Parent Kaba', 'Parent', 'Parent 1', 'Parent 2', 'Parent 3', 'Guardian']))
-                    ? $rawName 
-                    : $prof['name'];
-
-                $timeFormatted = $dm->created_at 
+            $dbMsgs = ParentTeacherMessage::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+                ->with(['parent', 'student'])
+                ->orderBy('id', 'desc')
+                ->take(30)
+                ->get();
+            foreach ($dbMsgs as $dm) {
+                $parentName = $dm->parent?->name ?: 'Parent / Guardian';
+                $studentName = $dm->student?->name ?: 'Student';
+                $timeFormatted = $dm->created_at
                     ? ($dm->created_at->isToday() ? $dm->created_at->format('g:i A') : $dm->created_at->format('M d'))
-                    : '11:31 PM';
+                    : '';
 
                 $messages[] = [
-                    'id' => (string) $dm->id,
+                    'id'          => (string) $dm->id,
                     'parent_name' => $parentName,
-                    'relation' => $prof['relation'],
-                    'avatar' => $prof['avatar'],
-                    'subject' => $dm->subject,
-                    'snippet' => $dm->message,
-                    'body' => $dm->message,
-                    'reply' => $dm->reply,
-                    'time' => $timeFormatted,
-                    'status' => $dm->status === 'replied' ? 'Answered' : 'Pending Reply',
-                    'unread' => $dm->status !== 'replied',
+                    'relation'    => "Guardian of {$studentName}",
+                    'avatar'      => $dm->parent?->photo ?: asset('global_assets/images/placeholders/placeholder.jpg'),
+                    'subject'     => $dm->subject,
+                    'snippet'     => $dm->message,
+                    'body'        => $dm->message,
+                    'reply'       => $dm->reply,
+                    'time'        => $timeFormatted,
+                    'status'      => $dm->status === 'replied' ? 'Answered' : 'Pending Reply',
+                    'unread'      => $dm->status !== 'replied',
                 ];
             }
         } catch (\Exception $e) {
-            // fallback
+            // keep empty list on fallback
         }
 
         return $messages;
@@ -267,199 +260,7 @@ class TeacherDashboardController extends Controller
      */
     public function getClassPerformanceData()
     {
-        $subjects = [
-            ['name' => 'Mathematics', 'code' => 'MTH', 'teacher' => 'Mr. Alan Turing', 'max_ca1' => 20, 'max_ca2' => 20, 'max_exam' => 60],
-            ['name' => 'English Language', 'code' => 'ENG', 'teacher' => 'Mrs. Sarah Davis', 'max_ca1' => 20, 'max_ca2' => 20, 'max_exam' => 60],
-            ['name' => 'General Science', 'code' => 'SCI', 'teacher' => 'Mrs. Sarah Davis', 'max_ca1' => 20, 'max_ca2' => 20, 'max_exam' => 60],
-            ['name' => 'Social Studies', 'code' => 'SST', 'teacher' => 'Mr. Marcus Garvey', 'max_ca1' => 20, 'max_ca2' => 20, 'max_exam' => 60],
-            ['name' => 'ICT & Computing', 'code' => 'ICT', 'teacher' => 'Ms. Ada Lovelace', 'max_ca1' => 20, 'max_ca2' => 20, 'max_exam' => 60],
-            ['name' => 'French Language', 'code' => 'FRE', 'teacher' => 'Mme. Marie Curie', 'max_ca1' => 20, 'max_ca2' => 20, 'max_exam' => 60],
-        ];
-
-        $students = [
-            [
-                'id' => 18,
-                'name' => 'Student Rohan',
-                'adm_no' => 'LUM-2018-001',
-                'gender' => 'Male',
-                'dob' => '2015-04-12',
-                'class' => 'Grade 5-B',
-                'avatar' => asset('assets/images/student-leo.jpg'),
-                'attendance_days' => '58 / 60 Days (96.7%)',
-                'conduct' => 'Exemplary',
-                'teacher_remarks' => 'An exceptional and disciplined scholar with tremendous leadership potential and academic rigor.',
-                'principal_remarks' => 'First Class Academic Honor. Highly commendable achievement across all disciplines.',
-                'subjects' => [
-                    'Mathematics' => ['ca1' => 18, 'ca2' => 19, 'exam' => 55, 'total' => 92, 'grade' => 'A+', 'remarks' => 'Strong analytical problem solving'],
-                    'English Language' => ['ca1' => 19, 'ca2' => 19, 'exam' => 56, 'total' => 94, 'grade' => 'A+', 'remarks' => 'Exceptional literary analysis & expression'],
-                    'General Science' => ['ca1' => 19, 'ca2' => 20, 'exam' => 57, 'total' => 96, 'grade' => 'A+', 'remarks' => 'Brilliant practical lab technique'],
-                    'Social Studies' => ['ca1' => 18, 'ca2' => 18, 'exam' => 53, 'total' => 89, 'grade' => 'A', 'remarks' => 'Deep grasp of governance & historical events'],
-                    'ICT & Computing' => ['ca1' => 19, 'ca2' => 19, 'exam' => 58, 'total' => 96, 'grade' => 'A+', 'remarks' => 'Advanced algorithmic and logical skills'],
-                    'French Language' => ['ca1' => 18, 'ca2' => 19, 'exam' => 59, 'total' => 96, 'grade' => 'A+', 'remarks' => 'Fluent pronunciation & comprehension'],
-                ],
-                'grand_total' => 563,
-                'max_total' => 600,
-                'average' => 93.8,
-                'gpa' => '3.96',
-                'overall_grade' => 'A+',
-                'standing' => 'Honors • 1st Decile',
-            ],
-            [
-                'id' => 19,
-                'name' => 'Emma Taylor',
-                'adm_no' => 'LUM-2018-002',
-                'gender' => 'Female',
-                'dob' => '2015-06-20',
-                'class' => 'Grade 5-B',
-                'avatar' => asset('assets/images/student-emma.jpg'),
-                'attendance_days' => '59 / 60 Days (98.3%)',
-                'conduct' => 'Outstanding',
-                'teacher_remarks' => 'Brilliant creative thinker; excels consistently in writing and collaborative laboratory inquiries.',
-                'principal_remarks' => 'Superb academic standard and model classroom citizenship.',
-                'subjects' => [
-                    'Mathematics' => ['ca1' => 19, 'ca2' => 19, 'exam' => 56, 'total' => 94, 'grade' => 'A+', 'remarks' => 'Exceptional conceptual accuracy'],
-                    'English Language' => ['ca1' => 19, 'ca2' => 20, 'exam' => 58, 'total' => 97, 'grade' => 'A+', 'remarks' => 'Masterful vocabulary and prose'],
-                    'General Science' => ['ca1' => 18, 'ca2' => 19, 'exam' => 55, 'total' => 92, 'grade' => 'A+', 'remarks' => 'Insightful scientific hypotheses'],
-                    'Social Studies' => ['ca1' => 19, 'ca2' => 18, 'exam' => 54, 'total' => 91, 'grade' => 'A+', 'remarks' => 'Insightful commentary on global issues'],
-                    'ICT & Computing' => ['ca1' => 18, 'ca2' => 18, 'exam' => 53, 'total' => 89, 'grade' => 'A', 'remarks' => 'Consistent precision in practical tasks'],
-                    'French Language' => ['ca1' => 19, 'ca2' => 19, 'exam' => 57, 'total' => 95, 'grade' => 'A+', 'remarks' => 'Outstanding bilingual proficiency'],
-                ],
-                'grand_total' => 558,
-                'max_total' => 600,
-                'average' => 93.0,
-                'gpa' => '3.92',
-                'overall_grade' => 'A+',
-                'standing' => 'Honors • 1st Decile',
-            ],
-            [
-                'id' => 21,
-                'name' => 'Sophia Bell',
-                'adm_no' => 'LUM-2018-004',
-                'gender' => 'Female',
-                'dob' => '2015-02-14',
-                'class' => 'Grade 5-B',
-                'avatar' => asset('global_assets/images/user.png'),
-                'attendance_days' => '58 / 60 Days (96.7%)',
-                'conduct' => 'Very Good',
-                'teacher_remarks' => 'Very thorough worker who produces neat, well-researched project assignments.',
-                'principal_remarks' => 'Good academic results. Keep up the high standard.',
-                'subjects' => [
-                    'Mathematics' => ['ca1' => 17, 'ca2' => 18, 'exam' => 51, 'total' => 86, 'grade' => 'A', 'remarks' => 'Consistent effort and solid problem solving'],
-                    'English Language' => ['ca1' => 18, 'ca2' => 19, 'exam' => 55, 'total' => 92, 'grade' => 'A+', 'remarks' => 'Clear syntax and thoughtful reading response'],
-                    'General Science' => ['ca1' => 17, 'ca2' => 18, 'exam' => 52, 'total' => 87, 'grade' => 'A', 'remarks' => 'Good laboratory notebook documentation'],
-                    'Social Studies' => ['ca1' => 18, 'ca2' => 18, 'exam' => 53, 'total' => 89, 'grade' => 'A', 'remarks' => 'Active participant in historical debates'],
-                    'ICT & Computing' => ['ca1' => 18, 'ca2' => 19, 'exam' => 54, 'total' => 91, 'grade' => 'A+', 'remarks' => 'Thorough grasp of spreadsheet modeling'],
-                    'French Language' => ['ca1' => 18, 'ca2' => 18, 'exam' => 55, 'total' => 91, 'grade' => 'A+', 'remarks' => 'Impressive grammatical accuracy'],
-                ],
-                'grand_total' => 536,
-                'max_total' => 600,
-                'average' => 89.3,
-                'gpa' => '3.84',
-                'overall_grade' => 'A',
-                'standing' => 'Distinction',
-            ],
-            [
-                'id' => 23,
-                'name' => 'Chloe Bennett',
-                'adm_no' => 'LUM-2018-006',
-                'gender' => 'Female',
-                'dob' => '2015-09-08',
-                'class' => 'Grade 5-B',
-                'avatar' => asset('global_assets/images/user.png'),
-                'attendance_days' => '57 / 60 Days (95.0%)',
-                'conduct' => 'Good',
-                'teacher_remarks' => 'Steady progress across all subjects with particular enthusiasm in STEM modules.',
-                'principal_remarks' => 'Very satisfactory progress shown throughout the term.',
-                'subjects' => [
-                    'Mathematics' => ['ca1' => 16, 'ca2' => 17, 'exam' => 50, 'total' => 83, 'grade' => 'A', 'remarks' => 'Good calculation speed'],
-                    'English Language' => ['ca1' => 17, 'ca2' => 18, 'exam' => 53, 'total' => 88, 'grade' => 'A', 'remarks' => 'Fluent speaking and expressive writing'],
-                    'General Science' => ['ca1' => 17, 'ca2' => 17, 'exam' => 51, 'total' => 85, 'grade' => 'A', 'remarks' => 'Good experimental engagement'],
-                    'Social Studies' => ['ca1' => 17, 'ca2' => 18, 'exam' => 52, 'total' => 87, 'grade' => 'A', 'remarks' => 'Sound understanding of civil rights units'],
-                    'ICT & Computing' => ['ca1' => 17, 'ca2' => 18, 'exam' => 52, 'total' => 87, 'grade' => 'A', 'remarks' => 'Competent presentation skills'],
-                    'French Language' => ['ca1' => 17, 'ca2' => 17, 'exam' => 54, 'total' => 88, 'grade' => 'A', 'remarks' => 'Good conversational vocabulary'],
-                ],
-                'grand_total' => 518,
-                'max_total' => 600,
-                'average' => 86.3,
-                'gpa' => '3.75',
-                'overall_grade' => 'A',
-                'standing' => 'Distinction',
-            ],
-            [
-                'id' => 22,
-                'name' => 'Lucas Miller',
-                'adm_no' => 'LUM-2018-005',
-                'gender' => 'Male',
-                'dob' => '2015-11-03',
-                'class' => 'Grade 5-B',
-                'avatar' => asset('global_assets/images/user.png'),
-                'attendance_days' => '54 / 60 Days (90.0%)',
-                'conduct' => 'Fair',
-                'teacher_remarks' => 'Capable student who can attain top decile scores with tighter attendance consistency.',
-                'principal_remarks' => 'Commendable results. Focus on punctuality and daily presence.',
-                'subjects' => [
-                    'Mathematics' => ['ca1' => 16, 'ca2' => 16, 'exam' => 48, 'total' => 80, 'grade' => 'A', 'remarks' => 'Solid algebra foundation'],
-                    'English Language' => ['ca1' => 16, 'ca2' => 17, 'exam' => 50, 'total' => 83, 'grade' => 'A', 'remarks' => 'Creative story structure'],
-                    'General Science' => ['ca1' => 16, 'ca2' => 16, 'exam' => 49, 'total' => 81, 'grade' => 'A', 'remarks' => 'Good lab curiosity'],
-                    'Social Studies' => ['ca1' => 15, 'ca2' => 16, 'exam' => 49, 'total' => 80, 'grade' => 'A', 'remarks' => 'Good map reading and geography skills'],
-                    'ICT & Computing' => ['ca1' => 17, 'ca2' => 17, 'exam' => 51, 'total' => 85, 'grade' => 'A', 'remarks' => 'Quick learner in digital media projects'],
-                    'French Language' => ['ca1' => 16, 'ca2' => 16, 'exam' => 51, 'total' => 83, 'grade' => 'A', 'remarks' => 'Good translation exercises'],
-                ],
-                'grand_total' => 492,
-                'max_total' => 600,
-                'average' => 82.0,
-                'gpa' => '3.52',
-                'overall_grade' => 'A-',
-                'standing' => 'Merit',
-            ],
-            [
-                'id' => 20,
-                'name' => 'David Vance',
-                'adm_no' => 'LUM-2018-003',
-                'gender' => 'Male',
-                'dob' => '2015-07-28',
-                'class' => 'Grade 5-B',
-                'avatar' => asset('global_assets/images/user.png'),
-                'attendance_days' => '55 / 60 Days (91.7%)',
-                'conduct' => 'Good',
-                'teacher_remarks' => 'Shows keen curiosity during practical science demonstrations; encouraged to revise math formulas.',
-                'principal_remarks' => 'Satisfactory performance. Continue working diligently.',
-                'subjects' => [
-                    'Mathematics' => ['ca1' => 15, 'ca2' => 14, 'exam' => 45, 'total' => 74, 'grade' => 'B', 'remarks' => 'Needs extra drill on word problems'],
-                    'English Language' => ['ca1' => 16, 'ca2' => 16, 'exam' => 48, 'total' => 80, 'grade' => 'A', 'remarks' => 'Good reading pace and handwriting'],
-                    'General Science' => ['ca1' => 16, 'ca2' => 15, 'exam' => 45, 'total' => 76, 'grade' => 'B', 'remarks' => 'Good mechanical reasoning'],
-                    'Social Studies' => ['ca1' => 15, 'ca2' => 16, 'exam' => 47, 'total' => 78, 'grade' => 'B+', 'remarks' => 'Good historical curiosity'],
-                    'ICT & Computing' => ['ca1' => 16, 'ca2' => 17, 'exam' => 49, 'total' => 82, 'grade' => 'A', 'remarks' => 'Enthusiastic keyboarding & logic'],
-                    'French Language' => ['ca1' => 15, 'ca2' => 15, 'exam' => 48, 'total' => 78, 'grade' => 'B+', 'remarks' => 'Steady vocabulary acquisition'],
-                ],
-                'grand_total' => 468,
-                'max_total' => 600,
-                'average' => 78.0,
-                'gpa' => '3.38',
-                'overall_grade' => 'B+',
-                'standing' => 'Satisfactory',
-            ],
-        ];
-
-        // Assign rankings based on grand total
-        usort($students, function($a, $b) {
-            return $b['grand_total'] <=> $a['grand_total'];
-        });
-
-        foreach ($students as $index => &$st) {
-            $st['rank'] = $index + 1;
-        }
-        unset($st);
-
-        return [
-            'is_class_teacher' => true,
-            'class_teacher_class' => 'Grade 5-B',
-            'subjects' => $subjects,
-            'students' => $students,
-            'class_size' => count($students),
-            'term' => 'First Term 2026/2027',
-            'session' => '2026-2027',
-        ];
+        return $this->workspace()->getClassPerformanceData(Auth::user());
     }
 
     /**
@@ -469,197 +270,30 @@ class TeacherDashboardController extends Controller
     {
         [$user, $school, $activeClass, $activeSubject] = $this->getTeacherData();
 
-        // 1. All Daily Teaching Periods (with attendance status & direct mark action)
         $sessionAttendance = session('class_attendance_records', []);
+        $scheduleData = $this->workspace()->getTeachingScheduleAndCourses($user, $sessionAttendance);
 
-        $todayClasses = [
-            [
-                'id' => 'CLS-01',
-                'period' => 'Period 1',
-                'time' => '8:30 AM - 9:45 AM',
-                'class_name' => 'Grade 5-B',
-                'subject' => 'English Language & Literature',
-                'code' => 'ENG-5B',
-                'room' => 'Room 102 • Humanities Block',
-                'students_count' => 26,
-                'color' => '#2563EB',
-                'status' => 'Completed',
-                'teacher' => 'Mrs. Sarah Davis (You)',
-                'is_assigned_to_me' => true,
-                'attendance_status' => $sessionAttendance['CLS-01']['status'] ?? 'Marked',
-                'attendance_rate' => $sessionAttendance['CLS-01']['rate'] ?? 96,
-                'present_count' => $sessionAttendance['CLS-01']['present'] ?? 25,
-                'absent_count' => $sessionAttendance['CLS-01']['absent'] ?? 1,
-            ],
-            [
-                'id' => 'CLS-02',
-                'period' => 'Period 2',
-                'time' => '10:00 AM - 11:15 AM',
-                'class_name' => 'Grade 5-B',
-                'subject' => 'General Science & Practical Lab',
-                'code' => 'SCI-5B',
-                'room' => 'Lab B • Science Complex',
-                'students_count' => 26,
-                'color' => '#10B981',
-                'status' => 'Ongoing/Active',
-                'teacher' => 'Mrs. Sarah Davis (You)',
-                'is_assigned_to_me' => true,
-                'attendance_status' => $sessionAttendance['CLS-02']['status'] ?? 'Marked',
-                'attendance_rate' => $sessionAttendance['CLS-02']['rate'] ?? 92,
-                'present_count' => $sessionAttendance['CLS-02']['present'] ?? 24,
-                'absent_count' => $sessionAttendance['CLS-02']['absent'] ?? 2,
-            ],
-            [
-                'id' => 'CLS-03',
-                'period' => 'Period 3',
-                'time' => '1:00 PM - 2:15 PM',
-                'class_name' => 'Grade 4-A',
-                'subject' => 'Science & Discovery',
-                'code' => 'SCI-4A',
-                'room' => 'Lab A • Technology Complex',
-                'students_count' => 24,
-                'color' => '#7C3AED',
-                'status' => 'Upcoming',
-                'teacher' => 'Mrs. Sarah Davis (You)',
-                'is_assigned_to_me' => true,
-                'attendance_status' => $sessionAttendance['CLS-03']['status'] ?? 'Pending',
-                'attendance_rate' => $sessionAttendance['CLS-03']['rate'] ?? null,
-                'present_count' => $sessionAttendance['CLS-03']['present'] ?? null,
-                'absent_count' => $sessionAttendance['CLS-03']['absent'] ?? null,
-            ],
-            [
-                'id' => 'CLS-04',
-                'period' => 'Period 4',
-                'time' => '2:30 PM - 3:30 PM',
-                'class_name' => 'Grade 5-B',
-                'subject' => 'Tutorial Clinic & Reading Homeroom',
-                'code' => 'ADV-5B',
-                'room' => 'Room 102 • Mrs. Davis Desk',
-                'students_count' => 26,
-                'color' => '#D5AF62',
-                'status' => 'Upcoming',
-                'teacher' => 'Mrs. Sarah Davis (You)',
-                'is_assigned_to_me' => true,
-                'attendance_status' => $sessionAttendance['CLS-04']['status'] ?? 'Pending',
-                'attendance_rate' => $sessionAttendance['CLS-04']['rate'] ?? null,
-                'present_count' => $sessionAttendance['CLS-04']['present'] ?? null,
-                'absent_count' => $sessionAttendance['CLS-04']['absent'] ?? null,
-            ],
-            [
-                'id' => 'CLS-05',
-                'period' => 'Period 5',
-                'time' => '11:30 AM - 12:45 PM',
-                'class_name' => 'Grade 5-B',
-                'subject' => 'Mathematics & Problem Solving',
-                'code' => 'MTH-5B',
-                'room' => 'Room 102 • Mathematics Wing',
-                'students_count' => 26,
-                'color' => '#E11D48',
-                'status' => 'Completed',
-                'teacher' => 'Mr. Alan Turing (Subject Teacher)',
-                'is_assigned_to_me' => false,
-                'attendance_status' => 'Marked',
-                'attendance_rate' => 96,
-                'present_count' => 25,
-                'absent_count' => 1,
-            ],
-            [
-                'id' => 'CLS-06',
-                'period' => 'Period 6',
-                'time' => '3:30 PM - 4:30 PM',
-                'class_name' => 'Grade 5-B',
-                'subject' => 'Social Studies & Civics',
-                'code' => 'SST-5B',
-                'room' => 'Room 102 • Social Sciences',
-                'students_count' => 26,
-                'color' => '#0D9488',
-                'status' => 'Upcoming',
-                'teacher' => 'Mr. Marcus Garvey (Subject Teacher)',
-                'is_assigned_to_me' => false,
-                'attendance_status' => 'Pending',
-                'attendance_rate' => null,
-                'present_count' => null,
-                'absent_count' => null,
-            ],
-        ];
+        $todayClasses = $scheduleData['todayClasses'];
+        $classesList = $scheduleData['classesList'];
+        $classRosters = $scheduleData['rostersByClass'];
 
-        // 2. Taught Courses Overview
-        $classesList = [
-            [
-                'id' => 1,
-                'class_name' => 'Grade 5-B',
-                'subject' => 'General Science & Lab',
-                'code' => 'SCI-5B',
-                'students_count' => 26,
-                'schedule' => 'Mon, Wed, Fri • 10:00 AM - 11:15 AM',
-                'room' => 'Lab B • Science Complex',
-                'syllabus_covered' => 74,
-                'average_score' => '86%',
-                'color' => '#10B981',
-            ],
-            [
-                'id' => 2,
-                'class_name' => 'Grade 5-B',
-                'subject' => 'English Language & Literature',
-                'code' => 'ENG-5B',
-                'students_count' => 26,
-                'schedule' => 'Tue, Thu • 8:30 AM - 9:45 AM',
-                'room' => 'Room 102 • Humanities Block',
-                'syllabus_covered' => 82,
-                'average_score' => '88%',
-                'color' => '#2563EB',
-            ],
-            [
-                'id' => 3,
-                'class_name' => 'Grade 4-A',
-                'subject' => 'Science & Discovery',
-                'code' => 'SCI-4A',
-                'students_count' => 24,
-                'schedule' => 'Mon, Thu • 1:00 PM - 2:15 PM',
-                'room' => 'Lab A • Technology Complex',
-                'syllabus_covered' => 68,
-                'average_score' => '83%',
-                'color' => '#7C3AED',
-            ],
-            [
-                'id' => 4,
-                'class_name' => 'Grade 5-B',
-                'subject' => 'Homeroom & Pastoral Advisory',
-                'code' => 'ADV-5B',
-                'students_count' => 26,
-                'schedule' => 'Daily • 8:00 AM - 8:30 AM',
-                'room' => 'Room 102 • Main Desk',
-                'syllabus_covered' => 90,
-                'average_score' => '94% Attendance',
-                'color' => '#D5AF62',
-            ],
-        ];
-
-        // 3. Class Teacher Academic Performance Data (All Subjects Performance for Grade 5-B)
         $performanceData = $this->getClassPerformanceData();
         $classStudents = $performanceData['students'];
         $subjectsList = $performanceData['subjects'];
         $isClassTeacher = Qs::teacherIsClassTeacher();
-        $classTeacherClass = Qs::getTeacherHomeroomClass() ?? 'Grade 5-B';
+        $classTeacherClass = $performanceData['class_teacher_class'] ?? (Qs::getTeacherHomeroomClass() ?? 'Assigned Class');
 
-        // Sample rosters for Attendance modals
-        $grade5BRoster = [
-            ['id' => 18, 'name' => 'Student Rohan', 'adm_no' => 'LUM-2018-001', 'avatar' => asset('assets/images/student-leo.jpg')],
-            ['id' => 19, 'name' => 'Emma Taylor', 'adm_no' => 'LUM-2018-002', 'avatar' => asset('assets/images/student-emma.jpg')],
-            ['id' => 21, 'name' => 'Sophia Bell', 'adm_no' => 'LUM-2018-004', 'avatar' => asset('global_assets/images/user.png')],
-            ['id' => 23, 'name' => 'Chloe Bennett', 'adm_no' => 'LUM-2018-006', 'avatar' => asset('global_assets/images/user.png')],
-            ['id' => 22, 'name' => 'Lucas Miller', 'adm_no' => 'LUM-2018-005', 'avatar' => asset('global_assets/images/user.png')],
-            ['id' => 20, 'name' => 'David Vance', 'adm_no' => 'LUM-2018-003', 'avatar' => asset('global_assets/images/user.png')],
-        ];
+        $liveRoster = !empty($scheduleData['defaultRoster'])
+            ? $scheduleData['defaultRoster']
+            : collect($classStudents)->map(fn($st) => [
+                'id' => $st['user_id'] ?? $st['id'],
+                'name' => $st['name'],
+                'adm_no' => $st['adm_no'],
+                'avatar' => $st['avatar'],
+            ])->values()->all();
 
-        $grade4ARoster = [
-            ['id' => 41, 'name' => 'Alexander Reed', 'adm_no' => 'LUM-2019-011', 'avatar' => asset('global_assets/images/user.png')],
-            ['id' => 42, 'name' => 'Maya Patel', 'adm_no' => 'LUM-2019-012', 'avatar' => asset('global_assets/images/user.png')],
-            ['id' => 43, 'name' => 'Benjamin Cooper', 'adm_no' => 'LUM-2019-013', 'avatar' => asset('global_assets/images/user.png')],
-            ['id' => 44, 'name' => 'Isabella Rossi', 'adm_no' => 'LUM-2019-014', 'avatar' => asset('global_assets/images/user.png')],
-            ['id' => 45, 'name' => 'Ethan Walker', 'adm_no' => 'LUM-2019-015', 'avatar' => asset('global_assets/images/user.png')],
-            ['id' => 46, 'name' => 'Grace Kim', 'adm_no' => 'LUM-2019-016', 'avatar' => asset('global_assets/images/user.png')],
-        ];
+        $grade5BRoster = $liveRoster;
+        $grade4ARoster = $liveRoster;
 
         return view('pages.teacher.classes', compact(
             'user',
@@ -667,6 +301,7 @@ class TeacherDashboardController extends Controller
             'activeClass',
             'todayClasses',
             'classesList',
+            'classRosters',
             'classStudents',
             'subjectsList',
             'isClassTeacher',
@@ -681,58 +316,90 @@ class TeacherDashboardController extends Controller
      */
     public function markClassAttendance(Request $request)
     {
-        $classId = $request->input('class_id', 'CLS-01');
-        $className = $request->input('class_name', 'Grade 5-B');
-        $subject = $request->input('subject', 'English Language');
+        $user = Auth::user();
+        $schoolId = $this->currentSchoolId($user);
 
-        // Strictly enforce permission: Class Teacher cannot edit attendance for other teachers' classes/subjects
-        $assignedPeriodIds = ['CLS-01', 'CLS-02', 'CLS-03', 'CLS-04'];
-        if (!in_array($classId, $assignedPeriodIds)) {
-            return back()->with('flash_error', "Access Denied: As Class Teacher, you have complete visibility over student progress, but institutional policy strictly prohibits editing or overwriting attendance records for periods assigned to other subject teachers ({$subject}).");
+        $classId = (string) $request->input('class_id', '');
+        $className = (string) $request->input('class_name', 'Assigned Class');
+        $subject = (string) $request->input('subject', 'Subject Curriculum');
+
+        $sessionAttendance = session('class_attendance_records', []);
+        $scheduleData = $this->workspace()->getTeachingScheduleAndCourses($user, $sessionAttendance);
+        $assignedIds = collect($scheduleData['todayClasses'])
+            ->where('is_assigned_to_me', true)
+            ->pluck('id')
+            ->map(fn($id) => (string) $id)
+            ->all();
+
+        $isAuthorizedPeriod = in_array($classId, $assignedIds, true);
+        if (!$isAuthorizedPeriod && str_starts_with($classId, 'SUB-')) {
+            $subId = (int) substr($classId, 4);
+            $isAuthorizedPeriod = Subject::withoutGlobalScopes()
+                ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+                ->where('id', $subId)
+                ->where('teacher_id', $user?->id)
+                ->exists();
+        }
+        if (!$isAuthorizedPeriod && str_starts_with($classId, 'TT-')) {
+            $ttId = (int) substr($classId, 3);
+            $isAuthorizedPeriod = TimeTable::withoutGlobalScopes()
+                ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+                ->where('id', $ttId)
+                ->whereHas('subject', fn($q) => $q->where('teacher_id', $user?->id))
+                ->exists();
+        }
+
+        if (!$isAuthorizedPeriod) {
+            return back()->with('flash_error', "Access Denied: You can only record attendance for teaching periods and classes assigned to you ({$subject}).");
         }
 
         $statuses = $request->input('status', []);
+        if (!is_array($statuses)) {
+            $statuses = [];
+        }
 
         $presentCount = 0;
         $absentCount = 0;
         $totalCount = count($statuses);
 
         foreach ($statuses as $st) {
-            if ($st == 'present' || $st == 'late') {
+            if ($st === 'present' || $st === 'late') {
                 $presentCount++;
-            } elseif ($st == 'absent') {
+            } elseif ($st === 'absent') {
                 $absentCount++;
             }
         }
 
         $rate = $totalCount > 0 ? round(($presentCount / $totalCount) * 100) : 100;
         $today = date('Y-m-d');
-        $teacherId = Auth::id() ?: 1;
-        $schoolId = Auth::user()->school_id ?? 1;
+        $teacherId = $user?->id;
+        [$byUserId, $byId] = $this->indexStudentRecordsByKeys(array_keys($statuses), $schoolId);
 
         foreach ($statuses as $sid => $st) {
-            $statusVal = ($st == 'late') ? 'present' : $st;
-            try {
-                $sr = \App\Models\StudentRecord::where('user_id', $sid)->orWhere('id', $sid)->first();
-                \App\Models\StudentDailyAttendance::updateOrCreate(
-                    [
-                        'student_id' => $sid,
-                        'attendance_date' => $today,
-                    ],
-                    [
-                        'school_id' => $schoolId,
-                        'student_record_id' => $sr ? $sr->id : null,
-                        'status' => $statusVal,
-                        'time_in' => in_array($statusVal, ['present', 'late']) ? '08:00 AM' : null,
-                        'time_out' => in_array($statusVal, ['present', 'late']) ? '03:15 PM' : null,
-                        'marked_by' => $teacherId,
-                        'remarks' => $className . ' • ' . $subject . ' period attendance',
-                    ]
-                );
-            } catch (\Exception $e) {}
+            $statusVal = ($st === 'late') ? 'present' : (in_array($st, ['present', 'absent', 'excused'], true) ? $st : 'present');
+            $sr = $byUserId->get($sid) ?: $byId->get($sid);
+
+            if (!$sr) {
+                continue;
+            }
+
+            StudentDailyAttendance::updateOrCreate(
+                [
+                    'student_id' => $sr->user_id ?: $sid,
+                    'attendance_date' => $today,
+                ],
+                [
+                    'school_id' => $sr->school_id ?: $schoolId,
+                    'student_record_id' => $sr->id,
+                    'status' => $statusVal,
+                    'time_in' => $statusVal === 'present' ? '08:00 AM' : null,
+                    'time_out' => $statusVal === 'present' ? '03:15 PM' : null,
+                    'marked_by' => $teacherId,
+                    'remarks' => $className . ' • ' . $subject . ' period attendance',
+                ]
+            );
         }
 
-        $sessionAttendance = session('class_attendance_records', []);
         $sessionAttendance[$classId] = [
             'status' => 'Marked',
             'rate' => $rate,
@@ -752,31 +419,14 @@ class TeacherDashboardController extends Controller
      */
     public function bulkMarksheetsPdf()
     {
-        if (!Qs::teacherIsClassTeacher()) {
-            abort(403, 'Unauthorized. Consolidated bulk marksheets generation is exclusively restricted to designated Class Teachers.');
-        }
+        $data = $this->prepareBulkMarksheetsData();
 
-        [$user, $school, $activeClass, $activeSubject] = $this->getTeacherData();
-        $perf = $this->getClassPerformanceData();
-        $students = $perf['students'];
-        $subjectsList = $perf['subjects'];
-        $classTeacherClass = Qs::getTeacherHomeroomClass() ?? $perf['class_teacher_class'];
-        $term = $perf['term'];
-        $sessionYear = $perf['session'];
-
-        $pdf = \PDF::loadView('pages.teacher.bulk_marksheets_pdf', compact(
-            'user',
-            'school',
-            'activeClass',
-            'students',
-            'subjectsList',
-            'classTeacherClass',
-            'term',
-            'sessionYear'
-        ));
-
+        $pdf = PDF::loadView('pages.teacher.bulk_marksheets_pdf', $data);
         $pdf->setPaper('a4', 'portrait');
-        return $pdf->download("Consolidated_Class_Marksheets_{$classTeacherClass}.pdf");
+        $pdf->getDomPDF()->set_option('isFontSubsettingEnabled', true);
+        $pdf->getDomPDF()->set_option('dpi', 96);
+
+        return $pdf->download("Consolidated_Class_Marksheets_{$data['classTeacherClass']}.pdf");
     }
 
     /**
@@ -784,28 +434,28 @@ class TeacherDashboardController extends Controller
      */
     public function bulkMarksheetsPrint()
     {
+        return view('pages.teacher.bulk_marksheets_print', $this->prepareBulkMarksheetsData());
+    }
+
+    protected function prepareBulkMarksheetsData(): array
+    {
         if (!Qs::teacherIsClassTeacher()) {
             abort(403, 'Unauthorized. Consolidated bulk marksheets generation is exclusively restricted to designated Class Teachers.');
         }
 
-        [$user, $school, $activeClass, $activeSubject] = $this->getTeacherData();
+        [$user, $school, $activeClass] = $this->getTeacherData();
         $perf = $this->getClassPerformanceData();
-        $students = $perf['students'];
-        $subjectsList = $perf['subjects'];
-        $classTeacherClass = Qs::getTeacherHomeroomClass() ?? $perf['class_teacher_class'];
-        $term = $perf['term'];
-        $sessionYear = $perf['session'];
 
-        return view('pages.teacher.bulk_marksheets_print', compact(
-            'user',
-            'school',
-            'activeClass',
-            'students',
-            'subjectsList',
-            'classTeacherClass',
-            'term',
-            'sessionYear'
-        ));
+        return [
+            'user'              => $user,
+            'school'            => $school,
+            'activeClass'       => $activeClass,
+            'students'          => $perf['students'],
+            'subjectsList'      => $perf['subjects'],
+            'classTeacherClass' => Qs::getTeacherHomeroomClass() ?? $perf['class_teacher_class'],
+            'term'              => $perf['term'],
+            'sessionYear'       => $perf['session'],
+        ];
     }
 
     /**
@@ -814,108 +464,7 @@ class TeacherDashboardController extends Controller
     public function students()
     {
         [$user, $school, $activeClass, $activeSubject] = $this->getTeacherData();
-
-        $students = [
-            [
-                'id' => 18,
-                'name' => 'Student Rohan',
-                'adm_no' => 'LUM-2018-001',
-                'class' => 'Grade 5-B',
-                'avatar' => asset('assets/images/student-leo.jpg'),
-                'parent_name' => 'Sarah Jenkins',
-                'parent_phone' => '+1 (555) 382-9102',
-                'parent_email' => 'sarah.j@lumora.edu',
-                'attendance_rate' => 94,
-                'gpa' => '3.86 (Grade A)',
-                'academic_status' => 'Good Standing • Honor Roll',
-                'has_honor' => true,
-                'has_disciplinary' => false,
-                'badge' => 'success',
-            ],
-            [
-                'id' => 19,
-                'name' => 'Emma Taylor',
-                'adm_no' => 'LUM-2018-002',
-                'class' => 'Grade 5-B',
-                'avatar' => asset('assets/images/student-emma.jpg'),
-                'parent_name' => 'Robert Taylor',
-                'parent_phone' => '+1 (555) 441-2091',
-                'parent_email' => 'robert.taylor@lumora.edu',
-                'attendance_rate' => 98,
-                'gpa' => '3.92 (Grade A+)',
-                'academic_status' => 'Top Decile • Dean\'s List',
-                'has_honor' => false,
-                'has_disciplinary' => false,
-                'badge' => 'success',
-            ],
-            [
-                'id' => 20,
-                'name' => 'David Vance',
-                'adm_no' => 'LUM-2018-003',
-                'class' => 'Grade 5-B',
-                'avatar' => asset('global_assets/images/user.png'),
-                'parent_name' => 'Marcus Vance',
-                'parent_phone' => '+1 (555) 203-8841',
-                'parent_email' => 'marcus.v@lumora.edu',
-                'attendance_rate' => 91,
-                'gpa' => '3.45 (Grade B+)',
-                'academic_status' => 'Satisfactory Progress',
-                'has_honor' => false,
-                'has_disciplinary' => true,
-                'badge' => 'info',
-            ],
-            [
-                'id' => 21,
-                'name' => 'Sophia Bell',
-                'adm_no' => 'LUM-2018-004',
-                'class' => 'Grade 5-B',
-                'avatar' => asset('global_assets/images/user.png'),
-                'parent_name' => 'Helena Bell',
-                'parent_phone' => '+1 (555) 774-1290',
-                'parent_email' => 'helena.bell@lumora.edu',
-                'attendance_rate' => 96,
-                'gpa' => '3.80 (Grade A)',
-                'academic_status' => 'Good Standing • Honor Roll',
-                'has_honor' => false,
-                'has_disciplinary' => false,
-                'badge' => 'success',
-            ],
-        ];
-
-        // Enrich with real database StudentRecord data when available
-        try {
-            $dbRecords = StudentRecord::with(['user', 'my_class', 'section'])->get();
-            if ($dbRecords->isNotEmpty()) {
-                $honors = \App\Models\PrincipalHonor::get()->groupBy('student_id');
-                $discs = \App\Models\StudentDisciplinaryRecord::get()->groupBy('student_id');
-
-                $dbStudents = [];
-                foreach ($dbRecords as $sr) {
-                    $hasH = $honors->has($sr->user_id) || $honors->has($sr->id);
-                    $hasD = $discs->has($sr->id);
-
-                    $dbStudents[] = [
-                        'id' => $sr->id,
-                        'name' => $sr->user->name ?? 'Scholar',
-                        'adm_no' => $sr->adm_no,
-                        'class' => ($sr->my_class->name ?? 'Class') . ($sr->section ? ('-' . $sr->section->name) : ''),
-                        'avatar' => asset('assets/images/student-leo.jpg'),
-                        'parent_name' => 'Sarah Jenkins',
-                        'parent_phone' => '+1 (555) 382-9102',
-                        'parent_email' => 'sarah.j@lumora.edu',
-                        'attendance_rate' => 95,
-                        'gpa' => '3.85 (Grade A)',
-                        'academic_status' => $hasH ? 'Principal Golden Distinction' : ($hasD ? 'Conduct Notice Active' : 'Good Standing'),
-                        'has_honor' => $hasH,
-                        'has_disciplinary' => $hasD,
-                        'badge' => $hasH ? 'warning' : ($hasD ? 'danger' : 'success'),
-                    ];
-                }
-                if (!empty($dbStudents)) {
-                    $students = $dbStudents;
-                }
-            }
-        } catch (\Exception $e) {}
+        $students = $this->workspace()->getStudentRoster($user);
 
         return view('pages.teacher.students', compact('user', 'school', 'activeClass', 'students'));
     }
@@ -926,48 +475,50 @@ class TeacherDashboardController extends Controller
     public function attendance()
     {
         [$user, $school, $activeClass, $activeSubject] = $this->getTeacherData();
+        $schoolId = $this->currentSchoolId($user);
 
         $today = date('Y-m-d');
-        $todayRecords = \App\Models\StudentDailyAttendance::where('attendance_date', $today)->get()->keyBy('student_id');
+        $todayRecords = StudentDailyAttendance::withoutGlobalScopes()
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('attendance_date', $today)
+            ->get()
+            ->keyBy('student_id');
 
-        $students = \App\Models\StudentRecord::with(['user', 'my_class'])->take(15)->get();
+        $students = StudentRecord::withoutGlobalScopes()
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('grad', 0)
+            ->where(function ($q) {
+                $q->whereNull('student_status')->orWhereNotIn('student_status', ['transferred', 'withdrawn']);
+            })
+            ->with(['user', 'my_class'])
+            ->take(100)
+            ->get();
+
         $roster = [];
-        if ($students->isNotEmpty()) {
-            foreach ($students as $st) {
-                if (!$st->user) continue;
-                $uid = $st->user_id;
-                $dailyAtt = $todayRecords->get($uid);
-                $roster[] = [
-                    'id' => $uid,
-                    'name' => $st->user->name,
-                    'adm_no' => $st->adm_no ?: ('LUM-2026-' . str_pad($st->id, 3, '0', STR_PAD_LEFT)),
-                    'status' => $dailyAtt ? $dailyAtt->status : 'present',
-                    'note' => $dailyAtt ? ($dailyAtt->remarks ?: 'On-time') : 'On-time',
-                ];
+        foreach ($students as $st) {
+            if (!$st->user) {
+                continue;
             }
-        }
-        if (empty($roster)) {
-            $roster = [
-                ['id' => 18, 'name' => 'Student Rohan', 'adm_no' => 'LUM-2018-001', 'status' => 'present', 'note' => 'On-time'],
-                ['id' => 19, 'name' => 'Emma Taylor', 'adm_no' => 'LUM-2018-002', 'status' => 'present', 'note' => 'On-time'],
-                ['id' => 20, 'name' => 'David Vance', 'adm_no' => 'LUM-2018-003', 'status' => 'excused', 'note' => 'Dental appointment note verified'],
-                ['id' => 21, 'name' => 'Sophia Bell', 'adm_no' => 'LUM-2018-004', 'status' => 'present', 'note' => 'On-time'],
-                ['id' => 22, 'name' => 'Lucas Miller', 'adm_no' => 'LUM-2018-005', 'status' => 'absent', 'note' => 'Unexcused • Parent contacted'],
-                ['id' => 23, 'name' => 'Chloe Bennett', 'adm_no' => 'LUM-2018-006', 'status' => 'present', 'note' => 'On-time'],
+            $uid = $st->user_id;
+            $dailyAtt = $todayRecords->get($uid);
+            $roster[] = [
+                'id' => $uid,
+                'name' => $st->user->name,
+                'adm_no' => $st->adm_no ?: ('STU-' . $st->id),
+                'status' => $dailyAtt ? $dailyAtt->status : 'present',
+                'note' => $dailyAtt ? ($dailyAtt->remarks ?: 'On-time') : 'On-time',
             ];
-            foreach ($roster as &$student) {
-                if (isset($todayRecords[$student['id']])) {
-                    $student['status'] = $todayRecords[$student['id']]->status;
-                }
-            }
-            unset($student);
         }
 
         // Synchronized student/parent leave requests from Database
         AcademicCollaborationService::ensureBaselineExcuses();
         $excuses = [];
         try {
-            $dbExcuses = AttendanceExcuse::with(['student', 'submitter'])->orderBy('id', 'desc')->get();
+            $dbExcuses = AttendanceExcuse::withoutGlobalScopes()
+                ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+                ->with(['student', 'submitter'])
+                ->orderBy('id', 'desc')
+                ->get();
             foreach ($dbExcuses as $de) {
                 $statusLabel = $de->status === 'approved' ? 'Approved by Class Teacher' : ($de->status === 'rejected' ? 'Declined by Class Teacher' : 'Pending Teacher Review');
                 $badge = $de->status === 'approved' ? 'success' : ($de->status === 'rejected' ? 'danger' : 'warning');
@@ -975,7 +526,7 @@ class TeacherDashboardController extends Controller
                     'id' => (string) $de->id,
                     'student_name' => $de->student->name ?? 'Student Scholar',
                     'category' => $de->reason ?: 'Medical / Dental',
-                    'dates' => $de->excuse_date ? \Carbon\Carbon::parse($de->excuse_date)->format('M d, Y') : 'Today',
+                    'dates' => $de->excuse_date ? Carbon::parse($de->excuse_date)->format('M d, Y') : 'Today',
                     'reason' => $de->remarks ?: $de->reason,
                     'status' => $statusLabel,
                     'badge' => $badge,
@@ -994,43 +545,66 @@ class TeacherDashboardController extends Controller
     public function markAttendance(Request $request)
     {
         $statuses = $request->input('status', []);
+        if (!is_array($statuses)) {
+            $statuses = [];
+        }
+
         $today = date('Y-m-d');
-        $teacherId = Auth::id() ?: 1;
-        $schoolId = Auth::user()->school_id ?? 1;
+        $teacher = Auth::user();
+        $teacherId = $teacher?->id;
+        $schoolId = $this->currentSchoolId($teacher);
+        if (!$teacherId || !$schoolId) {
+            abort(403, 'TENANT SECURITY VIOLATION: Teacher institutional context required.');
+        }
 
         $presentCount = 0;
         $absentCount = 0;
         $excusedCount = 0;
 
-        foreach ($statuses as $sid => $status) {
-            if ($status === 'present') $presentCount++;
-            elseif ($status === 'absent') $absentCount++;
-            elseif ($status === 'excused') $excusedCount++;
+        // Batch pre-fetch student records scoped strictly to this school
+        [$byUserId, $byId] = $this->indexStudentRecordsByKeys(array_keys($statuses), $schoolId, true);
 
-            try {
-                $sr = \App\Models\StudentRecord::where('user_id', $sid)->orWhere('id', $sid)->first();
-                \App\Models\StudentDailyAttendance::updateOrCreate(
+        DB::transaction(function () use ($statuses, $today, $teacherId, $schoolId, $byUserId, $byId, &$presentCount, &$absentCount, &$excusedCount) {
+            foreach ($statuses as $sid => $status) {
+                $normalizedStatus = strtolower(trim((string) $status));
+                if (!in_array($normalizedStatus, ['present', 'absent', 'late', 'excused', 'half_day'], true)) {
+                    continue;
+                }
+
+                $sr = $byUserId->get($sid) ?: $byId->get($sid);
+                if (!$sr) {
+                    continue;
+                }
+
+                if ($normalizedStatus === 'present') $presentCount++;
+                elseif ($normalizedStatus === 'absent') $absentCount++;
+                elseif ($normalizedStatus === 'excused') $excusedCount++;
+
+                $canonicalUserId = $sr->user_id ?: $sr->id;
+
+                StudentDailyAttendance::withoutGlobalScopes()->updateOrCreate(
                     [
-                        'student_id' => $sid,
+                        'student_id'      => $canonicalUserId,
                         'attendance_date' => $today,
                     ],
                     [
-                        'school_id' => $schoolId,
-                        'student_record_id' => $sr ? $sr->id : null,
-                        'status' => $status,
-                        'time_in' => $status === 'present' ? '08:00 AM' : null,
-                        'time_out' => $status === 'present' ? '03:15 PM' : null,
-                        'marked_by' => $teacherId,
-                        'remarks' => 'Homeroom roll call',
+                        'school_id'         => $schoolId,
+                        'student_record_id' => $sr->id,
+                        'status'            => $normalizedStatus,
+                        'time_in'           => $normalizedStatus === 'present' ? '08:00 AM' : null,
+                        'time_out'          => $normalizedStatus === 'present' ? '03:15 PM' : null,
+                        'marked_by'         => $teacherId,
+                        'remarks'           => 'Homeroom roll call',
                     ]
                 );
-            } catch (\Exception $e) {}
-        }
+            }
+        });
 
         $total = max(1, count($statuses));
         $rate = round(($presentCount / $total) * 100);
+        [$user, $school, $activeClass, $activeSubject] = $this->getTeacherData();
         session(['teacher_attendance_today' => [
-            'class' => 'Grade 5-B',
+            'class' => $activeClass ?: 'Homeroom',
             'rate' => $rate,
             'present' => $presentCount,
             'absent' => $absentCount,
@@ -1048,32 +622,39 @@ class TeacherDashboardController extends Controller
     public function handleExcuse(Request $request, $id)
     {
         $action = $request->input('action', 'approve');
+        $user = Auth::user();
+        $schoolId = $this->currentSchoolId($user);
+
+        $dbExcuse = AttendanceExcuse::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->find($id);
+        if (!$dbExcuse) {
+            return back()->with('flash_danger', 'Attendance excuse record #' . $id . ' not found in your institution.');
+        }
 
         try {
-            $dbExcuse = AttendanceExcuse::find($id);
-            if ($dbExcuse) {
+            DB::transaction(function () use ($dbExcuse, $action, $user, $schoolId) {
                 $dbExcuse->status = ($action === 'approve' ? 'approved' : 'rejected');
-                $dbExcuse->reviewed_by = Auth::id() ?: 1;
+                $dbExcuse->reviewed_by = $user?->id;
                 $dbExcuse->reviewed_at = now();
                 $dbExcuse->save();
 
                 if ($action === 'approve') {
-                    \App\Models\StudentDailyAttendance::updateOrCreate(
+                    StudentDailyAttendance::updateOrCreate(
                         [
                             'student_id' => $dbExcuse->student_id,
                             'attendance_date' => $dbExcuse->excuse_date,
                         ],
                         [
-                            'school_id' => $dbExcuse->school_id ?: 1,
+                            'school_id' => $dbExcuse->school_id ?: $schoolId,
                             'status' => 'excused',
                             'remarks' => 'Approved Excuse: ' . $dbExcuse->reason,
-                            'marked_by' => Auth::id() ?: 1,
+                            'marked_by' => $user?->id,
                         ]
                     );
                 }
-            }
-        } catch (\Exception $e) {
-            // DB fallback
+            });
+        } catch (\Throwable $e) {
+            Log::warning("TeacherDashboardController: Handle excuse error for excuse {$id}: " . $e->getMessage());
+            return back()->with('flash_danger', 'Failed to update excuse request #' . $id . '.');
         }
 
         return back()->with('flash_success', 'Absence request #' . $id . ' has been ' . ($action == 'approve' ? 'approved' : 'declined') . '. Student and parent registers have been updated.');
@@ -1085,77 +666,52 @@ class TeacherDashboardController extends Controller
     public function gradebook()
     {
         [$user, $school, $activeClass, $activeSubject] = $this->getTeacherData();
+        $schoolId = $this->currentSchoolId($user);
+        $currentYear = Qs::getCurrentSession();
 
-        $defaultMarks = [
-            [
-                'id' => 18,
-                'name' => 'Student Rohan',
-                'adm_no' => 'LUM-2018-001',
-                'ca1' => 19,
-                'ca2' => 19,
-                'exam' => 56,
-                'total' => 94,
-                'grade' => 'A+',
-                'remarks' => 'Exceptional laboratory insight and conceptual mastery.',
-            ],
-            [
-                'id' => 19,
-                'name' => 'Emma Taylor',
-                'adm_no' => 'LUM-2018-002',
-                'ca1' => 18,
-                'ca2' => 19,
-                'exam' => 55,
-                'total' => 92,
-                'grade' => 'A',
-                'remarks' => 'Consistent high performance and active class participation.',
-            ],
-            [
-                'id' => 20,
-                'name' => 'David Vance',
-                'adm_no' => 'LUM-2018-003',
-                'ca1' => 16,
-                'ca2' => 15,
-                'exam' => 45,
-                'total' => 76,
-                'grade' => 'B',
-                'remarks' => 'Good effort; needs more revision on atomic theory problems.',
-            ],
-            [
-                'id' => 21,
-                'name' => 'Sophia Bell',
-                'adm_no' => 'LUM-2018-004',
-                'ca1' => 17,
-                'ca2' => 18,
-                'exam' => 52,
-                'total' => 87,
-                'grade' => 'A',
-                'remarks' => 'Very thorough lab reports and structured answers.',
-            ],
-        ];
+        $students = StudentRecord::withoutGlobalScopes()
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('grad', 0)
+            ->where(function ($q) {
+                $q->whereNull('student_status')->orWhereNotIn('student_status', ['transferred', 'withdrawn']);
+            })
+            ->with('user')
+            ->orderBy('id')
+            ->take(100)
+            ->get();
 
-        $marks = session('teacher_gradebook_marks', $defaultMarks);
+        $lookupIds = $students->pluck('id')->merge($students->pluck('user_id'))->filter()->unique()->values();
+        $existingMarks = $lookupIds->isNotEmpty()
+            ? Mark::withoutGlobalScopes()
+                ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+                ->whereIn('student_id', $lookupIds)
+                ->where('year', $currentYear)
+                ->latest('id')
+                ->get()
+                ->keyBy('student_id')
+            : collect();
 
-        // Check database marks to reflect latest persisted marks
-        $currentYear = \App\Helpers\Qs::getCurrentSession();
-        foreach ($marks as &$gm) {
-            $sid = $gm['id'];
-            $sr = \App\Models\StudentRecord::where('user_id', $sid)->orWhere('id', $sid)->first();
-            $srid = $sr ? $sr->id : $sid;
-            $dbMark = \App\Models\Mark::where('student_id', $srid)->where('year', $currentYear)->first();
-            if ($dbMark) {
-                $gm['ca1'] = $dbMark->t1 ?? $gm['ca1'];
-                $gm['ca2'] = $dbMark->t2 ?? $gm['ca2'];
-                $gm['exam'] = $dbMark->exm ?? $gm['exam'];
-                $gm['total'] = $dbMark->tex1 ?? ($gm['ca1'] + $gm['ca2'] + $gm['exam']);
-                if ($gm['total'] >= 90) $gm['grade'] = 'A+';
-                elseif ($gm['total'] >= 80) $gm['grade'] = 'A';
-                elseif ($gm['total'] >= 70) $gm['grade'] = 'B';
-                elseif ($gm['total'] >= 60) $gm['grade'] = 'C';
-                elseif ($gm['total'] >= 50) $gm['grade'] = 'D';
-                else $gm['grade'] = 'F';
-            }
+        $marks = [];
+        foreach ($students as $sr) {
+            $dbMark = $existingMarks->get($sr->id) ?? $existingMarks->get($sr->user_id);
+            $ca1 = $dbMark?->t1 ?? 0;
+            $ca2 = $dbMark?->t2 ?? 0;
+            $exam = $dbMark?->exm ?? 0;
+            $total = $dbMark?->tex1 ?? ($ca1 + $ca2 + $exam);
+            $grade = $total > 0 ? $this->scoreToGradeLetter((float) $total) : '-';
+
+            $marks[] = [
+                'id'      => $sr->id,
+                'name'    => $sr->user?->name ?? 'Student',
+                'adm_no'  => $sr->adm_no ?: ('ID-' . $sr->id),
+                'ca1'     => $ca1,
+                'ca2'     => $ca2,
+                'exam'    => $exam,
+                'total'   => $total,
+                'grade'   => $grade,
+                'remarks' => '',
+            ];
         }
-        unset($gm);
 
         return view('pages.teacher.gradebook', compact('user', 'school', 'activeClass', 'marks'));
     }
@@ -1165,28 +721,39 @@ class TeacherDashboardController extends Controller
      */
     public function saveGradebook(Request $request)
     {
-        $currentYear = \App\Helpers\Qs::getCurrentSession();
+        $currentYear = Qs::getCurrentSession();
 
-        // Anti-Fraud Academic Lock: If exam is locked by leadership, gradebook is frozen
-        if (\App\Helpers\Mk::examIsLocked() && !\App\Helpers\Qs::userIsTeamSA()) {
-            return back()->with('flash_danger', 'EXAMINATION SECURITY LOCK: Official examination marks for this term have been finalized and locked by the Principal. Post-publication grade alterations are strictly prohibited without formal Board re-authorization.');
+        // Anti-Fraud Academic Lock: If marks window is locked by the Principal, gradebook is frozen
+        if (Mk::examIsLocked() && !Qs::userIsPrincipal() && !Qs::userIsSuperAdmin() && !Qs::userIsSoftwareOwner()) {
+            return back()->with('flash_danger', 'EXAMINATION SECURITY LOCK: Official examination marks for this term have been locked by the Principal. Marks submission window is closed.');
+        }
+
+        $user = Auth::user();
+        $schoolId = $this->currentSchoolId($user);
+
+        $request->validate([
+            'marks' => 'nullable|array',
+            'marks.*.ca1' => 'nullable|numeric|min:0|max:100',
+            'marks.*.ca2' => 'nullable|numeric|min:0|max:100',
+            'marks.*.exam' => 'nullable|numeric|min:0|max:100',
+        ]);
+
+        if (TermResultRelease::withoutGlobalScopes()
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('session', $currentYear)
+            ->where('is_released', true)
+            ->exists()) {
+            return back()->with('flash_danger', 'Published results are locked after Principal release clearance.');
         }
 
         $submittedMarks = $request->input('marks', []);
-        $gradebook = session('teacher_gradebook_marks', [
-            ['id' => 18, 'name' => 'Student Rohan', 'adm_no' => 'LUM-2018-001', 'ca1' => 19, 'ca2' => 19, 'exam' => 56, 'total' => 94, 'grade' => 'A+', 'remarks' => 'Exceptional laboratory insight and conceptual mastery.'],
-            ['id' => 19, 'name' => 'Emma Taylor', 'adm_no' => 'LUM-2018-002', 'ca1' => 18, 'ca2' => 19, 'exam' => 55, 'total' => 92, 'grade' => 'A', 'remarks' => 'Consistent high performance and active class participation.'],
-            ['id' => 20, 'name' => 'David Vance', 'adm_no' => 'LUM-2018-003', 'ca1' => 16, 'ca2' => 15, 'exam' => 45, 'total' => 76, 'grade' => 'B', 'remarks' => 'Good effort; needs more revision on atomic theory problems.'],
-            ['id' => 21, 'name' => 'Sophia Bell', 'adm_no' => 'LUM-2018-004', 'ca1' => 17, 'ca2' => 18, 'exam' => 52, 'total' => 87, 'grade' => 'A', 'remarks' => 'Very thorough lab reports and structured answers.'],
-        ]);
+        $gradebook = session('teacher_gradebook_marks', []);
 
-        $user = Auth::user();
-        $schoolId = $user->school_id ?? 1;
-
-        $exam = \App\Models\Exam::firstOrCreate(
-            ['year' => $currentYear, 'term' => 1],
-            ['name' => 'First Term Examination', 'school_id' => $schoolId]
+        $exam = Exam::withoutGlobalScopes()->firstOrCreate(
+            ['year' => $currentYear, 'term' => 1, 'school_id' => $schoolId],
+            ['name' => 'First Term Examination']
         );
+        $texCol = 'tex' . max(1, min(3, (int) ($exam->term ?? 1)));
 
         foreach ($gradebook as &$gm) {
             $sid = $gm['id'];
@@ -1195,18 +762,15 @@ class TeacherDashboardController extends Controller
                 $ca2 = floatval($submittedMarks[$sid]['ca2'] ?? $gm['ca2']);
                 $examScore = floatval($submittedMarks[$sid]['exam'] ?? $gm['exam']);
                 $total = $ca1 + $ca2 + $examScore;
+                if ($total > 100 || $ca1 < 0 || $ca2 < 0 || $examScore < 0) {
+                    continue;
+                }
 
                 $gm['ca1'] = $ca1;
                 $gm['ca2'] = $ca2;
                 $gm['exam'] = $examScore;
                 $gm['total'] = $total;
-
-                if ($total >= 90) $gm['grade'] = 'A+';
-                elseif ($total >= 80) $gm['grade'] = 'A';
-                elseif ($total >= 70) $gm['grade'] = 'B';
-                elseif ($total >= 60) $gm['grade'] = 'C';
-                elseif ($total >= 50) $gm['grade'] = 'D';
-                else $gm['grade'] = 'F';
+                $gm['grade'] = $this->scoreToGradeLetter((float) $total);
 
                 if (isset($submittedMarks[$sid]['remarks'])) {
                     $gm['remarks'] = $submittedMarks[$sid]['remarks'];
@@ -1215,6 +779,17 @@ class TeacherDashboardController extends Controller
         }
         unset($gm);
 
+        $skippedCount = 0;
+        [$byUserId, $byId] = $this->indexStudentRecordsByKeys(array_keys($submittedMarks), $schoolId);
+        $classIds = $byUserId->merge($byId)->pluck('my_class_id')->filter()->unique()->values();
+        $subjectsByClass = $classIds->isNotEmpty()
+            ? Subject::withoutGlobalScopes()
+                ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+                ->whereIn('my_class_id', $classIds)
+                ->get()
+                ->groupBy('my_class_id')
+            : collect();
+
         // Sync directly to DB marks table for all submitted student marks
         foreach ($submittedMarks as $sid => $mValues) {
             $ca1 = floatval($mValues['ca1'] ?? 0);
@@ -1222,51 +797,52 @@ class TeacherDashboardController extends Controller
             $examScore = floatval($mValues['exam'] ?? 0);
             $total = $ca1 + $ca2 + $examScore;
 
-            try {
-                $sr = \App\Models\StudentRecord::where('user_id', $sid)->orWhere('id', $sid)->first();
-                $studentRecordId = $sr ? $sr->id : $sid;
-                $classId = $sr ? $sr->my_class_id : 1;
-                $sectionId = $sr ? $sr->section_id : 1;
-                $subject = \App\Models\Subject::where('my_class_id', $classId)->first() ?: \App\Models\Subject::first();
-                if (!$subject) {
-                    $subject = \App\Models\Subject::create([
-                        'name' => 'General Science',
-                        'slug' => 'gen-sci',
-                        'my_class_id' => $classId,
-                        'teacher_id' => $user->id ?? 1,
-                        'school_id' => $schoolId,
-                    ]);
-                }
-                $subjectId = $subject ? $subject->id : 1;
-
-                \App\Models\Mark::updateOrCreate(
-                    [
-                        'student_id' => $studentRecordId,
-                        'my_class_id' => $classId,
-                        'subject_id' => $subjectId,
-                        'exam_id' => $exam->id,
-                        'year' => $currentYear,
-                    ],
-                    [
-                        'section_id' => $sectionId,
-                        'school_id' => $schoolId,
-                        't1' => $ca1,
-                        't2' => $ca2,
-                        'tca' => ($ca1 + $ca2),
-                        'exm' => $examScore,
-                        'tex1' => $total,
-                        'tex2' => 0,
-                        'tex3' => 0,
-                        'cum' => $total,
-                        'cum_ave' => $total,
-                    ]
-                );
-            } catch (\Exception $e) {
-                // Continue even if DB mark creation encounters constraint
+            if ($ca1 < 0 || $ca2 < 0 || $examScore < 0 || $total > 100) {
+                $skippedCount++;
+                continue;
             }
+
+            $sr = $byUserId->get($sid) ?: $byId->get($sid);
+            if (!$sr || !$sr->user_id || !$sr->my_class_id) {
+                $skippedCount++;
+                continue;
+            }
+
+            $classSubjects = $subjectsByClass->get($sr->my_class_id, collect());
+            $subject = $classSubjects->firstWhere('teacher_id', $user->id) ?: $classSubjects->first();
+
+            if (!$subject) {
+                $skippedCount++;
+                continue;
+            }
+
+            Mark::updateOrCreate(
+                [
+                    'student_id' => $sr->id,
+                    'my_class_id' => $sr->my_class_id,
+                    'subject_id' => $subject->id,
+                    'exam_id' => $exam->id,
+                    'year' => $currentYear,
+                ],
+                [
+                    'section_id' => $sr->section_id,
+                    'school_id' => $sr->school_id ?: $schoolId,
+                    't1' => $ca1,
+                    't2' => $ca2,
+                    'tca' => ($ca1 + $ca2),
+                    'exm' => $examScore,
+                    $texCol => $total,
+                    'cum' => $total,
+                    'cum_ave' => $total,
+                ]
+            );
         }
 
         session(['teacher_gradebook_marks' => $gradebook]);
+
+        if ($skippedCount > 0) {
+            return back()->with('flash_warning', "Continuous Assessment saved; {$skippedCount} invalid or unassigned row(s) were skipped (total score cannot exceed 100).");
+        }
 
         return back()->with('flash_success', 'Continuous Assessment (CA) scores saved successfully! Grades synchronized directly to institutional database and Principal Outlier Radar.');
     }
@@ -1287,9 +863,9 @@ class TeacherDashboardController extends Controller
                 $teacherAssignments[$da->id] = [
                     'id' => $da->id,
                     'title' => $da->title,
-                    'class' => $da->class_name ?: 'Grade 5-B',
-                    'subject' => $da->subject_name ?: 'General Science',
-                    'due' => $da->due_date ? \Carbon\Carbon::parse($da->due_date)->format('M d, Y') : 'Oct 26, 2026',
+                    'class' => $da->class_name ?: ($activeClass ?: 'Class'),
+                    'subject' => $da->subject_name ?: ($activeSubject ?: 'General Subject'),
+                    'due' => $da->due_date ? Carbon::parse($da->due_date)->format('M d, Y') : 'N/A',
                     'total_marks' => $da->points ?: 100,
                     'submissions_count' => $da->submissions_count ?: 0,
                     'status' => $da->status === 'active' ? 'Active • Submissions Open' : 'Closed',
@@ -1300,20 +876,7 @@ class TeacherDashboardController extends Controller
             // fallback below
         }
 
-        if (empty($teacherAssignments)) {
-            $teacherAssignments = [
-                101 => [
-                    'id' => 101,
-                    'title' => 'Science Lab 3: Photosynthesis & Light Spectrum',
-                    'class' => 'Grade 5-B',
-                    'subject' => 'General Science',
-                    'due' => 'Oct 26, 2026',
-                    'total_marks' => 100,
-                    'submissions_count' => 19,
-                    'status' => 'Active • Submissions Open',
-                ],
-            ];
-        }
+        $teacherAssignments = array_values($teacherAssignments);
 
         // 2. Student Submissions Queue from Database
         $submissionsList = [];
@@ -1324,7 +887,7 @@ class TeacherDashboardController extends Controller
                     'id' => $sub->id,
                     'student_name' => $sub->student->name ?? 'Student Scholar',
                     'assignment_title' => $sub->assignment->title ?? ('Assignment #' . $sub->assignment_id),
-                    'submitted_at' => $sub->submitted_at ? \Carbon\Carbon::parse($sub->submitted_at)->format('M d, Y \a\t g:i A') : ($sub->created_at ? $sub->created_at->format('M d, Y \a\t g:i A') : 'Recently'),
+                    'submitted_at' => $sub->submitted_at ? Carbon::parse($sub->submitted_at)->format('M d, Y \a\t g:i A') : ($sub->created_at ? $sub->created_at->format('M d, Y \a\t g:i A') : 'Recently'),
                     'file_name' => $sub->file_path ?: 'Student_Work.pdf',
                     'notes' => $sub->notes ?: 'Student work uploaded.',
                     'status' => $sub->status === 'graded' ? 'Graded' : 'Pending Grading',
@@ -1380,14 +943,12 @@ class TeacherDashboardController extends Controller
         ]);
 
         $score = $request->score;
-        $gradeLetter = 'A';
-        if ($score >= 90) $gradeLetter = 'A+';
-        elseif ($score >= 80) $gradeLetter = 'A';
-        elseif ($score >= 70) $gradeLetter = 'B';
-        elseif ($score >= 60) $gradeLetter = 'C';
-        else $gradeLetter = 'D';
+        $gradeLetter = $this->scoreToGradeLetter((float) $score, 'D');
 
-        $dbSub = AssignmentSubmission::findOrFail($id);
+        $dbSub = AssignmentSubmission::with('assignment')->findOrFail($id);
+        if ($dbSub->assignment && (int) $dbSub->assignment->teacher_id !== (int) Auth::id() && !Qs::userIsTeamSA()) {
+            abort(403, 'Unauthorized submission grading attempt.');
+        }
         $dbSub->score = $score;
         $dbSub->grade = $gradeLetter . ' (' . $score . '/100)';
         $dbSub->feedback = $request->feedback;
@@ -1406,56 +967,18 @@ class TeacherDashboardController extends Controller
     {
         [$user, $school, $activeClass, $activeSubject] = $this->getTeacherData();
 
-        \App\Services\PrincipalCollaborationService::ensureBaselinePrincipalData();
-        \App\Services\PrincipalCollaborationService::getCurriculumSyllabusData();
+        PrincipalCollaborationService::ensureBaselinePrincipalData();
 
-        $plans = \App\Models\TeacherLessonPlan::where(function ($q) use ($user) {
-            if ($user) $q->where('teacher_id', $user->id);
-        })->orWhereNull('teacher_id')->orWhere('id', '>', 0)->get();
+        $schoolId = $this->currentSchoolId($user);
+        $plans = TeacherLessonPlan::where('school_id', $schoolId ?: 0)
+            ->where('teacher_id', $user ? $user->id : 0)
+            ->orderBy('id', 'desc')
+            ->get();
 
-        if ($plans->isEmpty()) {
-            \App\Models\TeacherLessonPlan::create([
-                'teacher_id' => $user->id ?? 1,
-                'week' => 'Week 6 (Oct 19 - Oct 23)',
-                'unit' => 'Unit 3: Energy Transformations & Plant Biology',
-                'subject' => 'General Science',
-                'objectives' => 'Understand light spectrum absorption, chlorophyll function, and chemical equation of photosynthesis.',
-                'activities' => 'Lab Experiment 3: Measuring oxygen bubble output under varying light intensities.',
-                'materials' => 'Elodea water plants, test tubes, graduated lamps, sodium bicarbonate solution.',
-                'status' => 'Completed',
-                'badge' => 'success',
-            ]);
-            \App\Models\TeacherLessonPlan::create([
-                'teacher_id' => $user->id ?? 1,
-                'week' => 'Week 7 (Oct 26 - Oct 30)',
-                'unit' => 'Unit 4: Cellular Respiration & Ecosystem Cycles',
-                'subject' => 'General Science',
-                'objectives' => 'Compare aerobic vs anaerobic respiration; map carbon-oxygen balance across ecosystems.',
-                'activities' => 'Group presentation: Ecosystem carbon sinks and greenhouse effect mitigation.',
-                'materials' => 'Chart sheets, microscope slides, digital projection in Lab B.',
-                'status' => 'In Progress',
-                'badge' => 'warning',
-            ]);
-            \App\Models\TeacherLessonPlan::create([
-                'teacher_id' => $user->id ?? 1,
-                'week' => 'Week 8 (Nov 02 - Nov 06)',
-                'unit' => 'Unit 5: Mid-Term Examination Revision & Review',
-                'subject' => 'General Science',
-                'objectives' => 'Comprehensive review of Units 1 through 4; practice multiple-choice and diagram questions.',
-                'activities' => 'Kahoot live quiz tournament and mock exam problem worksheet.',
-                'materials' => 'Mock exam printed booklets, answer keys.',
-                'status' => 'Planned',
-                'badge' => 'info',
-            ]);
-            $plans = \App\Models\TeacherLessonPlan::all();
-        }
-
-        $syllabusTrackers = \App\Models\SyllabusTracker::with(['myClass', 'subject'])
-            ->where(function ($q) use ($user) {
-                if ($user) $q->where('teacher_id', $user->id);
-            })
-            ->orWhere('id', '>', 0)
-            ->take(4)
+        $syllabusTrackers = SyllabusTracker::with(['myClass', 'subject'])
+            ->where('school_id', $schoolId ?: 0)
+            ->when($user && !Qs::userIsTeamSA(), fn($q) => $q->where('teacher_id', $user->id))
+            ->take(10)
             ->get();
 
         return view('pages.teacher.planner', compact('user', 'school', 'activeClass', 'plans', 'syllabusTrackers'));
@@ -1473,7 +996,7 @@ class TeacherDashboardController extends Controller
             'objectives' => 'required|string',
         ]);
 
-        \App\Models\TeacherLessonPlan::create([
+        TeacherLessonPlan::create([
             'school_id' => Auth::user()->school_id ?? 1,
             'teacher_id' => Auth::id() ?: 1,
             'week' => $request->week,
@@ -1494,14 +1017,23 @@ class TeacherDashboardController extends Controller
      */
     public function updateSyllabusProgress(Request $request)
     {
+        $user = Auth::user();
         $request->validate([
             'tracker_id' => 'required|exists:syllabus_trackers,id',
-            'completed_units' => 'required|integer|min:0|max:10',
+            'completed_units' => 'required|integer|min:0|max:200',
         ]);
 
-        $tracker = \App\Models\SyllabusTracker::findOrFail($request->tracker_id);
-        $total = max(1, $tracker->total_units ?: 10);
-        $completed = min($total, (int) $request->completed_units);
+        $schoolId = $this->currentSchoolId($user);
+        $tracker = SyllabusTracker::where('school_id', $schoolId ?: 0)
+            ->when($user && !Qs::userIsTeamSA(), fn($q) => $q->where('teacher_id', $user->id))
+            ->findOrFail($request->tracker_id);
+
+        $total = max(1, (int) ($tracker->total_units ?: 10));
+        if ((int) $request->completed_units > $total) {
+            return back()->withErrors(['completed_units' => "Completed units cannot exceed total assigned units ({$total})."])->withInput();
+        }
+
+        $completed = (int) $request->completed_units;
         $pct = round(($completed / $total) * 100);
         $status = ($pct < 50) ? 'behind_schedule' : (($pct >= 100) ? 'completed' : 'on_track');
 
@@ -1540,7 +1072,7 @@ class TeacherDashboardController extends Controller
 
         [$user, $school, $activeClass, $activeSubject] = $this->getTeacherData();
         $isClassTeacher = true;
-        $classTeacherClass = Qs::getTeacherHomeroomClass() ?? 'Grade 5-B';
+        $classTeacherClass = Qs::getTeacherHomeroomClass() ?: ($activeClass ?: 'Homeroom');
         $thoughts = Qs::getDailyHomeroomThoughts();
         $activeThought = Qs::getActiveDailyHomeroomThought();
 
@@ -1584,23 +1116,25 @@ class TeacherDashboardController extends Controller
 
         $catMeta = $categoryColors[$request->category] ?? ['color' => '#10B981', 'icon' => 'icon-stars'];
 
-        HomeroomThought::where('is_active', true)->update(['is_active' => false]);
+        HomeroomThought::where('teacher_id', $user->id)
+            ->where('is_active', true)
+            ->update(['is_active' => false]);
         HomeroomThought::create([
             'school_id' => $user->school_id ?? 1,
             'teacher_id' => $user->id ?? 1,
-            'class_name' => Qs::getTeacherHomeroomClass() ?? 'Grade 5-B',
+            'class_name' => Qs::getTeacherHomeroomClass() ?: 'Homeroom',
             'title' => $request->title ?: 'Morning Pastoral Reflection',
             'quote' => $request->quote,
             'reflection' => $request->reflection,
             'category' => $request->category,
             'category_color' => $catMeta['color'],
             'category_icon' => $catMeta['icon'],
-            'author' => $request->quote_author ?: ($user->name ?? 'Mrs. Sarah Davis'),
+            'author' => $request->quote_author ?: ($user->name ?? 'Class Teacher'),
             'date_for' => now()->toDateString(),
             'is_active' => true,
         ]);
 
-        return back()->with('flash_success', 'New Daily Thought published successfully! It is now live on the Student and Parent dashboards for ' . (Qs::getTeacherHomeroomClass() ?? 'Grade 5-B') . '.');
+        return back()->with('flash_success', 'New Daily Thought published successfully! It is now live on the Student and Parent dashboards for ' . (Qs::getTeacherHomeroomClass() ?: 'your homeroom') . '.');
     }
 
     /**
@@ -1612,8 +1146,13 @@ class TeacherDashboardController extends Controller
             return redirect()->route('teacher.classes')->with('flash_error', 'Access Restricted.');
         }
 
-        HomeroomThought::where('is_active', true)->update(['is_active' => false]);
-        HomeroomThought::where('id', $id)->update(['is_active' => true]);
+        $teacherId = Auth::id();
+        $thought = HomeroomThought::where('teacher_id', $teacherId)->findOrFail($id);
+
+        HomeroomThought::where('teacher_id', $teacherId)
+            ->where('is_active', true)
+            ->update(['is_active' => false]);
+        $thought->update(['is_active' => true]);
 
         return back()->with('flash_success', 'Daily thought broadcast status updated! The selected thought is now actively displayed on Student and Parent portals.');
     }
@@ -1627,10 +1166,12 @@ class TeacherDashboardController extends Controller
             return redirect()->route('teacher.classes')->with('flash_error', 'Access Restricted.');
         }
 
-        HomeroomThought::where('id', $id)->delete();
+        $teacherId = Auth::id();
+        $thought = HomeroomThought::where('teacher_id', $teacherId)->findOrFail($id);
+        $thought->delete();
 
-        if (!HomeroomThought::where('is_active', true)->exists()) {
-            $first = HomeroomThought::latest()->first();
+        if (!HomeroomThought::where('teacher_id', $teacherId)->where('is_active', true)->exists()) {
+            $first = HomeroomThought::where('teacher_id', $teacherId)->latest()->first();
             if ($first) {
                 $first->update(['is_active' => true]);
             }
@@ -1639,21 +1180,7 @@ class TeacherDashboardController extends Controller
         return back()->with('flash_success', 'Thought removed from archive.');
     }
 
-    /**
-     * Toggle View Mode (Class Teacher vs Subject Teacher Only)
-     * For comprehensive testing and demonstration of permissions
-     */
-    public function toggleRoleView(Request $request)
-    {
-        $role = $request->query('role', 'class_teacher');
-        if ($role === 'subject_teacher') {
-            session(['teacher_is_class_teacher' => false]);
-            return back()->with('flash_success', 'View switched to "Subject Teacher Only" mode. Class Teacher tabs, buttons, and bulk marksheet options are now strictly hidden.');
-        } else {
-            session(['teacher_is_class_teacher' => true]);
-            return back()->with('flash_success', 'View switched to "Class Teacher (Grade 5-B)" mode. Class Teacher Desk, Bulk Marksheets, and Daily Class Thoughts are visible.');
-        }
-    }
+
 
     /**
      * Submit Faculty Leave Request directly to the Principal's Approvals Queue
@@ -1669,14 +1196,19 @@ class TeacherDashboardController extends Controller
         ]);
 
         $user = Auth::user();
+        if (!$user || !$user->school_id) {
+            abort(403, 'TENANT SECURITY VIOLATION: No school assigned.');
+        }
         $subName = null;
         if ($request->filled('substitute_teacher_id')) {
-            $sub = User::find($request->substitute_teacher_id);
+            $sub = User::where('id', $request->substitute_teacher_id)
+                ->where('school_id', $user->school_id)
+                ->first();
             if ($sub) $subName = $sub->name;
         }
 
-        \App\Models\StaffLeaveRequest::create([
-            'school_id' => $user->school_id ?? 1,
+        StaffLeaveRequest::create([
+            'school_id' => $user->school_id,
             'teacher_id' => $user->id,
             'teacher_name' => $user->name,
             'leave_type' => $request->leave_type,
@@ -1689,5 +1221,186 @@ class TeacherDashboardController extends Controller
         ]);
 
         return back()->with('flash_success', 'Leave request submitted! It has been routed to the Principal’s Approvals Queue for authorization.');
+    }
+
+    /**
+     * Download a student's uploaded assignment submission attachment.
+     */
+    public function downloadSubmission($id)
+    {
+        $user = Auth::user();
+        $schoolId = $this->currentSchoolId($user);
+
+        $sub = AssignmentSubmission::with('assignment')
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->findOrFail($id);
+
+        if (!$schoolId || ((int) $sub->school_id !== (int) $schoolId && !Qs::userIsSuperAdmin())) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized submission access.');
+        }
+
+        if ($user && $user->user_type === 'teacher' && $sub->assignment && $sub->assignment->teacher_id && (int) $sub->assignment->teacher_id !== (int) $user->id) {
+            abort(403, 'SECURITY VIOLATION: You are not assigned to this homework submission.');
+        }
+
+        if (!$sub->file_path) {
+            return back()->with('flash_danger', 'Submitted attachment file was not found.');
+        }
+
+        $fileName = basename($sub->file_path);
+        $privatePath = 'private/student_submissions/' . ($sub->school_id ?: $schoolId ?: 0) . '/' . $fileName;
+        if (Storage::disk('local')->exists($sub->file_path)) {
+            return Storage::disk('local')->download($sub->file_path, $fileName);
+        }
+        if (Storage::disk('local')->exists($privatePath)) {
+            return Storage::disk('local')->download($privatePath, $fileName);
+        }
+        if (Storage::exists('public/student_submissions/' . $fileName)) {
+            return Storage::download('public/student_submissions/' . $fileName, $fileName);
+        }
+        if (Storage::disk('public')->exists($sub->file_path)) {
+            return Storage::disk('public')->download($sub->file_path, $fileName);
+        }
+
+        return back()->with('flash_danger', 'Submitted attachment file was not found.');
+    }
+
+    /**
+     * Update status of a lesson plan entry.
+     */
+    public function updateLessonPlanStatus(Request $request, $id)
+    {
+        $request->validate([
+            'status' => 'required|in:Planned,In Progress,Completed',
+        ]);
+
+        $user = Auth::user();
+        $plan = TeacherLessonPlan::where('teacher_id', $user?->id ?: 0)
+            ->when($user?->school_id, fn($q) => $q->where('school_id', $user->school_id))
+            ->findOrFail($id);
+
+        $badgeMap = [
+            'Planned'     => 'info',
+            'In Progress' => 'warning',
+            'Completed'   => 'success',
+        ];
+
+        $plan->update([
+            'status' => $request->status,
+            'badge'  => $badgeMap[$request->status] ?? 'info',
+        ]);
+
+        return back()->with('flash_success', 'Lesson plan status updated to ' . $request->status . '.');
+    }
+
+    /**
+     * Delete a lesson plan entry owned by the authenticated teacher.
+     */
+    public function destroyLessonPlan($id)
+    {
+        $user = Auth::user();
+        $plan = TeacherLessonPlan::where('teacher_id', $user?->id ?: 0)
+            ->when($user?->school_id, fn($q) => $q->where('school_id', $user->school_id))
+            ->findOrFail($id);
+
+        $plan->delete();
+
+        return back()->with('flash_success', 'Lesson plan deleted.');
+    }
+
+    public function ptm()
+    {
+        $user = Auth::user();
+        $schoolId = $this->currentSchoolId($user);
+
+        $ptmSlots = PtmSlot::withoutGlobalScopes()
+            ->where('school_id', $schoolId)
+            ->where('teacher_id', $user->id)
+            ->with(['parent', 'studentRecord.user'])
+            ->orderByDesc('meeting_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $parentMessages = ParentTeacherMessage::withoutGlobalScopes()
+            ->where('school_id', $schoolId)
+            ->where(function ($q) use ($user) {
+                $q->where('teacher_id', $user->id)->orWhereNull('teacher_id');
+            })
+            ->with(['parent', 'student'])
+            ->orderByDesc('id')
+            ->get();
+
+        return view('pages.teacher.ptm', compact('ptmSlots', 'parentMessages'));
+    }
+
+    public function storePtmSlot(Request $request)
+    {
+        $validated = $request->validate([
+            'meeting_date' => 'required|date',
+            'start_time'   => 'required|string|max:20',
+            'end_time'     => 'required|string|max:20',
+            'mode'         => 'required|in:in_person,video',
+            'meeting_link' => 'nullable|string|max:255',
+            'notes'        => 'nullable|string|max:500',
+        ]);
+
+        PtmAndMessagingService::createSlot(Auth::user(), $validated);
+        return back()->with('flash_success', 'PTM consultation slot published to parents.');
+    }
+
+    public function updatePtmSlotStatus(Request $request, int $slotId)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:open,booked,completed,cancelled',
+        ]);
+
+        $user = Auth::user();
+        $schoolId = $this->currentSchoolId($user);
+        $slot = PtmSlot::withoutGlobalScopes()
+            ->where('school_id', $schoolId)
+            ->where('teacher_id', $user->id)
+            ->findOrFail($slotId);
+
+        $slot->update(['status' => $validated['status']]);
+        return back()->with('flash_success', 'PTM slot updated to ' . ucfirst($validated['status']) . '.');
+    }
+
+    public function replyParentMessage(Request $request, int $messageId)
+    {
+        $validated = $request->validate([
+            'reply' => 'required|string|max:1500',
+        ]);
+
+        PtmAndMessagingService::replyTeacherMessage(Auth::user(), $messageId, $validated['reply']);
+        return back()->with('flash_success', 'Reply sent to parent.');
+    }
+
+    protected function indexStudentRecordsByKeys(array $keys, ?int $schoolId, bool $activeOnly = false): array
+    {
+        if (empty($keys)) {
+            return [collect(), collect()];
+        }
+
+        $records = StudentRecord::withoutGlobalScopes()
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->when($activeOnly, fn($q) => $q->where('grad', 0))
+            ->where(function ($q) use ($keys) {
+                $q->whereIn('user_id', $keys)->orWhereIn('id', $keys);
+            })
+            ->get();
+
+        return [$records->keyBy('user_id'), $records->keyBy('id')];
+    }
+
+    protected function scoreToGradeLetter(float $score, string $below50 = 'F'): string
+    {
+        return match (true) {
+            $score >= 90 => 'A+',
+            $score >= 80 => 'A',
+            $score >= 70 => 'B',
+            $score >= 60 => 'C',
+            $score >= 50 => 'D',
+            default      => $below50,
+        };
     }
 }

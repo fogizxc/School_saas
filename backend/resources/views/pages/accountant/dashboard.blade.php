@@ -2,19 +2,14 @@
 @section('page_title', 'Accountant Desk — Financial Overview')
 
 @section('content')
-@php
-    $hour = date('H');
-    $greeting = ($hour < 12) ? 'Good morning' : (($hour < 17) ? 'Good afternoon' : 'Good evening');
-@endphp
-
-{{-- 1. Top Section: Greeting & Switcher / Action Pills --}}
+{{-- 1. Top Section: Page Heading & Action Pills --}}
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 pt-1">
     <div class="mb-3 mb-md-0">
         <h2 class="font-weight-bold mb-1" style="color: #4E0D1B; font-size: 27px; letter-spacing: -0.3px;">
-            {{ $greeting }}, {{ Auth::user()->name }}!
+            Bursary &amp; Accounts Desk — {{ Auth::user()->name }}
         </h2>
         <div style="color: #4B5563; font-size: 14.5px; font-weight: 500;">
-            Welcome to the {{ Qs::getSetting('system_name') ?? 'Lumora Demonstration Academy' }} Financial Desk & Bursar Portal
+            {{ Qs::getSetting('system_name') ?? 'School' }} &bull; Accounts &amp; Fee Collection Register
         </div>
     </div>
 
@@ -127,7 +122,7 @@
             <div class="text-center text-md-left">
                 <div style="color: #6B7280; font-size: 12.5px; font-weight: 500;">Session Collections</div>
                 <div class="font-weight-bold" style="color: #10223D; font-size: 25px; line-height: 1.1; margin-top: 2px;">
-                    ${{ number_format($total_collected, 2) }}
+                    ₹{{ number_format($total_collected, 2) }}
                 </div>
             </div>
 
@@ -150,7 +145,7 @@
         <div class="p-2 px-3 bg-white rounded border d-flex justify-content-between align-items-center shadow-sm">
             <div>
                 <span class="font-size-xs text-muted text-uppercase font-weight-bold">Cash in Till</span>
-                <div class="font-weight-bold text-success font-size-base">${{ number_format($cash_collected ?? 0, 2) }}</div>
+                <div class="font-weight-bold text-success font-size-base">₹{{ number_format($cash_collected ?? 0, 2) }}</div>
             </div>
             <i class="icon-cash3 icon-2x text-success opacity-75"></i>
         </div>
@@ -159,7 +154,7 @@
         <div class="p-2 px-3 bg-white rounded border d-flex justify-content-between align-items-center shadow-sm">
             <div>
                 <span class="font-size-xs text-muted text-uppercase font-weight-bold">POS Terminal</span>
-                <div class="font-weight-bold font-size-base" style="color: #D97706;">${{ number_format($pos_collected ?? 0, 2) }}</div>
+                <div class="font-weight-bold font-size-base" style="color: #D97706;">₹{{ number_format($pos_collected ?? 0, 2) }}</div>
             </div>
             <i class="icon-credit-card icon-2x opacity-75" style="color: #D97706;"></i>
         </div>
@@ -167,17 +162,17 @@
     <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
         <div class="p-2 px-3 bg-white rounded border d-flex justify-content-between align-items-center shadow-sm">
             <div>
-                <span class="font-size-xs text-muted text-uppercase font-weight-bold">Bank & Online</span>
-                <div class="font-weight-bold font-size-base" style="color: #4F46E5;">${{ number_format($bank_collected ?? 0, 2) }}</div>
+                <span class="font-size-xs text-muted text-uppercase font-weight-bold">Bank &amp; Online</span>
+                <div class="font-weight-bold font-size-base" style="color: #10223D;">₹{{ number_format($bank_collected ?? 0, 2) }}</div>
             </div>
-            <i class="icon-office icon-2x opacity-75" style="color: #4F46E5;"></i>
+            <i class="icon-office icon-2x opacity-75" style="color: #10223D;"></i>
         </div>
     </div>
     <div class="col-md-3 col-sm-6">
         <div class="p-2 px-3 bg-white rounded border d-flex justify-content-between align-items-center shadow-sm">
             <div>
                 <span class="font-size-xs text-muted text-uppercase font-weight-bold">Concessions</span>
-                <div class="font-weight-bold text-dark font-size-base">${{ number_format($total_concessions ?? 0, 2) }}</div>
+                <div class="font-weight-bold text-dark font-size-base">₹{{ number_format($total_concessions ?? 0, 2) }}</div>
             </div>
             <i class="icon-percent icon-2x text-muted opacity-75"></i>
         </div>
@@ -193,7 +188,7 @@
         <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap" style="gap: 8px;">
             <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
                 <span class="badge badge-gold-ring px-3 py-1 font-size-xs font-weight-bold" style="background: #10223D; color: #D5AF62; border-radius: 20px;">
-                    <i class="icon-stars mr-1"></i> Bursar's Daily Fiscal Thought
+                    <i class="icon-stars mr-1"></i> Accounts Daily Note
                 </span>
                 <span class="badge px-3 py-1 font-size-xs font-weight-bold" style="background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; border-radius: 20px;">
                     <i class="icon-shield-check mr-1"></i> Audit Compliance & Accuracy
@@ -322,14 +317,14 @@
                             <div class="parent-grade-row" style="padding: 11px 18px; border-bottom: 1px solid rgba(78, 13, 27, 0.08); display: flex; justify-content: space-between; align-items: center;">
                                 <div>
                                     <div class="font-weight-semibold" style="color: #10223D; font-size: 13px;">
-                                        {{ $rc->pr->student->user->name ?? 'Student' }}
+                                        {{ $rc->pr->student->name ?? 'Student' }}
                                     </div>
                                     <small class="text-muted font-size-xs">
                                         #{{ $rc->pr_id }}-{{ $rc->id }} &bull; {{ $rc->created_at ? $rc->created_at->format('M d') : '-' }}
                                     </small>
                                 </div>
                                 <div class="text-right">
-                                    <span class="font-weight-bold" style="color: #10223D; font-size: 15px;">${{ number_format($rc->amt_paid, 2) }}</span>
+                                    <span class="font-weight-bold" style="color: #10223D; font-size: 15px;">₹{{ number_format($rc->amt_paid, 2) }}</span>
                                     <button type="button" class="btn btn-link p-0 d-block font-size-xs text-primary font-weight-semibold" onclick="showReceiptModal({{ $rc->id }})">
                                         Voucher &rsaquo;
                                     </button>
@@ -487,20 +482,20 @@
                             </td>
                             <td class="py-2">
                                 <div class="font-size-xs font-weight-semibold text-dark">{{ $def->payment->title ?? 'Tuition Fee' }}</div>
-                                <small class="text-muted">Total: ${{ number_format($def->payment->amount ?? 0, 2) }}</small>
+                                <small class="text-muted">Total: ₹{{ number_format($def->payment->amount ?? 0, 2) }}</small>
                             </td>
                             <td class="text-right py-2 font-size-sm font-weight-semibold text-success">
-                                ${{ number_format($def->amt_paid, 2) }}
+                                ₹{{ number_format($def->amt_paid, 2) }}
                             </td>
                             <td class="text-right py-2 font-size-sm font-weight-bold text-danger" style="color: #DC2626 !important;">
-                                ${{ number_format($def->balance, 2) }}
+                                ₹{{ number_format($def->balance, 2) }}
                             </td>
                             <td class="text-center py-2" style="white-space: nowrap;">
                                 <button type="button" class="btn btn-xs font-weight-bold mr-1" style="background: #059669; color: #FFFFFF; border-radius: 5px;" onclick="openCollectModalForStudent('{{ $stId }}', '{{ addslashes($stName) }}', '{{ $stAdm }}', '{{ $stClass }}', '{{ $def->balance }}')">
                                     <i class="icon-cash mr-1"></i> Collect
                                 </button>
 
-                                <form action="{{ route('accountant.send_single_reminder', $def->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Send WhatsApp fee reminder to {{ addslashes($parentName) }} ({{ $parentPhone }}) for ${{ number_format($def->balance, 2) }}?');">
+                                <form action="{{ route('accountant.send_single_reminder', $def->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Send WhatsApp fee reminder to {{ addslashes($parentName) }} ({{ $parentPhone }}) for ₹{{ number_format($def->balance, 2) }}?');">
                                     @csrf
                                     <button type="submit" class="btn btn-xs font-weight-bold mr-1" style="background: #10223D; color: #FFFFFF; border-radius: 5px;" title="Send WhatsApp Due Reminder">
                                         <i class="icon-bubble-dots4 text-warning"></i> Remind
@@ -549,7 +544,7 @@
                         <label class="font-weight-bold text-dark font-size-sm">Target Student Class <span class="text-danger">*</span></label>
                         <select name="my_class_id" class="form-control" required style="border-radius: 8px;">
                             <option value="">Select Class...</option>
-                            <option value="all" style="font-weight: 700; color: #4E0D1B;">🌟 All Classes (Entire Campus Overdue Debtors)</option>
+                            <option value="all" style="font-weight: 700; color: #4E0D1B;">All Classes (Entire Campus Overdue Debtors)</option>
                             @foreach($my_classes as $c)
                                 <option value="{{ $c->id }}">{{ $c->name }}</option>
                             @endforeach
@@ -559,7 +554,7 @@
 
                     <div class="p-3 bg-white rounded border font-size-xs text-muted mb-2">
                         <strong class="text-dark d-block mb-1"><i class="icon-info22 mr-1 text-primary"></i> Preview Template:</strong>
-                        "Dear Parent, this is an official fee reminder from {{ Qs::getSetting('system_name') ?? 'Lumora Academy' }}. Outstanding balance for [Student] is $[Balance]. Please settle via Parent Portal or Bursar Desk."
+                        "Dear Parent, this is an official fee reminder from {{ Qs::getSetting('system_name') ?? 'Lumora Academy' }}. Outstanding balance for [Student] is ₹[Balance]. Please settle via Parent Portal or Bursar Desk."
                     </div>
                 </div>
                 <div class="modal-footer py-2 px-3 bg-white border-top">
@@ -639,6 +634,7 @@
                     <div class="row">
                         <div class="col-md-6 form-group mb-3">
                             <label class="font-weight-bold text-dark font-size-sm">Amount Paid ($) <span class="text-danger">*</span></label>
+                            <label class="font-weight-bold text-dark font-size-sm">Amount Paid (₹) <span class="text-danger">*</span></label>
                             <input type="number" step="0.01" min="1" name="amt_paid" id="cashier_amt_paid" class="form-control font-weight-bold" placeholder="0.00" required style="font-size: 16px;">
                             <div class="mt-2 d-flex flex-wrap" style="gap: 5px;">
                                 <span class="font-size-xs text-muted mr-1 align-self-center">Quick Cash:</span>
@@ -646,6 +642,10 @@
                                 <button type="button" class="btn btn-xs btn-outline-secondary font-weight-bold" onclick="$('#cashier_amt_paid').val(100)">$100</button>
                                 <button type="button" class="btn btn-xs btn-outline-secondary font-weight-bold" onclick="$('#cashier_amt_paid').val(250)">$250</button>
                                 <button type="button" class="btn btn-xs btn-outline-secondary font-weight-bold" onclick="$('#cashier_amt_paid').val(500)">$500</button>
+                                <button type="button" class="btn btn-xs btn-outline-secondary font-weight-bold" onclick="$('#cashier_amt_paid').val(500)">₹500</button>
+                                <button type="button" class="btn btn-xs btn-outline-secondary font-weight-bold" onclick="$('#cashier_amt_paid').val(1000)">₹1,000</button>
+                                <button type="button" class="btn btn-xs btn-outline-secondary font-weight-bold" onclick="$('#cashier_amt_paid').val(2500)">₹2,500</button>
+                                <button type="button" class="btn btn-xs btn-outline-secondary font-weight-bold" onclick="$('#cashier_amt_paid').val(5000)">₹5,000</button>
                                 <button type="button" class="btn btn-xs btn-outline-danger font-weight-bold" onclick="if(window.activeSelectedBalance) $('#cashier_amt_paid').val(window.activeSelectedBalance);">Full Due</button>
                             </div>
                         </div>
@@ -672,7 +672,7 @@
                             <select name="payment_id" class="form-control">
                                 <option value="">Auto-allocate across active balance</option>
                                 @foreach(\App\Models\Payment::where('year', $year)->get() as $p)
-                                    <option value="{{ $p->id }}">{{ $p->title }} (${{ number_format($p->amount, 2) }})</option>
+                                    <option value="{{ $p->id }}">{{ $p->title }} (₹{{ number_format($p->amount, 2) }})</option>
                                 @endforeach
                             </select>
                         </div>
@@ -809,10 +809,12 @@ function showReceiptModal(id) {
                             '<tr>' +
                                 '<td class="font-weight-semibold">' + r.fee_title + '</td>' +
                                 '<td class="text-right font-weight-bold text-success">$' + r.amount + '</td>' +
+                                '<td class="text-right font-weight-bold text-success">₹' + r.amount + '</td>' +
                             '</tr>' +
                             '<tr>' +
                                 '<td class="text-muted font-size-xs">Remaining Balance on Schedule:</td>' +
                                 '<td class="text-right font-weight-bold text-dark font-size-xs">$' + r.balance_remaining + '</td>' +
+                                '<td class="text-right font-weight-bold text-dark font-size-xs">₹' + r.balance_remaining + '</td>' +
                             '</tr>' +
                         '</tbody>' +
                     '</table>' +
@@ -836,7 +838,7 @@ function printModalVoucher() {
     if (!printContent) return;
     var win = window.open('', '', 'height=700,width=850');
     win.document.write('<html><head><title>Official Payment Receipt</title>');
-    win.document.write('<link rel="stylesheet" href="/global_assets/css/icons/icomoon/styles.min.css">');
+    win.document.write('<link rel="stylesheet" href="/global_assets/css/icons/icomoon/styles.css">');
     win.document.write('<link rel="stylesheet" href="/assets/css/bootstrap.min.css">');
     win.document.write('</head><body style="background:#fff; padding:20px;">');
     win.document.write(printContent.innerHTML);

@@ -16,6 +16,10 @@ class AccountManager
             return $next($request);
         }
 
+        if (auth()->check()) {
+            abort(403, 'Unauthorized access to Account Manager portal.');
+        }
+
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json(['ok' => false, 'message' => 'Unauthorized action.'], 403);
         }

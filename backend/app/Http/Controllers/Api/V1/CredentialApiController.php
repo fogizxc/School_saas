@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\School;
+use App\Rules\UnpwnedPassword;
 use App\Services\CredentialManagementService;
 use App\Services\TenantContext;
 use App\User;
+use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +21,45 @@ class CredentialApiController extends Controller
         $this->middleware('auth:web,api');
     }
 
+    protected function validateJson(Request $request, array $rules, array $messages = []): ?JsonResponse
+    {
+        $validator = Validator::make($request->all(), $rules, $messages);
+        if (!$validator->fails()) {
+            return null;
+        }
+
+        return response()->json(['ok' => false, 'status' => 'error', 'errors' => $validator->errors()], 422);
+    }
+
+    protected function authorizeManageTarget(User $target): ?JsonResponse
+    {
+        if ($deny = $this->authorizeCredentialAdmin()) {
+            return $deny;
+        }
+
+        if (!$this->credentialService->canManage(Auth::user(), $target)) {
+            return response()->json(['ok' => false, 'status' => 'error', 'message' => 'Unauthorized to manage credentials for this user.'], 403);
+        }
+
+        return null;
+    }
+
+    protected function rejectCrossTenant(?int $targetSchoolId, string $message, bool $strictMatch = false): ?JsonResponse
+    {
+        $actor = Auth::user();
+        if (!$actor || in_array($actor->user_type, ['super_admin', 'software_owner'], true)) {
+            return null;
+        }
+
+        $mismatch = $strictMatch
+            ? (int) $actor->school_id !== (int) $targetSchoolId
+            : ($actor->school_id && $targetSchoolId && (int) $actor->school_id !== $targetSchoolId);
+
+        return $mismatch
+            ? response()->json(['ok' => false, 'status' => 'error', 'message' => $message], 403)
+            : null;
+    }
+
     /**
      * GET /api/v1/credentials/census
      * Returns total accounts and cadre census breakdown.
@@ -30,7 +70,13 @@ class CredentialApiController extends Controller
             return $deny;
         }
 
-        $schoolId = $request->input('school_id') ?: (TenantContext::getSchool()?->id ?: Auth::user()->school_id);
+        $requestedSchoolId = (int) $request->input('school_id');
+        $schoolId = $requestedSchoolId > 0
+            ? $requestedSchoolId
+            : (TenantContext::getSchool()?->id ?: Auth::user()?->school_id);
+        if ($deny = $this->rejectCrossTenant($schoolId ? (int) $schoolId : null, 'Unauthorized cross-tenant credential census request.')) {
+            return $deny;
+        }
         $census = $this->credentialService->getCadreCensus($schoolId ? (int) $schoolId : null);
 
         return response()->json([
@@ -49,24 +95,28 @@ class CredentialApiController extends Controller
         if ($deny = $this->authorizeCredentialAdmin()) {
             return $deny;
         }
-        $validator = Validator::make($request->all(), [
+        if ($error = $this->validateJson($request, [
             'name'      => 'required|string|max:150',
             'email'     => 'required|email|unique:users,email',
             'user_type' => 'required|string',
             'phone'     => 'nullable|string|max:30',
             'school_id' => 'nullable|exists:schools,id',
-            'password'  => 'nullable|string|min:6',
-        ]);
+            'password'  => 'nullable|string|min:8',
+        ])) {
+            return $error;
+        }
 
-        if ($validator->fails()) {
-            return response()->json(['ok' => false, 'status' => 'error', 'errors' => $validator->errors()], 422);
+        $actor = Auth::user();
+        $requestedSchoolId = $request->filled('school_id') ? (int) $request->input('school_id') : ($actor?->school_id ? (int) $actor->school_id : null);
+        if ($deny = $this->rejectCrossTenant($requestedSchoolId, 'Unauthorized cross-tenant credential creation request.')) {
+            return $deny;
         }
 
         try {
             $user = $this->credentialService->createCredential(
-                $request->all(),
-                Auth::user(),
-                $request->input('school_id')
+                $request->only(['name', 'first_name', 'email', 'user_type', 'phone', 'password', 'username', 'code']),
+                $actor,
+                $requestedSchoolId
             );
 
             return response()->json([
@@ -76,7 +126,7 @@ class CredentialApiController extends Controller
                 'user'          => $user,
                 'data'          => ['user' => $user],
             ], 201);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json(['ok' => false, 'status' => 'error', 'message' => $e->getMessage()], 400);
         }
     }
@@ -91,15 +141,20 @@ class CredentialApiController extends Controller
             return $deny;
         }
 
-        $validator = Validator::make($request->all(), [
+        if ($deny = $this->rejectCrossTenant((int) $request->input('school_id'), 'Unauthorized cross-tenant bulk creation request.', true)) {
+            return $deny;
+        }
+
+        if ($error = $this->validateJson($request, [
             'school_id'   => 'required|exists:schools,id',
-            'user_type'   => 'required|string',
+            'user_type'   => 'required|in:student',
+            'class_id'    => 'nullable|exists:my_classes,id',
             'count'       => 'required|integer|min:1|max:100',
             'name_prefix' => 'required|string|max:100',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['ok' => false, 'status' => 'error', 'errors' => $validator->errors()], 422);
+        ], [
+            'user_type.in' => 'Bulk creation is strictly restricted to students. Staff and administrative roles must be provisioned individually.',
+        ])) {
+            return $error;
         }
 
         try {
@@ -108,7 +163,8 @@ class CredentialApiController extends Controller
                 userType: $request->input('user_type'),
                 count: (int) $request->input('count'),
                 namePrefix: $request->input('name_prefix'),
-                performer: Auth::user()
+                performer: Auth::user(),
+                classId: $request->filled('class_id') ? (int) $request->input('class_id') : null
             );
 
             return response()->json([
@@ -116,7 +172,7 @@ class CredentialApiController extends Controller
                 'status' => 'success',
                 'data'   => $result,
             ], 201);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json(['ok' => false, 'status' => 'error', 'message' => $e->getMessage()], 400);
         }
     }
@@ -127,12 +183,8 @@ class CredentialApiController extends Controller
      */
     public function forceReset(User $user): JsonResponse
     {
-        if ($deny = $this->authorizeCredentialAdmin()) {
+        if ($deny = $this->authorizeManageTarget($user)) {
             return $deny;
-        }
-
-        if (!$this->credentialService->canManage(Auth::user(), $user)) {
-            return response()->json(['ok' => false, 'status' => 'error', 'message' => 'Unauthorized to manage credentials for this user.'], 403);
         }
 
         try {
@@ -143,7 +195,7 @@ class CredentialApiController extends Controller
                 'status' => 'success',
                 'data'   => $result,
             ]);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json(['ok' => false, 'status' => 'error', 'message' => $e->getMessage()], 403);
         }
     }
@@ -154,20 +206,14 @@ class CredentialApiController extends Controller
      */
     public function resetPassword(Request $request, User $user): JsonResponse
     {
-        if ($deny = $this->authorizeCredentialAdmin()) {
+        if ($deny = $this->authorizeManageTarget($user)) {
             return $deny;
         }
 
-        if (!$this->credentialService->canManage(Auth::user(), $user)) {
-            return response()->json(['ok' => false, 'status' => 'error', 'message' => 'Unauthorized to manage credentials for this user.'], 403);
-        }
-
-        $validator = Validator::make($request->all(), [
-            'password' => 'required|string|min:6|confirmed',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['ok' => false, 'status' => 'error', 'errors' => $validator->errors()], 422);
+        if ($error = $this->validateJson($request, [
+            'password' => ['required', 'string', 'min:8', 'confirmed', new UnpwnedPassword],
+        ])) {
+            return $error;
         }
 
         try {
@@ -178,7 +224,7 @@ class CredentialApiController extends Controller
                 'status'  => 'success',
                 'message' => "Password updated for {$user->name}",
             ]);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json(['ok' => false, 'status' => 'error', 'message' => $e->getMessage()], 403);
         }
     }
@@ -189,12 +235,8 @@ class CredentialApiController extends Controller
      */
     public function toggleStatus(User $user): JsonResponse
     {
-        if ($deny = $this->authorizeCredentialAdmin()) {
+        if ($deny = $this->authorizeManageTarget($user)) {
             return $deny;
-        }
-
-        if (!$this->credentialService->canManage(Auth::user(), $user)) {
-            return response()->json(['ok' => false, 'status' => 'error', 'message' => 'Unauthorized to manage credentials for this user.'], 403);
         }
 
         try {
@@ -206,7 +248,7 @@ class CredentialApiController extends Controller
                 'new_status' => $newStatus,
                 'message'    => "Account state updated for {$user->name}",
             ]);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json(['ok' => false, 'status' => 'error', 'message' => $e->getMessage()], 403);
         }
     }

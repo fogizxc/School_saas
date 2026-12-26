@@ -138,11 +138,11 @@ class PanelConsolidationTest extends TestCase
     {
         $response = $this->actingAs($this->schoolOwner)->get('/dashboard');
         $response->assertStatus(200);
-        $response->assertSee('Executive Cockpit');
+        $response->assertSee('Owner Dashboard');
 
-        // School Owner has full Campus Admin powers over student admissions
+        // Student admissions are exclusively managed by Account Manager; School Owner manages classes & settings
         $admitResponse = $this->actingAs($this->schoolOwner)->get(route('students.create'));
-        $admitResponse->assertStatus(200);
+        $admitResponse->assertRedirect(route('owner.dashboard'));
 
         // School Owner can access class levels
         $classesResponse = $this->actingAs($this->schoolOwner)->get(route('classes.index'));
@@ -173,7 +173,7 @@ class PanelConsolidationTest extends TestCase
         // Visiting /dashboard renders School Owner dashboard
         $response = $this->get('/dashboard');
         $response->assertStatus(200);
-        $response->assertSee('Executive Cockpit');
+        $response->assertSee('Owner Dashboard');
     }
 
     public function test_all_operational_portals_accessible_by_respective_cadres()
@@ -269,4 +269,3 @@ class PanelConsolidationTest extends TestCase
         $this->assertDatabaseMissing('dorms', ['id' => $dorm->id]);
     }
 }
-

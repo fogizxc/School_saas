@@ -205,11 +205,11 @@
                                 <td>
                                     <div class="d-flex align-items-center">
                                         <div class="mr-2">
-                                            <img src="{{ $d['user']->photo ?: asset('assets/images/student-leo.jpg') }}" width="36" height="36" class="rounded-circle border" style="object-fit: cover;">
+                                            <img src="{{ ($d['user']?->photo) ?: Qs::getDefaultUserImage() }}" width="36" height="36" class="rounded-circle border" style="object-fit: cover;" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                                         </div>
                                         <div>
-                                            <div class="font-weight-bold text-dark">{{ $d['user']->name ?? 'Student' }}</div>
-                                            <div class="text-muted font-size-xs">{{ $d['user']->email ?? 'No email' }}</div>
+                                            <div class="font-weight-bold text-dark">{{ $d['user']?->name ?? 'Student' }}</div>
+                                            <div class="text-muted font-size-xs">{{ $d['user']?->email ?? 'No email' }}</div>
                                         </div>
                                     </div>
                                 </td>
@@ -267,16 +267,16 @@
                             <div class="modal fade" id="awardHonorModal{{ $d['record']->id }}" tabindex="-1" role="dialog" aria-hidden="true">
                                 <div class="modal-dialog modal-dialog-centered" role="document">
                                     <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
-                                        <div class="modal-header text-white" style="background: linear-gradient(135deg, #B68D40, #D5AF62); border-top-left-radius: 16px; border-top-right-radius: 16px;">
+                                        <div class="modal-header text-dark" style="background: #FAF7F2; border-bottom: 1px solid #D5AF62; border-top-left-radius: 14px; border-top-right-radius: 14px;">
                                             <h5 class="modal-title font-weight-bold text-dark"><i class="icon-medal mr-2"></i> Confer Principal's Distinction</h5>
                                             <button type="button" class="close text-dark" data-dismiss="modal">&times;</button>
                                         </div>
                                         <form method="POST" action="{{ route('principal.academics.award_honor') }}">
                                             @csrf
-                                            <input type="hidden" name="student_id" value="{{ $d['user']->id }}">
+                                            <input type="hidden" name="student_id" value="{{ $d['user']?->id }}">
                                             <div class="modal-body p-4 text-left">
                                                 <div class="mb-3">
-                                                    <span class="font-weight-bold text-dark">{{ $d['user']->name }}</span>
+                                                    <span class="font-weight-bold text-dark">{{ $d['user']?->name ?? 'Student' }}</span>
                                                     <div class="text-muted font-size-xs">{{ $d['class_name'] }} &bull; {{ $d['adm_no'] }}</div>
                                                 </div>
                                                 <div class="form-group mb-3">
@@ -318,6 +318,56 @@
                     </tbody>
                 </table>
             </div>
+
+            @foreach($dossiers as $d)
+                @if($d['is_top_star'] && !$d['has_honor'])
+                    <!-- Award Honor Modal for {{ $d['user']?->name ?? 'Student' }} -->
+                    <div class="modal fade" id="awardHonorModal{{ $d['record']->id }}" tabindex="-1" role="dialog" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered" role="document">
+                            <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+                                <div class="modal-header text-dark" style="background: #F4EAD5; border-top-left-radius: 16px; border-top-right-radius: 16px;">
+                                    <h5 class="modal-title font-weight-bold text-dark"><i class="icon-medal mr-2"></i> Confer Principal's Distinction</h5>
+                                    <button type="button" class="close text-dark" data-dismiss="modal">&times;</button>
+                                </div>
+                                <form method="POST" action="{{ route('principal.academics.award_honor') }}">
+                                    @csrf
+                                    <input type="hidden" name="student_id" value="{{ $d['user']?->id }}">
+                                    <div class="modal-body p-4 text-left">
+                                        <div class="mb-3">
+                                            <span class="font-weight-bold text-dark">{{ $d['user']?->name ?? 'Student' }}</span>
+                                            <div class="text-muted font-size-xs">{{ $d['class_name'] }} &bull; {{ $d['adm_no'] }}</div>
+                                        </div>
+                                        <div class="form-group mb-3">
+                                            <label class="font-weight-semibold text-dark font-size-sm">Honors Award Title</label>
+                                            <input type="text" name="title" class="form-control" value="Principal's Golden Distinction: Dean's Honor Roll" required style="border-radius: 8px;">
+                                        </div>
+                                        <div class="form-group mb-3">
+                                            <label class="font-weight-semibold text-dark font-size-sm">Category</label>
+                                            <select name="category" class="form-control" required style="border-radius: 8px;">
+                                                <option value="academic" selected>Academic Distinction</option>
+                                                <option value="stem">STEM Innovation</option>
+                                                <option value="leadership">Institutional Leadership</option>
+                                                <option value="arts">Arts & Humanities</option>
+                                                <option value="sports">Athletic Distinction</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group mb-0">
+                                            <label class="font-weight-semibold text-dark font-size-sm">Official Citation / Quote</label>
+                                            <textarea name="citation" class="form-control" rows="3" required style="border-radius: 8px;">In recognition of outstanding academic distinction, intellectual curiosity, and maintaining top academic standing.</textarea>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer bg-light" style="border-bottom-left-radius: 16px; border-bottom-right-radius: 16px;">
+                                        <button type="button" class="btn btn-secondary font-weight-semibold" data-dismiss="modal">Cancel</button>
+                                        <button type="submit" class="btn btn-warning text-dark font-weight-bold" style="background: #D5AF62; border: none; border-radius: 8px;">
+                                            <i class="icon-checkmark mr-1"></i> Confer Distinction
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            @endforeach
         </div>
     </div>
 

@@ -13,7 +13,6 @@ use App\Models\SubscriptionInvoice;
 use App\Services\Fees\OfflineFeeBillingService;
 use App\Services\TenantContext;
 use App\User;
-use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -449,7 +448,7 @@ class OfflineFeeCommissionBillingTest extends TestCase
         // 1. Bursar accesses the platform commission desk
         $deskResponse = $this->actingAs($this->bursarA)->get(route('accountant.platform_commission', ['month' => $month]));
         $deskResponse->assertStatus(200);
-        $deskResponse->assertSee('Bursar Platform Commission Desk');
+        $deskResponse->assertSee('Platform Commission Settlement');
         $deskResponse->assertSee($invoice->invoice_number);
         $deskResponse->assertSee('500.00');
 

@@ -12,7 +12,7 @@
 @section('content')
 <div class="row mb-3">
     <div class="col-md-12">
-        <div class="card shadow-sm border-0" style="border-radius: 12px; background: linear-gradient(135deg, #0b1f3a 0%, #17365d 100%); color: #fff;">
+        <div class="card shadow-sm border-0" style="border-radius: 12px; background: #10223D; color: #fff;">
             <div class="card-body p-4">
                 <div class="d-flex align-items-center justify-content-between flex-wrap">
                     <div>

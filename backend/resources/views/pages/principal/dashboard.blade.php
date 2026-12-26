@@ -1,29 +1,25 @@
 @extends('layouts.master')
-@section('page_title', 'Head of School — Principal’s Executive Cockpit')
+@section('page_title', 'Principal Dashboard')
 
 @section('content')
 <div class="student-portal-wrapper">
 
     @if(session('flash_success'))
         <div class="alert alert-success alert-styled-left alert-arrow-left alert-bordered mb-4" style="background: #E8F5E9; border-color: #4CAF50; color: #1B5E20; border-radius: 12px;">
-            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Success!</span> {{ session('flash_success') }}
+            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i></span> {{ session('flash_success') }}
         </div>
     @endif
 
-    <!-- =========================================================================
-         TOP GREETING & ACADEMIC STATUS (Exact Student Panel 3-Column Layout)
-         ========================================================================= -->
     <div class="row align-items-center mb-4">
-        <!-- Greeting Left -->
         <div class="col-lg-5 col-md-12 mb-3 mb-lg-0">
             <h1 class="student-welcome-title mb-1">
-                Head of School Cockpit
+                Principal Dashboard
             </h1>
             <p class="student-welcome-subtitle mb-0">
                 <span class="badge badge-light mr-1" style="color: #4E0D1B; background: #FAF6F0; border: 1px solid rgba(78, 13, 27, 0.1); font-size: 11.5px; font-weight: 600;">
                     <i class="icon-calendar mr-1"></i> {{ date('l, M j, Y') }}
                 </span>
-                Welcome back, Dr. Vance! Institutional leadership & campus governance.
+                {{ Auth::user()->name ?? 'Principal' }} &bull; School administration &amp; academic oversight
             </p>
         </div>
 
@@ -43,13 +39,13 @@
         <!-- Right: Executive Profile Pill Card -->
         <div class="col-lg-4 col-md-6">
             <div class="student-profile-header-card d-flex align-items-center p-2 px-3">
-                <img src="{{ asset('assets/images/principal-vance.jpg') }}" alt="Dr. Vance" class="student-header-avatar mr-3" onerror="this.src='{{ asset('global_assets/images/user.png') }}';">
+                <img src="{{ Auth::user()->photo ?: asset('global_assets/images/user.png') }}" alt="{{ Auth::user()->name ?? 'Principal' }}" class="student-header-avatar mr-3" onerror="this.src='{{ asset('global_assets/images/user.png') }}';">
                 <div class="student-header-meta text-truncate">
                     <div class="student-header-name font-weight-bold text-white text-truncate">
-                        Dr. Arthur Vance • Provost
+                        {{ Auth::user()->name ?? 'Principal' }} &bull; Head of School
                     </div>
                     <div class="student-header-teacher text-white-50 font-size-sm">
-                        Head of School • Inspired Academy
+                        {{ Qs::getSetting('system_name') ?: 'Principal Office' }}
                     </div>
                 </div>
             </div>
@@ -80,7 +76,7 @@
             <div class="student-card p-3 text-center">
                 <div class="student-stat-label">Student Roll Call</div>
                 <div class="student-stat-kpi mt-1" style="color: #10B981;">{{ $metrics['student_attendance_rate'] }}%</div>
-                <div class="student-stat-sub">{{ $metrics['total_students'] }} Enrolled Scholars</div>
+                <div class="student-stat-sub">{{ $metrics['total_students'] }} Enrolled Students</div>
             </div>
         </div>
         <div class="col-md-3 col-6 mb-3">
@@ -96,7 +92,7 @@
             <a href="{{ route('principal.discipline') }}" class="text-decoration-none">
                 <div class="student-card p-3 text-center">
                     <div class="student-stat-label">Disciplinary Fines</div>
-                    <div class="student-stat-kpi mt-1" style="color: #EF4444;">${{ number_format($metrics['disciplinary_fines']['pending_amount'], 2) }}</div>
+                    <div class="student-stat-kpi mt-1" style="color: #EF4444;">₹{{ number_format($metrics['disciplinary_fines']['pending_amount'], 2) }}</div>
                     <div class="student-stat-sub">{{ $metrics['disciplinary_fines']['pending_count'] }} Sanction Fines Queued</div>
                 </div>
             </a>

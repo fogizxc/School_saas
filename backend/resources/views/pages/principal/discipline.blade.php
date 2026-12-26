@@ -22,7 +22,7 @@
                 <i class="icon-plus-circle2 mr-1"></i> Log Disciplinary Offense
             </button>
             <a href="{{ route('principal.dashboard') }}" class="btn btn-outline-dark btn-sm font-weight-semibold shadow-sm" style="border-radius: 8px;">
-                <i class="icon-arrow-left52 mr-1"></i> Cockpit
+                <i class="icon-arrow-left52 mr-1"></i> Dashboard
             </a>
         </div>
     </div>
@@ -51,7 +51,7 @@
                     <div class="d-flex align-items-center justify-content-between">
                         <div>
                             <div class="text-muted font-size-xs text-uppercase font-weight-bold">Pending Fine Balance</div>
-                            <h3 class="font-weight-bold mb-0 text-warning mt-1">${{ number_format($pending_fines_amount, 2) }}</h3>
+                            <h3 class="font-weight-bold mb-0 text-warning mt-1">₹{{ number_format($pending_fines_amount, 2) }}</h3>
                         </div>
                         <div class="rounded-circle p-2" style="background: rgba(245, 158, 11, 0.1); color: #F59E0B;">
                             <i class="icon-credit-card font-size-lg"></i>
@@ -67,7 +67,7 @@
                     <div class="d-flex align-items-center justify-content-between">
                         <div>
                             <div class="text-muted font-size-xs text-uppercase font-weight-bold">Fines Cleared by Bursar</div>
-                            <h3 class="font-weight-bold mb-0 text-success mt-1">${{ number_format($collected_fines_amount, 2) }}</h3>
+                            <h3 class="font-weight-bold mb-0 text-success mt-1">₹{{ number_format($collected_fines_amount, 2) }}</h3>
                         </div>
                         <div class="rounded-circle p-2" style="background: rgba(16, 185, 129, 0.1); color: #10B981;">
                             <i class="icon-checkmark4 font-size-lg"></i>
@@ -152,7 +152,7 @@
                                 </td>
                                 <td>
                                     @if($rec->fine_amount > 0)
-                                        <div class="font-weight-bold text-danger">${{ number_format($rec->fine_amount, 2) }}</div>
+                                        <div class="font-weight-bold text-danger">₹{{ number_format($rec->fine_amount, 2) }}</div>
                                         @if($rec->fine_status === 'paid')
                                             <span class="badge badge-success font-weight-semibold font-size-xs" style="border-radius: 4px;">Paid to Bursar</span>
                                         @elseif($rec->fine_status === 'waived')
@@ -214,12 +214,12 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            
+
             <form method="POST" action="{{ route('principal.discipline.store') }}">
                 @csrf
                 <div class="modal-body p-4">
                     <div class="form-group mb-3">
-                        <label class="font-weight-semibold text-dark font-size-sm">Select Student Scholar <span class="text-danger">*</span></label>
+                        <label class="font-weight-semibold text-dark font-size-sm">Select Student <span class="text-danger">*</span></label>
                         <select name="student_id" class="form-control" required style="border-radius: 8px;">
                             <option value="">-- Choose Student --</option>
                             @foreach($students as $st)
@@ -267,7 +267,7 @@
                             </select>
                         </div>
                         <div class="col-6 form-group mb-3">
-                            <label class="font-weight-semibold text-dark font-size-sm">Fine Amount ($)</label>
+                            <label class="font-weight-semibold text-dark font-size-sm">Fine Amount (₹)</label>
                             <input type="number" step="0.01" name="fine_amount" class="form-control" placeholder="0.00" value="25.00" style="border-radius: 8px;">
                         </div>
                     </div>

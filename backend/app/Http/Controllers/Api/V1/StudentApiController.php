@@ -2,19 +2,17 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Controllers\Controller;
 use App\Helpers\Qs;
+use App\Http\Controllers\Controller;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\Mark;
 use App\Models\PaymentRecord;
 use App\Models\StudentRecord;
-use App\Models\Subject;
 use App\Models\TimeTableRecord;
-use App\User;
+use App\Services\StudentMarksheetDataService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 
 class StudentApiController extends Controller
@@ -24,18 +22,23 @@ class StudentApiController extends Controller
         $this->middleware(['auth:api', 'student']);
     }
 
+    protected function currentStudentRecord(Request $request, array $with = []): ?StudentRecord
+    {
+        return StudentRecord::where('user_id', $request->user()->id)
+            ->when($with, fn ($q) => $q->with($with))
+            ->first();
+    }
+
     /**
      * GET /api/v1/student/dashboard
      */
     public function dashboard(Request $request): JsonResponse
     {
         $user = $request->user();
-        $sr = StudentRecord::where('user_id', $user->id)
-            ->with(['my_class', 'section'])
-            ->first();
+        $sr = $this->currentStudentRecord($request, ['my_class', 'section']);
 
         $feesDue = PaymentRecord::where('student_id', $user->id)
-            ->where('paid', 0)
+            ->where('paid', false)
             ->sum('balance');
 
         return response()->json([
@@ -61,9 +64,19 @@ class StudentApiController extends Controller
     public function grades(Request $request): JsonResponse
     {
         $user = $request->user();
+        $sr = $this->currentStudentRecord($request);
+        $schoolId = $sr?->school_id ?: $user->school_id;
+
+        if (!StudentMarksheetDataService::isSessionResultReleased($schoolId)) {
+            return response()->json([
+                'ok'       => false,
+                'released' => false,
+                'message'  => 'Term Examination Results Locked: Official marks are pending Principal moderation release.',
+            ], 403);
+        }
 
         $marks = Mark::where('student_id', $user->id)
-            ->with(['subject', 'exam'])
+            ->with(['subject', 'exam', 'grade'])
             ->latest()
             ->get();
 
@@ -78,14 +91,42 @@ class StudentApiController extends Controller
      */
     public function timetable(Request $request): JsonResponse
     {
-        $user = $request->user();
-        $sr = StudentRecord::where('user_id', $user->id)->first();
+        $sr = $this->currentStudentRecord($request);
 
         $schedule = [];
         if ($sr) {
             $schedule = TimeTableRecord::where('my_class_id', $sr->my_class_id)
-                ->with(['my_class', 'exam'])
-                ->get();
+                ->with([
+                    'my_class',
+                    'exam',
+                    'tt_entries' => function ($q) {
+                        $q->orderBy('day')
+                          ->orderBy('exam_date')
+                          ->orderBy('timestamp_from')
+                          ->with(['subject.teacher:id,name', 'time_slot']);
+                    },
+                ])
+                ->get()
+                ->map(function ($record) {
+                    $payload = $record->toArray();
+                    $payload['entries'] = $record->tt_entries->map(function ($entry) {
+                        return [
+                            'id'             => $entry->id,
+                            'day'            => $entry->day,
+                            'exam_date'      => $entry->exam_date,
+                            'subject_id'     => $entry->subject_id,
+                            'subject_name'   => $entry->subject?->name,
+                            'teacher_name'   => $entry->subject?->teacher?->name,
+                            'time_from'      => $entry->time_slot?->time_from,
+                            'time_to'        => $entry->time_slot?->time_to,
+                            'time_range'     => $entry->time_slot?->full,
+                            'timestamp_from' => $entry->timestamp_from,
+                            'timestamp_to'   => $entry->timestamp_to,
+                        ];
+                    })->values();
+
+                    return $payload;
+                });
         }
 
         return response()->json([
@@ -118,7 +159,7 @@ class StudentApiController extends Controller
     public function assignments(Request $request): JsonResponse
     {
         $user = $request->user();
-        $sr = StudentRecord::where('user_id', $user->id)->first();
+        $sr = $this->currentStudentRecord($request);
 
         if (!$sr) {
             return response()->json(['ok' => true, 'data' => []]);
@@ -133,7 +174,7 @@ class StudentApiController extends Controller
             }])
             ->latest('due_date')
             ->get()
-            ->map(function ($assignment) use ($user) {
+            ->map(function ($assignment) {
                 $sub = $assignment->submissions->first();
                 return [
                     'id'           => $assignment->id,
@@ -165,7 +206,7 @@ class StudentApiController extends Controller
     public function submitAssignment(Request $request): JsonResponse
     {
         $user = $request->user();
-        $sr = StudentRecord::where('user_id', $user->id)->first();
+        $sr = $this->currentStudentRecord($request);
 
         if (!$sr) {
             return response()->json(['ok' => false, 'message' => 'Student record not found.'], 404);
@@ -200,7 +241,7 @@ class StudentApiController extends Controller
         if ($request->hasFile('file') && $request->file('file')->isValid()) {
             $file = $request->file('file');
             $fileName = 'sub_' . $assignment->id . '_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
-            $filePath = $file->storeAs('assignments/submissions/' . $assignment->school_id, $fileName, 'public');
+            $filePath = $file->storeAs('private/student_submissions/' . ($assignment->school_id ?: $user->school_id), $fileName, 'local');
         }
 
         $submission = AssignmentSubmission::updateOrCreate(

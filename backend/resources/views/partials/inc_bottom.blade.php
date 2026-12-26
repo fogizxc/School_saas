@@ -47,12 +47,94 @@
 
 <script>
     if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function() {
-            navigator.serviceWorker.register('/sw.js').then(function(reg) {
-                // Service worker registered
-            }).catch(function(err) {
-                // Fail silently
+        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+            // Unregister any active Service Workers on localhost to avoid hijacking local dev requests
+            navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                for (var registration of registrations) {
+                    registration.unregister();
+                }
             });
-        });
+            if (window.caches) {
+                caches.keys().then(function(names) {
+                    for (var name of names) caches.delete(name);
+                });
+            }
+        } else {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js').then(function(reg) {
+                    window.lumoraSwRegistration = reg;
+                }).catch(function(err) {
+                    // Fail silently
+                });
+            });
+        }
     }
+
+    window.lumoraSavePushSubscription = function(subscription) {
+        if (!subscription) return Promise.resolve(null);
+        const json = subscription.toJSON ? subscription.toJSON() : subscription;
+        return fetch('{{ route("push.subscribe") }}', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify(json)
+        }).then(r => r.json());
+    };
+
+    @if(Auth::check())
+    (function () {
+        var rtConfig = @json(\App\Services\RealtimeSyncService::clientConfig(Auth::user(), 'web'));
+        if (!rtConfig || !rtConfig.enabled || !rtConfig.ws_url || !('WebSocket' in window)) {
+            return;
+        }
+        var ws, retryMs = 1500;
+        function connectLumoraSocket() {
+            try {
+                ws = new WebSocket(rtConfig.ws_url);
+                ws.onmessage = function (ev) {
+                    try {
+                        var pkt = JSON.parse(ev.data);
+                        if (pkt.event === 'pusher:connection_established') {
+                            var sockData = JSON.parse(pkt.data || '{}');
+                            var socketId = sockData.socket_id;
+                            (rtConfig.channels || []).forEach(function (channelName) {
+                                fetch(rtConfig.auth_endpoint, {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                                        'Accept': 'application/json'
+                                    },
+                                    body: JSON.stringify({ socket_id: socketId, channel_name: channelName })
+                                })
+                                .then(function (r) { return r.json(); })
+                                .then(function (authData) {
+                                    if (authData && authData.auth && ws.readyState === 1) {
+                                        ws.send(JSON.stringify({
+                                            event: 'pusher:subscribe',
+                                            data: { auth: authData.auth, channel: channelName }
+                                        }));
+                                    }
+                                }).catch(function () {});
+                            });
+                        } else if (pkt.event === 'campus.updated') {
+                            var detail = typeof pkt.data === 'string' ? JSON.parse(pkt.data) : (pkt.data || {});
+                            window.dispatchEvent(new CustomEvent('lumora:realtime', { detail: detail }));
+                        }
+                    } catch (e) {}
+                };
+                ws.onclose = function () {
+                    setTimeout(connectLumoraSocket, Math.min(retryMs, 15000));
+                    retryMs = Math.min(retryMs * 1.5, 15000);
+                };
+            } catch (e) {}
+        }
+        connectLumoraSocket();
+    })();
+    @endif
 </script>

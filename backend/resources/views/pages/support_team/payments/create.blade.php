@@ -18,7 +18,7 @@
     box-shadow: 0 4px 18px rgba(16, 34, 61, 0.04);
 }
 .lumora-header {
-    background: linear-gradient(135deg, #10223D 0%, #1A365D 100%);
+    background: #10223D;
     color: #FFFFFF;
     border-radius: 14px;
     padding: 22px 28px;
@@ -60,7 +60,7 @@
     color: var(--lumora-navy);
 }
 .preview-card {
-    background: linear-gradient(145deg, #FFFFFF 0%, #FDFBF7 100%);
+    background: #FDFBF7;
     border: 1.5px dashed rgba(16, 34, 61, 0.18);
     border-radius: 14px;
     padding: 24px;
@@ -116,25 +116,25 @@
             <div class="mb-4 pb-3 border-bottom">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="font-size-xs text-uppercase font-weight-bold" style="color: var(--lumora-slate); letter-spacing: 0.5px;">
-                        <i class="icon-magic-wand mr-1 text-warning"></i> Quick Schedule Presets
+                        Quick Schedule Templates
                     </span>
                     <small class="text-muted">Click to auto-fill</small>
                 </div>
                 <div class="d-flex flex-wrap">
                     <button type="button" class="btn btn-preset" onclick="applyPreset('Term 1 Tuition Fee', 'tuition', 1250, 30, 50, 'Standard tuition covering academic instruction and continuous assessments.')">
-                        🎓 Tuition ($1,250)
+                        Tuition (₹1,250)
                     </button>
                     <button type="button" class="btn btn-preset" onclick="applyPreset('Annual Examination & CBT Fee', 'examination', 180, 45, 20, 'Covers mid-term, terminal exams, and digital CBT lab usage.')">
-                        📝 Examination ($180)
+                        Examination (₹180)
                     </button>
                     <button type="button" class="btn btn-preset" onclick="applyPreset('STEM & Science Laboratory Levy', 'laboratory', 220, 30, 25, 'Laboratory consumables, equipment maintenance, and robotics.')">
-                        🔬 Science Lab ($220)
+                        Science Lab (₹220)
                     </button>
                     <button type="button" class="btn btn-preset" onclick="applyPreset('Sports, Fitness & Physical Ed', 'sports', 95, 30, 10, 'Sports uniforms, tournaments, track & field amenities.')">
-                        ⚽ Sports & Athletics ($95)
+                        Sports &amp; Athletics (₹95)
                     </button>
                     <button type="button" class="btn btn-preset" onclick="applyPreset('Library & ICT Technology Fee', 'library', 140, 30, 15, 'High-speed campus Wi-Fi, digital library e-books, and tablets.')">
-                        💻 Tech & Library ($140)
+                        Tech &amp; Library (₹140)
                     </button>
                 </div>
             </div>
@@ -149,15 +149,15 @@
                     </label>
                     <div class="fee-head-selector mb-2">
                         <input type="hidden" name="fee_head" id="fee_head_input" value="{{ old('fee_head', 'tuition') }}">
-                        <span class="fee-head-pill active" data-head="tuition" onclick="selectFeeHead('tuition')">🎓 Tuition</span>
-                        <span class="fee-head-pill" data-head="examination" onclick="selectFeeHead('examination')">📝 Examination</span>
-                        <span class="fee-head-pill" data-head="laboratory" onclick="selectFeeHead('laboratory')">🔬 Science / Lab</span>
-                        <span class="fee-head-pill" data-head="transportation" onclick="selectFeeHead('transportation')">🚌 Transportation</span>
-                        <span class="fee-head-pill" data-head="sports" onclick="selectFeeHead('sports')">⚽ Sports & Activities</span>
-                        <span class="fee-head-pill" data-head="admission" onclick="selectFeeHead('admission')">📋 Admission / Registration</span>
-                        <span class="fee-head-pill" data-head="library" onclick="selectFeeHead('library')">💻 Library & Tech</span>
-                        <span class="fee-head-pill" data-head="hostel" onclick="selectFeeHead('hostel')">🏢 Hostel & Boarding</span>
-                        <span class="fee-head-pill" data-head="miscellaneous" onclick="selectFeeHead('miscellaneous')">📦 Miscellaneous</span>
+                        <span class="fee-head-pill active" data-head="tuition" onclick="selectFeeHead('tuition')">Tuition</span>
+                        <span class="fee-head-pill" data-head="examination" onclick="selectFeeHead('examination')">Examination</span>
+                        <span class="fee-head-pill" data-head="laboratory" onclick="selectFeeHead('laboratory')">Science / Lab</span>
+                        <span class="fee-head-pill" data-head="transportation" onclick="selectFeeHead('transportation')">Transportation</span>
+                        <span class="fee-head-pill" data-head="sports" onclick="selectFeeHead('sports')">Sports &amp; Activities</span>
+                        <span class="fee-head-pill" data-head="admission" onclick="selectFeeHead('admission')">Admission / Registration</span>
+                        <span class="fee-head-pill" data-head="library" onclick="selectFeeHead('library')">Library &amp; Tech</span>
+                        <span class="fee-head-pill" data-head="hostel" onclick="selectFeeHead('hostel')">Hostel &amp; Boarding</span>
+                        <span class="fee-head-pill" data-head="miscellaneous" onclick="selectFeeHead('miscellaneous')">Miscellaneous</span>
                     </div>
                 </div>
 
@@ -306,12 +306,12 @@
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="text-muted font-size-sm">Invoice Amount</span>
                         <span class="font-weight-bold font-size-lg text-dark" id="preview_amount" style="font-size: 24px; color: var(--lumora-navy);">
-                            $0.00
+                            ₹0.00
                         </span>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mt-1 font-size-xs text-muted" id="preview_late_fee_row">
                         <span>Late Penalty</span>
-                        <span class="text-danger font-weight-bold" id="preview_late_fee">+$0.00 after due date</span>
+                        <span class="text-danger font-weight-bold" id="preview_late_fee">+₹0.00 after due date</span>
                     </div>
                 </div>
 
@@ -382,12 +382,12 @@ function updatePreview() {
 
     document.getElementById('preview_title').innerText = title;
     document.getElementById('preview_head_badge').innerText = head.toUpperCase();
-    document.getElementById('preview_amount').innerText = '$' + amountVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    document.getElementById('preview_amount').innerText = '₹' + amountVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     document.getElementById('preview_class_badge').innerHTML = '<i class="icon-users mr-1"></i> ' + className;
     document.getElementById('preview_desc').innerText = desc;
 
     if (lateFeeVal > 0) {
-        document.getElementById('preview_late_fee').innerText = '+$' + lateFeeVal.toFixed(2) + ' after due date';
+        document.getElementById('preview_late_fee').innerText = '+₹' + lateFeeVal.toFixed(2) + ' after due date';
         document.getElementById('preview_late_fee_row').style.display = 'flex';
     } else {
         document.getElementById('preview_late_fee_row').style.display = 'none';

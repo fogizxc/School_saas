@@ -8,6 +8,7 @@ use App\Http\Requests\Subject\SubjectUpdate;
 use App\Repositories\MyClassRepo;
 use App\Repositories\UserRepo;
 use App\Http\Controllers\Controller;
+use App\Models\Mark;
 
 class SubjectController extends Controller
 {
@@ -67,6 +68,11 @@ class SubjectController extends Controller
         if (!$sub) {
             return back()->with('flash_danger', 'Subject not found.');
         }
+
+        if (Mark::where('subject_id', $sub->id)->exists()) {
+            return back()->with('flash_danger', 'Cannot delete subject that has recorded exam marks. Archive or retain it for academic audit compliance.');
+        }
+
         $sub->delete();
         return back()->with('flash_success', __('msg.del_ok'));
     }

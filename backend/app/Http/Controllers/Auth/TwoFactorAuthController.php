@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Services\TwoFactorAuthService;
 use App\Services\SecurityAlertService;
+use App\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 
 class TwoFactorAuthController extends Controller
 {
@@ -69,6 +71,9 @@ class TwoFactorAuthController extends Controller
         ]);
 
         $user = Auth::user();
+        if ($user->hasTwoFactorEnabled()) {
+            return redirect()->route('home')->with('flash_info', 'Two-factor authentication is already active on your account.');
+        }
         $secret = session('mfa_enroll_secret');
         $recovery = session('mfa_enroll_recovery');
 
@@ -196,11 +201,24 @@ class TwoFactorAuthController extends Controller
         ]);
 
         $user = Auth::user();
-        $hashedCodes = json_decode($user->two_factor_recovery_codes, true) ?: [];
 
-        $result = TwoFactorAuthService::verifyAndConsumeRecoveryCode($request->recovery_code, $hashedCodes);
+        $outcome = DB::transaction(function () use ($user, $request) {
+            $lockedUser = User::withoutGlobalScopes()->where('id', $user->id)->lockForUpdate()->firstOrFail();
+            $hashedCodes = json_decode($lockedUser->two_factor_recovery_codes, true) ?: [];
+            $result = TwoFactorAuthService::verifyAndConsumeRecoveryCode($request->recovery_code, $hashedCodes);
 
-        if (!$result['valid']) {
+            if (!$result['valid']) {
+                return ['valid' => false, 'user' => $lockedUser];
+            }
+
+            $lockedUser->forceFill([
+                'two_factor_recovery_codes' => json_encode($result['remaining_hashed']),
+            ])->save();
+
+            return ['valid' => true, 'user' => $lockedUser, 'remaining_hashed' => $result['remaining_hashed']];
+        });
+
+        if (!$outcome['valid']) {
             SecurityAlertService::log(
                 'MFA_RECOVERY_CODE_FAILED',
                 "Invalid recovery code entered for user #{$user->id} from IP {$request->ip()}.",
@@ -211,13 +229,8 @@ class TwoFactorAuthController extends Controller
             return redirect()->back()->with('flash_danger', 'Invalid or already consumed recovery code.');
         }
 
-        $user->forceFill([
-            'two_factor_recovery_codes' => json_encode($result['remaining_hashed']),
-        ])->save();
-
+        $remainingCount = count($outcome['remaining_hashed']);
         session(['mfa_verified' => true]);
-
-        $remainingCount = count($result['remaining_hashed']);
         SecurityAlertService::log(
             'MFA_RECOVERY_CODE_USED',
             "User #{$user->id} used a single-use recovery code. {$remainingCount} codes remaining.",

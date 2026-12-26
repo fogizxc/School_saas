@@ -76,27 +76,37 @@
         </div>
     </div>
 
+    @php
+        $marksColl = collect($marks);
+        $marksCount = $marksColl->count();
+        $classAvgScore = $marksCount > 0 ? round($marksColl->avg('total'), 1) : 0;
+        $passingStudents = $marksColl->filter(fn($r) => ($r['total'] ?? 0) >= 33)->count();
+        $passingRatePct = $marksCount > 0 ? round(($passingStudents / $marksCount) * 100) : 0;
+    @endphp
     <!-- Quick Assessment Stats -->
     <div class="row mb-4">
         <div class="col-sm-6 col-xl-3 mb-3">
             <div class="teacher-card p-3 h-100 text-center">
                 <div class="font-size-xs text-muted font-weight-bold text-uppercase">Class Average</div>
-                <div class="font-weight-bold mt-1 text-dark" style="font-size: 24px;">87.2 / 100</div>
-                <div class="font-size-xs text-success"><i class="icon-arrow-up8"></i> Grade A Average</div>
+                <div class="font-weight-bold mt-1 text-dark" style="font-size: 24px;">{{ $marksCount > 0 ? ($classAvgScore . ' / 100') : '—' }}</div>
+                <div class="font-size-xs text-success"><i class="icon-arrow-up8"></i> {{ $marksCount > 0 ? ($classAvgScore >= 80 ? 'Distinction Tier' : ($classAvgScore >= 60 ? 'Merit Tier' : 'Active Cohort')) : 'No marks recorded' }}</div>
             </div>
         </div>
         <div class="col-sm-6 col-xl-3 mb-3">
             <div class="teacher-card p-3 h-100 text-center">
                 <div class="font-size-xs text-muted font-weight-bold text-uppercase">Passing Rate</div>
-                <div class="font-weight-bold mt-1 text-success" style="font-size: 24px;">100%</div>
-                <div class="font-size-xs text-muted">All Students Above 50%</div>
+                <div class="font-weight-bold mt-1 text-success" style="font-size: 24px;">{{ $marksCount > 0 ? ($passingRatePct . '%') : '—' }}</div>
+                <div class="font-size-xs text-muted">{{ $passingStudents }} / {{ $marksCount }} Students &ge; 33%</div>
             </div>
         </div>
         <div class="col-sm-6 col-xl-3 mb-3">
             <div class="teacher-card p-3 h-100 text-center">
                 <div class="font-size-xs text-muted font-weight-bold text-uppercase">Top Score</div>
-                <div class="font-weight-bold mt-1" style="color: #B68D40; font-size: 24px;">94 / 100</div>
-                <div class="font-size-xs text-muted">Student Rohan (A+)</div>
+                @php
+                    $topRow = collect($marks)->sortByDesc('total')->first();
+                @endphp
+                <div class="font-weight-bold mt-1" style="color: #B68D40; font-size: 24px;">{{ $topRow ? ($topRow['total'] . ' / 100') : '—' }}</div>
+                <div class="font-size-xs text-muted">{{ $topRow ? ($topRow['name'] . ' (' . $topRow['grade'] . ')') : 'No scores recorded' }}</div>
             </div>
         </div>
         <div class="col-sm-6 col-xl-3 mb-3">

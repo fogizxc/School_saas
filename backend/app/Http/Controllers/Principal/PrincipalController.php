@@ -2,32 +2,41 @@
 
 namespace App\Http\Controllers\Principal;
 
+use App\Helpers\Mk;
 use App\Helpers\Qs;
 use App\Http\Controllers\Controller;
+use App\Models\BookRequest;
 use App\Models\Exam;
 use App\Models\FeeAuditLog;
 use App\Models\HelpdeskTicket;
-use App\Models\Mark;
 use App\Models\MyClass;
 use App\Models\ParentPrincipalInquiry;
-use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\PrincipalAnnouncement;
 use App\Models\PrincipalAppointment;
 use App\Models\PrincipalHonor;
-use App\Models\Receipt;
+use App\Models\School;
+use App\Models\Setting;
 use App\Models\StaffLeaveRequest;
+use App\Models\StudentDisciplinaryRecord;
 use App\Models\StudentRecord;
+use App\Models\StudentTransferCertificate;
 use App\Models\Subject;
+use App\Models\SyllabusTracker;
+use App\Models\TeacherAttendance;
 use App\Models\TermResultRelease;
-use App\Models\Promotion;
+use App\Models\TimetableSubstitution;
 use App\Services\AutoPromotionService;
+use App\Services\DocumentStorageService;
 use App\Services\PrincipalCollaborationService;
+use App\Services\ReportCardService;
 use App\Services\TenantContext;
 use App\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class PrincipalController extends Controller
 {
@@ -42,23 +51,24 @@ class PrincipalController extends Controller
     }
 
     /**
-     * 1. Principal 360° Executive Cockpit Dashboard
+     * 1. Principal 360° Owner Dashboard Dashboard
      */
     public function dashboard()
     {
         $metrics = PrincipalCollaborationService::getExecutiveCockpitData();
         $session = Qs::getCurrentSession();
+        $schoolId = $this->getActiveSchoolId();
 
         $data['metrics'] = $metrics;
-        $data['announcements'] = PrincipalAnnouncement::latest()->take(5)->get();
-        $data['inquiries'] = ParentPrincipalInquiry::latest()->take(5)->get();
-        $data['appointments'] = PrincipalAppointment::where('status', '!=', 'cancelled')->latest()->take(4)->get();
-        $data['leave_requests'] = StaffLeaveRequest::latest()->take(4)->get();
-        $data['honors'] = PrincipalHonor::latest()->take(4)->get();
-        $data['classes'] = MyClass::all();
+        $data['announcements'] = PrincipalAnnouncement::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->latest()->take(5)->get();
+        $data['inquiries'] = ParentPrincipalInquiry::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->latest()->take(5)->get();
+        $data['appointments'] = PrincipalAppointment::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->where('status', '!=', 'cancelled')->latest()->take(4)->get();
+        $data['leave_requests'] = StaffLeaveRequest::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->latest()->take(4)->get();
+        $data['honors'] = PrincipalHonor::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->latest()->take(4)->get();
+        $data['classes'] = MyClass::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->get();
 
         // Exam release status
-        $data['term_release'] = TermResultRelease::where('session', $session)->latest()->first();
+        $data['term_release'] = TermResultRelease::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->where('session', $session)->latest()->first();
 
         return view('pages.principal.dashboard', $data);
     }
@@ -70,9 +80,8 @@ class PrincipalController extends Controller
     {
         PrincipalCollaborationService::ensureBaselinePrincipalData();
 
-        $data['announcements'] = PrincipalAnnouncement::latest()->paginate(10);
-        
         $schoolId = $this->getActiveSchoolId();
+        $data['announcements'] = PrincipalAnnouncement::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->latest()->paginate(10);
         $data['teachers'] = User::where('user_type', 'teacher')
             ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
             ->get();
@@ -93,12 +102,12 @@ class PrincipalController extends Controller
         ]);
 
         $author = Auth::user();
-        $authorName = $author ? ($author->name . ' (Principal)') : 'Dr. Arthur Vance (Principal)';
+        $schoolId = $this->getActiveSchoolId();
 
         PrincipalAnnouncement::create([
-            'school_id' => $author->school_id ?? 1,
-            'author_id' => $author->id ?? 1,
-            'author_name' => $authorName,
+            'school_id' => $schoolId,
+            'author_id' => $author?->id,
+            'author_name' => $this->principalAuthorName($author),
             'title' => $request->title,
             'message' => $request->message,
             'audience' => $request->audience,
@@ -131,7 +140,9 @@ class PrincipalController extends Controller
             'internal_notes' => 'nullable|string',
         ]);
 
-        $inq = ParentPrincipalInquiry::findOrFail($id);
+        $schoolId = $this->getActiveSchoolId();
+        $inq = ParentPrincipalInquiry::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->findOrFail($id);
         $inq->update([
             'reply' => $request->reply,
             'internal_notes' => $request->internal_notes ?: $inq->internal_notes,
@@ -141,17 +152,19 @@ class PrincipalController extends Controller
         ]);
 
         try {
-            HelpdeskTicket::where(function($q) use ($inq) {
-                $q->where('subject', $inq->subject)
-                  ->orWhere('message', $inq->message);
-            })->update([
-                'reply' => $request->reply,
-                'status' => 'resolved',
-                'replied_by' => Auth::id(),
-                'replied_at' => now(),
-            ]);
-        } catch (\Exception $e) {
-            // Continue
+            HelpdeskTicket::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+                ->when($inq->parent_id, fn($q) => $q->where('user_id', $inq->parent_id))
+                ->where(function($q) use ($inq) {
+                    $q->where('subject', $inq->subject)
+                      ->orWhere('message', $inq->message);
+                })->update([
+                    'reply' => $request->reply,
+                    'status' => 'resolved',
+                    'replied_by' => Auth::id(),
+                    'replied_at' => now(),
+                ]);
+        } catch (Throwable $e) {
+            Log::warning("Failed syncing inquiry #{$inq->id} reply to helpdesk_tickets: " . $e->getMessage());
         }
 
         return back()->with('flash_success', 'Response recorded and transmitted.');
@@ -165,43 +178,65 @@ class PrincipalController extends Controller
         PrincipalCollaborationService::ensureBaselinePrincipalData();
 
         $session = Qs::getCurrentSession();
+        $schoolId = $this->getActiveSchoolId();
 
-        $data['exams'] = Exam::all();
-        $data['term_releases'] = TermResultRelease::where('session', $session)->latest()->get();
-        $data['honors'] = PrincipalHonor::latest()->paginate(15);
-        $data['classes'] = MyClass::with('section')->orderBy('pipeline_order')->orderBy('id')->get();
-        $data['subjects'] = Subject::with('teacher')->get();
-        $data['students'] = StudentRecord::with(['user', 'my_class'])->take(30)->get();
-        $data['promotion_preview'] = AutoPromotionService::previewPromotion($this->getActiveSchoolId());
-        $data['progression_classes'] = MyClass::with('next_class')->orderBy('pipeline_order')->orderBy('id')->get();
+        $data['exams'] = Exam::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->get();
+        $data['term_releases'] = TermResultRelease::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->where('session', $session)->latest()->get();
+        $data['honors'] = PrincipalHonor::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->latest()->paginate(15);
+        $data['classes'] = MyClass::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->with(['section', 'next_class'])
+            ->orderBy('pipeline_order')
+            ->orderBy('id')
+            ->get();
+        $data['subjects'] = Subject::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->with('teacher', 'my_class')->get();
+        $data['teachers'] = User::where('user_type', 'teacher')
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->orderBy('name')
+            ->get();
+        $data['trackers'] = SyllabusTracker::with(['myClass', 'subject', 'teacher'])
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->orderBy('id', 'desc')
+            ->get();
+        $data['students'] = StudentRecord::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->with(['user', 'my_class'])
+            ->whereNotIn('student_status', ['transferred', 'withdrawn'])
+            ->orderBy('id', 'desc')
+            ->get();
+        $data['promotion_preview'] = AutoPromotionService::previewPromotion($schoolId);
+        $data['progression_classes'] = $data['classes'];
+        $data['is_exam_locked'] = (bool) Mk::examIsLocked();
 
         return view('pages.principal.academics', $data);
     }
 
     /**
-     * Authorize or Lock Term Examination Results
+     * Authorize or Lock Term Examination Results (Principal Exclusive).
      */
     public function toggleResultRelease(Request $request)
     {
+        $this->ensurePrincipalAccess('Institutional Policy: Only the Principal can authorize or publish examination results.');
+
         $request->validate([
             'exam_id' => 'required',
             'term' => 'required|string',
         ]);
 
         $session = Qs::getCurrentSession();
-        $exam = Exam::find($request->exam_id);
+        $schoolId = $this->getActiveSchoolId();
+        $exam = Exam::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->find($request->exam_id);
         $examName = $exam ? $exam->name : ($request->term . ' Examination');
 
         $release = TermResultRelease::firstOrNew([
             'exam_id' => $request->exam_id,
             'session' => $session,
+            'school_id' => $schoolId,
         ]);
 
         $currentStatus = (bool) $release->is_released;
         $newStatus = !$currentStatus;
 
         $release->fill([
-            'school_id' => Auth::user()->school_id ?? 1,
+            'school_id' => $schoolId,
             'exam_name' => $examName,
             'term' => $request->term,
             'session' => $session,
@@ -216,7 +251,7 @@ class PrincipalController extends Controller
 
         // Auto promote if marked as final exam or explicit request
         if ($newStatus && ($request->input('trigger_promotions') || ($exam && $exam->is_final))) {
-            $promo = AutoPromotionService::executeAutoPromotion($request->exam_id, Auth::id(), Auth::user()->school_id);
+            $promo = AutoPromotionService::executeAutoPromotion($request->exam_id, Auth::id(), $schoolId);
             $actionText .= ". Annual class promotion automatically executed ({$promo['promoted_count']} students promoted, {$promo['nursery_vacancies']} Nursery vacancies created).";
         }
 
@@ -224,7 +259,32 @@ class PrincipalController extends Controller
     }
 
     /**
-     * Award Principal's Golden Seal Honor Roll
+     * Open or Close Teachers' Marks Entry Window (Principal Exclusive).
+     */
+    public function toggleMarksEntryWindow(Request $request)
+    {
+        $this->ensurePrincipalAccess('Institutional Policy: Only the Principal can open or close the marks submission window.');
+
+        $schoolId = $this->getActiveSchoolId();
+        $currentLock = (int) Mk::examIsLocked();
+        $newLock = $currentLock === 1 ? 0 : 1;
+
+        Setting::updateOrCreate(
+            ['type' => 'lock_exam', 'school_id' => $schoolId],
+            ['description' => (string) $newLock]
+        );
+
+        Qs::clearSettingsCache();
+
+        $statusText = $newLock === 0
+            ? 'OPEN. All teachers can now enter and update student marks.'
+            : 'CLOSED. Marks entry window has been frozen campus-wide by the Principal.';
+
+        return back()->with('flash_success', "Teachers' Marks Entry Window is now {$statusText}");
+    }
+
+    /**
+     * Award Student Merit List
      */
     public function awardHonor(Request $request)
     {
@@ -251,11 +311,11 @@ class PrincipalController extends Controller
         ];
 
         PrincipalHonor::create([
-            'school_id' => Auth::user()->school_id ?? 1,
+            'school_id' => $schoolId ?: $student->school_id,
             'student_id' => $student->id,
             'student_name' => $student->name,
             'class_name' => $className,
-            'awarded_by' => Auth::id() ?: 1,
+            'awarded_by' => Auth::id(),
             'title' => $request->title,
             'category' => $request->category,
             'term' => 'Term 1',
@@ -274,15 +334,16 @@ class PrincipalController extends Controller
     {
         PrincipalCollaborationService::ensureBaselinePrincipalData();
 
-        $data['leave_requests'] = StaffLeaveRequest::latest()->paginate(10);
         $schoolId = $this->getActiveSchoolId();
+        $data['leave_requests'] = StaffLeaveRequest::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->latest()->paginate(10);
         $data['teachers'] = User::where('user_type', 'teacher')
             ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
             ->get();
 
         // Pending and recent fee concessions
         $session = Qs::getCurrentSession();
-        $data['concessions'] = PaymentRecord::where('year', $session)
+        $data['concessions'] = PaymentRecord::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('year', $session)
             ->where(function ($q) {
                 $q->where('concession_amount', '>', 0)
                   ->orWhere('concession_status', 'pending_approval');
@@ -338,33 +399,44 @@ class PrincipalController extends Controller
             'remarks' => 'nullable|string',
         ]);
 
-        $pr = PaymentRecord::findOrFail($id);
+        $schoolId = TenantContext::getSchoolId();
+        if (!$schoolId && !TenantContext::isPlatformMode()) {
+            $schoolId = Auth::check() ? Auth::user()->school_id : null;
+        }
+        $pr = PaymentRecord::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->findOrFail($id);
         $newStatus = $request->action === 'approve' ? 'approved' : 'rejected';
 
         DB::transaction(function () use ($pr, $newStatus, $request) {
-            $pr->update([
-                'concession_status' => $newStatus,
-                'concession_approved_by' => Auth::id(),
-                'concession_reason' => $request->remarks ?: $pr->concession_reason,
-            ]);
+            $wasPendingApproval = ($pr->concession_status === 'pending_approval');
+            $pr->concession_status = $newStatus;
+            $pr->concession_approved_by = Auth::id();
+            $pr->concession_reason = $request->remarks ?: $pr->concession_reason;
 
-            // If rejected, remove concession discount and restore full balance
-            if ($newStatus === 'rejected') {
-                $payable = $pr->payment ? (float) $pr->payment->amount : 0;
-                $pr->update([
-                    'concession_amount' => 0,
-                    'balance' => max(0, $payable - (float) $pr->amt_paid),
-                ]);
+            if ($newStatus === 'approved') {
+                if ($pr->getBasePayableAmount() > 0) {
+                    $pr->recalculateBalance();
+                    $pr->status = $pr->paid ? 'paid' : ($pr->amt_paid > 0 ? 'partial' : 'pending');
+                } elseif ($wasPendingApproval && (float) $pr->concession_amount > 0) {
+                    $pr->balance = max(0, (float) $pr->balance - (float) $pr->concession_amount);
+                    $pr->paid = $pr->balance <= 0 ? 1 : 0;
+                }
+            } else {
+                $pr->concession_amount = 0;
+                $payable = $pr->getBasePayableAmount() ?: ((float) $pr->balance + (float) $pr->amt_paid);
+                $pr->balance = max(0, $payable + (float) $pr->late_fee_amount - (float) $pr->amt_paid);
+                $pr->paid = $pr->balance <= 0 ? 1 : 0;
+                $pr->status = $pr->paid ? 'paid' : ($pr->amt_paid > 0 ? 'partial' : 'pending');
             }
+            $pr->save();
 
             FeeAuditLog::create([
-                'school_id' => $pr->school_id ?? 1,
+                'school_id' => $pr->school_id ?? (Auth::user()->school_id ?? null),
                 'user_id' => Auth::id(),
                 'payment_record_id' => $pr->id,
                 'action' => 'concession_' . $newStatus,
                 'amount' => $pr->concession_amount,
                 'reference' => 'CONC-' . $pr->id,
-                'details' => "Principal " . ($newStatus === 'approved' ? 'authorized' : 'declined') . " fee concession of \${$pr->concession_amount} for student ID {$pr->student_id}.",
+                'details' => "Principal " . ($newStatus === 'approved' ? 'authorized' : 'declined') . " fee concession of ₹{$pr->concession_amount} for student ID {$pr->student_id}.",
                 'ip_address' => request()->ip(),
             ]);
         });
@@ -395,14 +467,19 @@ class PrincipalController extends Controller
         ]);
 
         $date = $request->input('date', now()->toDateString());
+        $schoolId = $this->getActiveSchoolId();
 
-        \App\Models\TeacherAttendance::updateOrCreate(
+        User::where('id', $request->teacher_id)
+            ->where('school_id', $schoolId)
+            ->firstOrFail();
+
+        TeacherAttendance::updateOrCreate(
             [
                 'teacher_id' => $request->teacher_id,
                 'attendance_date' => $date,
             ],
             [
-                'school_id' => Auth::user()->school_id ?? 1,
+                'school_id' => $schoolId,
                 'status' => $request->status,
                 'arrival_time' => in_array($request->status, ['present', 'late']) ? now()->format('h:i A') : null,
                 'remarks' => $request->remarks,
@@ -448,8 +525,22 @@ class PrincipalController extends Controller
             'slot_label' => 'required|string',
         ]);
 
-        $sub = \App\Models\TimetableSubstitution::create([
-            'school_id' => Auth::user()->school_id ?? 1,
+        $schoolId = $this->getActiveSchoolId();
+        $subTeacher = User::where('id', $request->substitute_teacher_id)
+            ->where('school_id', $schoolId)
+            ->firstOrFail();
+        User::where('id', $request->absent_teacher_id)
+            ->where('school_id', $schoolId)
+            ->firstOrFail();
+        MyClass::where('id', $request->my_class_id)
+            ->where('school_id', $schoolId)
+            ->firstOrFail();
+        Subject::where('id', $request->subject_id)
+            ->where('school_id', $schoolId)
+            ->firstOrFail();
+
+        $sub = TimetableSubstitution::create([
+            'school_id' => $schoolId,
             'substitution_date' => $request->substitution_date,
             'slot_label' => $request->slot_label,
             'time_slot_id' => $request->input('time_slot_id', 1),
@@ -463,11 +554,7 @@ class PrincipalController extends Controller
             'notes' => $request->input('notes', 'Appointed by Head of School for classroom coverage.'),
         ]);
 
-        $schoolId = $this->getActiveSchoolId();
-        $subTeacher = User::where('id', $request->substitute_teacher_id)
-            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
-            ->first();
-        $teacherName = $subTeacher ? $subTeacher->name : 'Designated Teacher';
+        $teacherName = $subTeacher->name ?: 'Designated Teacher';
 
         return back()->with('flash_success', "Substitute cover assigned to {$teacherName} for {$request->slot_label}. Alert pushed to teacher dashboard.");
     }
@@ -497,11 +584,19 @@ class PrincipalController extends Controller
             'incident_date' => 'required|date',
         ]);
 
+        $schoolId = $this->getActiveSchoolId();
+        StudentRecord::where('school_id', $schoolId)
+            ->where(function ($q) use ($request) {
+                $q->where('id', $request->student_id)
+                  ->orWhere('user_id', $request->student_id);
+            })
+            ->firstOrFail();
+
         $fineAmount = (float) $request->input('fine_amount', 0);
         $fineStatus = $fineAmount > 0 ? 'pending' : 'none';
 
-        \App\Models\StudentDisciplinaryRecord::create([
-            'school_id' => Auth::user()->school_id ?? 1,
+        StudentDisciplinaryRecord::create([
+            'school_id' => $schoolId,
             'student_id' => $request->student_id,
             'offense_title' => $request->offense_title,
             'offense_category' => $request->offense_category,
@@ -523,7 +618,7 @@ class PrincipalController extends Controller
      */
     public function waiveDisciplineFine(Request $request, $id)
     {
-        $rec = \App\Models\StudentDisciplinaryRecord::with('student.user')->findOrFail($id);
+        $rec = StudentDisciplinaryRecord::with('student.user')->findOrFail($id);
 
         // Multi-tenant isolation check
         $userSchoolId = Auth::user()->school_id;
@@ -537,17 +632,17 @@ class PrincipalController extends Controller
             'fine_status' => 'waived',
         ]);
 
-        \App\Models\FeeAuditLog::create([
-            'school_id' => $rec->school_id ?: 1,
+        FeeAuditLog::create([
+            'school_id' => $rec->school_id ?: $this->getActiveSchoolId(),
             'user_id' => Auth::id(),
             'action' => 'disciplinary_fine_waived',
             'amount' => $rec->fine_amount,
             'reference' => 'WAIVE-FINE-' . $rec->id,
-            'details' => "Principal authorized fine waiver of \${$rec->fine_amount} for [{$rec->offense_title}] for scholar " . ($rec->student->user->name ?? 'Scholar') . ". Justification: {$reason}",
+            'details' => "Principal authorized fine waiver of ₹{$rec->fine_amount} for [{$rec->offense_title}] for scholar " . ($rec->student->user->name ?? 'Scholar') . ". Justification: {$reason}",
             'ip_address' => $request->ip(),
         ]);
 
-        return back()->with('flash_success', "Disciplinary fine of \${$rec->fine_amount} has been waived by the Principal and logged in the institutional audit trail.");
+        return back()->with('flash_success', "Disciplinary fine of ₹{$rec->fine_amount} has been waived by the Principal and logged in the institutional audit trail.");
     }
 
     /**
@@ -584,12 +679,16 @@ class PrincipalController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $student = StudentRecord::with(['user', 'my_class'])->findOrFail($request->student_id);
+        $schoolId = $this->getActiveSchoolId();
+        $student = StudentRecord::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->with(['user', 'my_class'])
+            ->findOrFail($request->student_id);
+        $author = Auth::user();
 
         PrincipalAnnouncement::create([
-            'school_id' => Auth::user()->school_id ?? 1,
-            'author_id' => Auth::id(),
-            'author_name' => 'Dr. Arthur Vance (Principal)',
+            'school_id' => $schoolId ?: $student->school_id,
+            'author_id' => $author?->id,
+            'author_name' => $this->principalAuthorName($author),
             'title' => 'Academic Support Directive: Personalized Tutorial Path for ' . $student->user->name,
             'message' => 'The Office of the Principal has flagged an academic intervention notice for ' . $student->user->name . ' (' . ($student->my_class->name ?? 'Class') . '). Homeroom advisory meeting requested with parents.',
             'audience' => 'parents',
@@ -603,21 +702,103 @@ class PrincipalController extends Controller
     /**
      * Curriculum & Syllabus Inspection Feedback
      */
-    public function inspectSyllabus(Request $request)
+    public function storeSyllabus(Request $request)
     {
-        $request->validate([
-            'tracker_id' => 'required',
-            'status' => 'required|in:on_track,behind_schedule,completed',
+        $schoolId = $this->getActiveSchoolId();
+        $validated = $request->validate([
+            'my_class_id' => 'required|exists:my_classes,id',
+            'subject_id' => 'required|exists:subjects,id',
+            'teacher_id' => 'nullable|exists:users,id',
+            'term' => 'required|string|max:80',
+            'total_units' => 'required|integer|min:1|max:200',
+            'completed_units' => 'nullable|integer|min:0|lte:total_units',
             'principal_feedback' => 'nullable|string',
         ]);
 
-        $tracker = \App\Models\SyllabusTracker::findOrFail($request->tracker_id);
+        MyClass::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->findOrFail($validated['my_class_id']);
+        Subject::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->findOrFail($validated['subject_id']);
+
+        $teacherId = $validated['teacher_id'] ?? null;
+        if ($teacherId) {
+            User::where('user_type', 'teacher')
+                ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+                ->findOrFail($teacherId);
+        }
+
+        $totalUnits = (int) $validated['total_units'];
+        $completedUnits = (int) ($validated['completed_units'] ?? 0);
+        $pct = (int) min(100, round(($completedUnits / max(1, $totalUnits)) * 100));
+        $status = $pct >= 100 ? 'completed' : ($pct < 50 ? 'behind_schedule' : 'on_track');
+
+        SyllabusTracker::create([
+            'school_id' => $schoolId,
+            'my_class_id' => $validated['my_class_id'],
+            'subject_id' => $validated['subject_id'],
+            'teacher_id' => $teacherId,
+            'total_units' => $totalUnits,
+            'completed_units' => $completedUnits,
+            'completion_percent' => $pct,
+            'term' => $validated['term'],
+            'status' => $status,
+            'principal_feedback' => $validated['principal_feedback'] ?? null,
+        ]);
+
+        return back()->with('flash_success', 'Curriculum syllabus plan created.');
+    }
+
+    public function inspectSyllabus(Request $request)
+    {
+        $schoolId = $this->getActiveSchoolId();
+        $validated = $request->validate([
+            'tracker_id' => 'required',
+            'status' => 'required|in:on_track,behind_schedule,completed',
+            'total_units' => 'nullable|integer|min:1|max:200',
+            'completed_units' => 'nullable|integer|min:0',
+            'teacher_id' => 'nullable|exists:users,id',
+            'term' => 'nullable|string|max:80',
+            'principal_feedback' => 'nullable|string',
+        ]);
+
+        $tracker = SyllabusTracker::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->findOrFail($request->tracker_id);
+
+        $totalUnits = (int) ($validated['total_units'] ?? $tracker->total_units);
+        $completedUnits = (int) ($validated['completed_units'] ?? $tracker->completed_units);
+        if ($completedUnits > $totalUnits) {
+            return back()->withErrors(['completed_units' => 'Completed units cannot exceed total units.'])->withInput();
+        }
+
+        if (!empty($validated['teacher_id'])) {
+            User::where('user_type', 'teacher')
+                ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+                ->findOrFail($validated['teacher_id']);
+        }
+
+        $pct = (int) min(100, round(($completedUnits / max(1, $totalUnits)) * 100));
+
         $tracker->update([
-            'status' => $request->status,
-            'principal_feedback' => $request->principal_feedback,
+            'status' => $validated['status'],
+            'total_units' => $totalUnits,
+            'completed_units' => $completedUnits,
+            'completion_percent' => $pct,
+            'teacher_id' => $validated['teacher_id'] ?? $tracker->teacher_id,
+            'term' => $validated['term'] ?? $tracker->term,
+            'principal_feedback' => $validated['principal_feedback'] ?? $tracker->principal_feedback,
         ]);
 
         return back()->with('flash_success', 'Curriculum moderation updated.');
+    }
+
+    public function destroySyllabus($id)
+    {
+        $schoolId = $this->getActiveSchoolId();
+        $tracker = SyllabusTracker::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->findOrFail($id);
+        $tracker->delete();
+
+        return back()->with('flash_success', 'Curriculum syllabus plan removed.');
     }
 
     /**
@@ -642,29 +823,60 @@ class PrincipalController extends Controller
             'principal_remarks' => 'nullable|string',
         ]);
 
-        $student = StudentRecord::with('user')->findOrFail($request->student_id);
-        $seq = \App\Models\StudentTransferCertificate::withoutGlobalScopes()->count() + 1;
+        $schoolId = $this->getActiveSchoolId();
+        $student = StudentRecord::with('user')
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->findOrFail($request->student_id);
+        $seq = StudentTransferCertificate::withoutGlobalScopes()->count() + 1;
         do {
             $certNo = 'TC/LUM/' . date('Y') . '/' . str_pad($seq++, 3, '0', STR_PAD_LEFT);
-        } while (\App\Models\StudentTransferCertificate::withoutGlobalScopes()->where('certificate_no', $certNo)->exists());
-        $code = strtoupper(substr(md5($certNo . time()), 0, 12));
+        } while (StudentTransferCertificate::withoutGlobalScopes()->where('certificate_no', $certNo)->exists());
+        $code = strtoupper(bin2hex(random_bytes(6)));
 
-        \App\Models\StudentTransferCertificate::create([
-            'school_id' => Auth::user()->school_id ?? 1,
+        $effectiveSchoolId = $schoolId ?: $student->school_id;
+        $hasUnreturnedBooks = BookRequest::withoutGlobalScopes()
+            ->when($effectiveSchoolId, fn($q) => $q->where('school_id', $effectiveSchoolId))
+            ->where('user_id', $student->user_id)
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->where('returned', false)->whereIn('status', ['approved', 'issued']);
+                })->orWhere(function ($sub) {
+                    $sub->where('fine_amount', '>', 0)->where('fine_paid', false);
+                });
+            })
+            ->exists();
+        $libraryCleared = !$hasUnreturnedBooks;
+
+        $hasPendingFees = PaymentRecord::withoutGlobalScopes()
+            ->when($effectiveSchoolId, fn($q) => $q->where('school_id', $effectiveSchoolId))
+            ->where('student_id', $student->user_id)
+            ->where('paid', 0)
+            ->where('balance', '>', 0)
+            ->exists();
+        $feesCleared = !$hasPendingFees;
+
+        StudentTransferCertificate::create([
+            'school_id' => $effectiveSchoolId,
             'student_id' => $student->id,
             'certificate_no' => $certNo,
             'certificate_type' => $request->certificate_type,
             'reason_for_leaving' => $request->reason_for_leaving,
             'conduct_rating' => $request->conduct_rating,
-            'library_cleared' => true,
-            'fees_cleared' => true,
+            'library_cleared' => $libraryCleared,
+            'fees_cleared' => $feesCleared,
             'issued_date' => now()->toDateString(),
             'signed_by_principal' => true,
             'principal_remarks' => $request->principal_remarks ?: 'Recommended with distinction for character and academic rigor.',
             'verification_code' => $code,
         ]);
 
-        return back()->with('flash_success', "Official {$request->certificate_type} [{$certNo}] issued and sealed with digital verification code [{$code}].");
+        if ($request->certificate_type === 'transfer_certificate') {
+            $student->update([
+                'student_status' => 'transferred',
+            ]);
+        }
+
+        return back()->with('flash_success', "Official {$request->certificate_type} [{$certNo}] issued and sealed with digital verification code [{$code}]. Scholar has been archived to Departed Roster.");
     }
 
     /**
@@ -677,11 +889,14 @@ class PrincipalController extends Controller
             'message' => 'required|string',
         ]);
 
+        $author = Auth::user();
+        $schoolId = $this->getActiveSchoolId();
+
         PrincipalAnnouncement::create([
-            'school_id' => Auth::user()->school_id ?? 1,
+            'school_id' => $schoolId,
             'author_id' => Auth::id(),
-            'author_name' => 'Dr. Arthur Vance (Principal)',
-            'title' => '🚨 RED ALERT: ' . $request->title,
+            'author_name' => $this->principalAuthorName($author),
+            'title' => 'RED ALERT: ' . $request->title,
             'message' => $request->message,
             'audience' => 'all',
             'priority' => 'urgent',
@@ -697,10 +912,7 @@ class PrincipalController extends Controller
      */
     public function viewCertificate($code)
     {
-        $cert = \App\Models\StudentTransferCertificate::withoutGlobalScopes()
-            ->where('verification_code', $code)
-            ->with(['student.user', 'student.my_class', 'student.section'])
-            ->firstOrFail();
+        $cert = $this->findAuthorizedCertificate((string) $code);
 
         return view('pages.principal.certificate_print', compact('cert'));
     }
@@ -710,19 +922,18 @@ class PrincipalController extends Controller
      */
     public function pdfCertificate($code)
     {
-        $cert = \App\Models\StudentTransferCertificate::withoutGlobalScopes()
-            ->where('verification_code', $code)
-            ->with(['student.user', 'student.my_class', 'student.section'])
-            ->firstOrFail();
+        $cert = $this->findAuthorizedCertificate((string) $code);
 
-        $logoPath = \App\Helpers\Qs::getSchoolLogoBase64();
+        $school = $cert->student?->school_id ? School::find($cert->student->school_id) : TenantContext::getSchool();
+        $logoPath = Qs::getSchoolLogoBase64($school);
         $crestPath = $logoPath;
-
-        $pdf = \PDF::loadView('pages.principal.certificate_document', compact('cert', 'logoPath', 'crestPath'))
-            ->setPaper('a4', 'portrait');
-
         $cleanNo = preg_replace('/[^A-Za-z0-9_]/', '_', $cert->certificate_no);
-        return $pdf->download("Official_Certificate_{$cleanNo}.pdf");
+
+        return DocumentStorageService::downloadPdf(
+            'pages.principal.certificate_document',
+            compact('cert', 'logoPath', 'crestPath', 'school'),
+            "Official_Certificate_{$cleanNo}.pdf"
+        );
     }
 
     /**
@@ -730,29 +941,56 @@ class PrincipalController extends Controller
      */
     public function reportCards(Request $request)
     {
+        $schoolId = $this->getActiveSchoolId();
         $classId = $request->input('class_id');
         $sectionId = $request->input('section_id');
-        $scale = $request->input('scale', \App\Services\ReportCardService::SCALE_CBSE);
+        $scale = $request->input('scale', ReportCardService::SCALE_CBSE);
 
-        $classes = MyClass::all();
-        $query = StudentRecord::with(['user', 'my_class', 'section', 'my_parent']);
+        $classes = MyClass::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->get();
+        $query = StudentRecord::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->with(['user', 'my_class', 'section', 'my_parent']);
         if ($classId) {
             $query->where('my_class_id', $classId);
         }
         if ($sectionId) {
             $query->where('section_id', $sectionId);
         }
-        $students = $query->paginate(25);
+        $students = $query->whereNotIn('student_status', ['transferred', 'withdrawn'])
+            ->orderBy('id', 'desc')
+            ->paginate(25);
 
         return view('pages.principal.report_cards_index', compact('students', 'classes', 'scale', 'classId', 'sectionId'));
     }
 
     public function viewReportCard($id, Request $request)
     {
-        $scale = $request->input('scale', \App\Services\ReportCardService::SCALE_CBSE);
-        $data = \App\Services\ReportCardService::buildReportCard($id, null, $scale);
+        $scale = $request->input('scale', ReportCardService::SCALE_CBSE);
+        $data = ReportCardService::buildReportCard($id, null, $scale);
 
         return view('pages.principal.report_card_view', $data);
+    }
+
+    /**
+     * Download single student's Report Card as A4 PDF.
+     */
+    public function viewReportCardPdf($id, Request $request)
+    {
+        $scale = $request->input('scale', ReportCardService::SCALE_CBSE);
+        $data = ReportCardService::buildReportCard($id, null, $scale);
+        $st = $data['student'];
+        $school = $st?->school_id ? School::find($st->school_id) : TenantContext::getSchool();
+        $code = preg_replace('/[^A-Za-z0-9_-]/', '_', $st?->adm_no ?: ('STU_' . $id));
+
+        return DocumentStorageService::downloadPdf(
+            'pages.principal.bulk_report_cards_pdf',
+            [
+                'dossiers'    => [$data],
+                'targetClass' => $st?->my_class,
+                'scale'       => $scale,
+                'school'      => $school,
+            ],
+            "Report_Card_{$code}.pdf"
+        );
     }
 
     /**
@@ -760,18 +998,25 @@ class PrincipalController extends Controller
      */
     public function bulkReportCardsPdf(Request $request)
     {
+        $schoolId = $this->getActiveSchoolId();
         $classId = $request->input('class_id');
         $sectionId = $request->input('section_id');
-        $scale = $request->input('scale', \App\Services\ReportCardService::SCALE_CBSE);
+        $scale = $request->input('scale', ReportCardService::SCALE_CBSE);
 
         if (!$classId) {
-            $firstClass = MyClass::first();
-            $classId = $firstClass ? $firstClass->id : 1;
+            $firstClass = MyClass::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->first();
+            $classId = $firstClass?->id;
         }
 
-        $targetClass = MyClass::find($classId);
+        if (!$classId) {
+            return back()->with('flash_warning', 'No classes configured yet for bulk report card export.');
+        }
 
-        $query = StudentRecord::where('my_class_id', $classId)->with(['user', 'my_class', 'section']);
+        $targetClass = MyClass::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->findOrFail($classId);
+
+        $query = StudentRecord::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->where('my_class_id', $classId)
+            ->with(['user', 'my_class', 'section']);
         if ($sectionId) {
             $query->where('section_id', $sectionId);
         }
@@ -780,10 +1025,21 @@ class PrincipalController extends Controller
 
         $dossiers = [];
         foreach ($students as $st) {
-            $dossiers[] = \App\Services\ReportCardService::buildReportCard($st->user_id, null, $scale);
+            $dossiers[] = ReportCardService::buildReportCard($st->user_id, null, $scale);
         }
 
-        return view('pages.principal.bulk_report_cards_print', compact('dossiers', 'targetClass', 'scale'));
+        $school = $schoolId ? School::find($schoolId) : TenantContext::getSchool();
+
+        if ($request->query('download') === 'pdf' || $request->query('format') === 'pdf') {
+            $cleanClass = preg_replace('/[^A-Za-z0-9_-]/', '_', $targetClass->name ?? 'Class');
+            return DocumentStorageService::downloadPdf(
+                'pages.principal.bulk_report_cards_pdf',
+                compact('dossiers', 'targetClass', 'scale', 'school'),
+                "Class_Report_Cards_{$cleanClass}.pdf"
+            );
+        }
+
+        return view('pages.principal.bulk_report_cards_print', compact('dossiers', 'targetClass', 'scale', 'school'));
     }
 
     /**
@@ -796,7 +1052,33 @@ class PrincipalController extends Controller
         ]);
 
         $code = strtoupper(trim($request->pass_code));
-        return back()->with('flash_success', "GATE CLEARANCE CONFIRMED: Pass [{$code}] verified against campus safety registry. Scholar authorized for dismissal.");
+        $schoolId = $this->getActiveSchoolId();
+        $today = date('Ymd');
+
+        $activeStudents = StudentRecord::with(['user', 'my_class'])
+            ->when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+            ->whereNotIn('student_status', ['transferred', 'withdrawn'])
+            ->get();
+
+        $matchedStudent = $activeStudents->first(function ($sr) use ($code, $today) {
+            if ($sr->adm_no && strtoupper(trim($sr->adm_no)) === $code) {
+                return true;
+            }
+            if ($sr->my_parent_id) {
+                $expectedToken = Qs::generateDailyPickupToken((int) $sr->id, (int) $sr->my_parent_id, $today);
+                if (hash_equals($expectedToken, $code)) {
+                    return true;
+                }
+            }
+            return false;
+        });
+
+        if (!$matchedStudent) {
+            return back()->with('flash_danger', "GATE CLEARANCE DENIED: Pass [{$code}] is invalid, expired, or does not match an active campus scholar.");
+        }
+
+        $studentName = $matchedStudent->user ? $matchedStudent->user->name : ($matchedStudent->adm_no ?? 'Scholar');
+        return back()->with('flash_success', "GATE CLEARANCE CONFIRMED: Pass [{$code}] verified for {$studentName}. Scholar authorized for dismissal.");
     }
 
     /**
@@ -808,8 +1090,8 @@ class PrincipalController extends Controller
         $session = Qs::getCurrentSession();
 
         $preview = AutoPromotionService::previewPromotion($schoolId, $request->input('exam_id'));
-        $classes = MyClass::with('next_class')->orderBy('pipeline_order')->orderBy('id')->get();
-        $exams = Exam::where('year', $session)->get();
+        $classes = MyClass::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->with('next_class')->orderBy('pipeline_order')->orderBy('id')->get();
+        $exams = Exam::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->where('year', $session)->get();
 
         return view('pages.principal.promotions', compact('preview', 'classes', 'exams', 'session'));
     }
@@ -860,12 +1142,15 @@ class PrincipalController extends Controller
 
     public function updateClassPipeline(Request $request)
     {
+        $schoolId = $this->getActiveSchoolId();
         $pipeline = $request->input('pipeline', []);
         foreach ($pipeline as $classId => $data) {
-            MyClass::where('id', $classId)->update([
-                'pipeline_order' => isset($data['order']) ? (int) $data['order'] : null,
-                'next_class_id' => !empty($data['next_class_id']) ? (int) $data['next_class_id'] : null,
-            ]);
+            MyClass::when($schoolId, fn($q) => $q->where('school_id', $schoolId))
+                ->where('id', $classId)
+                ->update([
+                    'pipeline_order' => isset($data['order']) ? (int) $data['order'] : null,
+                    'next_class_id' => !empty($data['next_class_id']) ? (int) $data['next_class_id'] : null,
+                ]);
         }
 
         return back()->with('flash_success', "Academic progression pipeline order successfully updated.");
@@ -879,7 +1164,7 @@ class PrincipalController extends Controller
         $schoolId = $this->getActiveSchoolId();
         $examId = $request->input('exam_id');
         $session = Qs::getCurrentSession();
-        $exams = Exam::where('year', $session)->get();
+        $exams = Exam::when($schoolId, fn($q) => $q->where('school_id', $schoolId))->where('year', $session)->get();
         $radar = AutoPromotionService::getAcademicModerationRadar($examId, $schoolId);
 
         return view('pages.principal.moderation_radar', compact('radar', 'exams', 'session', 'examId'));
@@ -957,13 +1242,47 @@ class PrincipalController extends Controller
         return view('pages.principal.cumulative_transcript', compact('transcript'));
     }
 
+    public function pdfCumulativeTranscript($id)
+    {
+        $transcript = AutoPromotionService::buildCumulativeTranscript($id);
+        $admNo = preg_replace('/[^A-Za-z0-9_-]/', '_', $transcript['student']?->adm_no ?: ('STU_' . $id));
+
+        return DocumentStorageService::downloadPdf(
+            'pages.principal.cumulative_transcript_pdf',
+            compact('transcript'),
+            "Cumulative_Transcript_{$admNo}.pdf"
+        );
+    }
+
     /**
      * 16. Digital Annual Advancement Certificate View
      */
     public function viewPromotionCertificate($code)
     {
-        $certificate = AutoPromotionService::getPromotionCertificate($code);
-        return view('pages.principal.promotion_certificate', compact('certificate'));
+        try {
+            $certificate = AutoPromotionService::getPromotionCertificate($code);
+            return view('pages.principal.promotion_certificate', compact('certificate'));
+        } catch (Throwable $e) {
+            return back()->with('flash_danger', 'Promotion certificate is not yet available for this student until annual promotion is executed.');
+        }
+    }
+
+    public function pdfPromotionCertificate($code)
+    {
+        try {
+            $certificate = AutoPromotionService::getPromotionCertificate($code);
+        } catch (Throwable $e) {
+            return back()->with('flash_danger', 'Promotion certificate is not yet available for this student until annual promotion is executed.');
+        }
+        $schoolId = $this->getActiveSchoolId();
+        $school = $schoolId ? School::find($schoolId) : TenantContext::getSchool();
+        $cleanCode = preg_replace('/[^A-Za-z0-9_-]/', '_', $certificate['code'] ?? $code);
+
+        return DocumentStorageService::downloadPdf(
+            'pages.principal.promotion_certificate_pdf',
+            compact('certificate', 'school'),
+            "Advancement_Certificate_{$cleanCode}.pdf"
+        );
     }
 
     /**
@@ -971,10 +1290,77 @@ class PrincipalController extends Controller
      */
     public function verifyPromotionPublic($code)
     {
+        $certificate = $this->resolvePublicPromotionCertificate((string) $code);
+
+        return view('pages.principal.promotion_certificate', compact('certificate'))->with('is_public_verification', true);
+    }
+
+    public function pdfPromotionCertificatePublic($code)
+    {
+        $certificate = $this->resolvePublicPromotionCertificate((string) $code);
+
+        $school = null;
+        if (!empty($certificate['adm_no'])) {
+            $sr = StudentRecord::withoutGlobalScopes()
+                ->where('adm_no', $certificate['adm_no'])
+                ->when(!empty($certificate['school_id']), fn($q) => $q->where('school_id', $certificate['school_id']))
+                ->first();
+            if ($sr?->school_id) {
+                $school = School::find($sr->school_id);
+            }
+        }
+        $cleanCode = preg_replace('/[^A-Za-z0-9_-]/', '_', $certificate['code'] ?? $code);
+
+        return DocumentStorageService::downloadPdf(
+            'pages.principal.promotion_certificate_pdf',
+            compact('certificate', 'school'),
+            "Advancement_Certificate_{$cleanCode}.pdf"
+        );
+    }
+
+    protected function ensurePrincipalAccess(string $message): void
+    {
+        if (!Qs::userIsPrincipal() && !Qs::userIsSuperAdmin() && !Qs::userIsSoftwareOwner()) {
+            abort(403, $message);
+        }
+    }
+
+    protected function principalAuthorName(?User $author = null): string
+    {
+        return $author ? ($author->name . ' (Principal)') : 'Head of School (Principal)';
+    }
+
+    protected function findAuthorizedCertificate(string $code): StudentTransferCertificate
+    {
+        $cert = StudentTransferCertificate::withoutGlobalScopes()
+            ->where('verification_code', $code)
+            ->with(['student.user', 'student.my_class', 'student.section'])
+            ->firstOrFail();
+
+        $user = Auth::user();
+        $certSchoolId = (int) ($cert->school_id ?: $cert->student?->school_id);
+        if (!$user || (!Qs::userIsSuperAdmin() && (int) ($user->school_id ?: TenantContext::getSchoolId()) !== $certSchoolId)) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized certificate download.');
+        }
+        if ($user->user_type === 'student' && (int) $cert->student?->user_id !== (int) $user->id) {
+            abort(403, 'SECURITY VIOLATION: Students can only download their own certificates.');
+        }
+        if ($user->user_type === 'parent' && !Qs::userIsMyChild($cert->student?->user_id, $user->id)) {
+            abort(403, 'SECURITY VIOLATION: Parents can only download certificates of their registered wards.');
+        }
+
+        return $cert;
+    }
+
+    protected function resolvePublicPromotionCertificate(string $code): array
+    {
+        if (is_numeric($code) || strlen($code) < 6) {
+            abort(404, 'Promotion Certificate record could not be verified.');
+        }
+
         try {
-            $certificate = AutoPromotionService::getPromotionCertificate($code);
-            return view('pages.principal.promotion_certificate', compact('certificate'))->with('is_public_verification', true);
-        } catch (\Exception $e) {
+            return AutoPromotionService::getPromotionCertificate($code, false);
+        } catch (Throwable $e) {
             abort(404, 'Promotion Certificate record could not be verified.');
         }
     }

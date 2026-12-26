@@ -211,6 +211,7 @@
                         </td>
                         <td class="p-3">
                             <div class="font-weight-bold text-purple" style="color: #7C3AED;">Social Studies</div>
+                            <div class="font-weight-bold" style="color: #0F766E;">Social Studies</div>
                             <span class="font-size-xs text-muted d-block">Room 105 • Mr. Henderson</span>
                         </td>
                     </tr>
@@ -247,6 +248,7 @@
                         </td>
                         <td class="p-3">
                             <div class="font-weight-bold text-purple" style="color: #7C3AED;">Computer Science</div>
+                            <div class="font-weight-bold" style="color: #0F766E;">Computer Science</div>
                             <span class="font-size-xs text-muted d-block">Computer Lab 1 • Ms. Rivera</span>
                         </td>
                         <td class="p-3">
@@ -279,6 +281,7 @@
                         </td>
                         <td class="p-3">
                             <div class="font-weight-bold text-purple" style="color: #7C3AED;">Social Studies</div>
+                            <div class="font-weight-bold" style="color: #0F766E;">Social Studies</div>
                             <span class="font-size-xs text-muted d-block">Room 105 • Mr. Henderson</span>
                         </td>
                         <td class="p-3">

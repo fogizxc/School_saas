@@ -2,13 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\ClassFeeStructure;
-use App\Models\ClassFeeStructureItem;
 use App\Models\ClassType;
 use App\Models\FeeComponent;
-use App\Models\FeeStructureInstalment;
 use App\Models\MyClass;
-use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\School;
 use App\Models\Section;

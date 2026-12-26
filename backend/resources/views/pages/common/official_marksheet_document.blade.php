@@ -10,8 +10,8 @@
         }
 
         body {
-            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-            font-size: 11px;
+            font-family: 'DejaVu Sans', Arial, sans-serif;
+            font-size: 10.5px;
             color: #10223D;
             line-height: 1.35;
             margin: 0;
@@ -19,6 +19,7 @@
             background-color: #FFFFFF;
         }
 
+        @if(!isset($isPdf) || !$isPdf)
         /* Non-print toolbar for web browser view */
         .no-print-toolbar {
             width: 100%;
@@ -58,11 +59,14 @@
             background-color: rgba(255,255,255,0.18);
             color: #FFFFFF;
         }
+        @endif
 
         @media print {
+            @if(!isset($isPdf) || !$isPdf)
             .no-print-toolbar {
                 display: none !important;
             }
+            @endif
             body {
                 background: #FFFFFF !important;
                 padding: 0 !important;
@@ -339,8 +343,8 @@
             <tr>
                 <td class="student-bio-label">Attendance:</td>
                 <td class="student-bio-val">{{ $attendanceRate }} ({{ $daysPresent }})</td>
-                <td class="student-bio-label">Standing:</td>
-                <td class="student-bio-val" style="color: #166534; font-weight: bold;">Good Academic Standing &bull; Certified</td>
+                <td class="student-bio-label">Academic Status:</td>
+                <td class="student-bio-val" style="color: #10223D; font-weight: bold;">{{ $promotionLabel ?? 'Evaluation Recorded' }}</td>
             </tr>
         </table>
 
@@ -355,7 +359,7 @@
                     <th style="width: 9%;">Exam (60)</th>
                     <th style="width: 9%;">Total (100)</th>
                     <th style="width: 8%;">Grade</th>
-                    <th class="text-left" style="width: 17%;">Instructor Remarks</th>
+                    <th class="text-left" style="width: 17%;">Teacher Remarks</th>
                 </tr>
             </thead>
             <tbody>
@@ -363,31 +367,35 @@
                     $runningTotal = 0;
                     $subjectCount = 0;
                 @endphp
-                @foreach($subjectList as $sb)
+                @forelse($subjectList as $sb)
                     @php
-                        $ca1 = $sb['ca1'] ?? 19;
-                        $ca2 = $sb['ca2'] ?? 19;
-                        $tca = $ca1 + $ca2;
-                        $tot = $sb['total'] ?? 95;
-                        $exm = $sb['exam'] ?? ($tot - $tca);
-                        $grd = $sb['grade'] ?? 'A+';
-                        $rmk = $sb['remark'] ?? 'Outstanding performance.';
+                        $ca1 = is_numeric($sb['ca1'] ?? null) ? (float) $sb['ca1'] : null;
+                        $ca2 = is_numeric($sb['ca2'] ?? null) ? (float) $sb['ca2'] : null;
+                        $tca = ($ca1 !== null || $ca2 !== null) ? (($ca1 ?? 0) + ($ca2 ?? 0)) : null;
+                        $tot = is_numeric($sb['total'] ?? null) ? (float) $sb['total'] : 0;
+                        $exm = is_numeric($sb['exam'] ?? null) ? (float) $sb['exam'] : ($tca !== null ? max(0, $tot - $tca) : null);
+                        $grd = $sb['grade'] ?? '-';
+                        $rmk = $sb['remark'] ?? '-';
                         $runningTotal += $tot;
                         $subjectCount++;
                     @endphp
                     <tr>
                         <td class="text-left" style="font-weight: 600;">{{ $sb['name'] }}</td>
-                        <td>{{ $ca1 }}</td>
-                        <td>{{ $ca2 }}</td>
-                        <td><strong>{{ $tca }}</strong></td>
-                        <td>{{ $exm }}</td>
+                        <td>{{ $ca1 !== null ? $ca1 : '-' }}</td>
+                        <td>{{ $ca2 !== null ? $ca2 : '-' }}</td>
+                        <td><strong>{{ $tca !== null ? $tca : '-' }}</strong></td>
+                        <td>{{ $exm !== null ? $exm : '-' }}</td>
                         <td><strong style="color: #4E0D1B;">{{ $tot }}</strong></td>
                         <td>
-                            <strong style="color: {{ str_starts_with($grd, 'A') ? '#166534' : '#10223D' }};">{{ $grd }}</strong>
+                            <strong style="color: {{ str_starts_with((string) $grd, 'A') ? '#166534' : '#10223D' }};">{{ $grd }}</strong>
                         </td>
                         <td class="text-left" style="font-size: 8.5px; color: #555555;">{{ $rmk }}</td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="8" style="text-align: center; padding: 12px; color: #64748B;">No examination marks recorded for this term yet.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
 
@@ -398,87 +406,81 @@
                 <td>Overall Average</td>
                 <td>Final Grade</td>
                 <td>Class Ranking</td>
-                <td>Promotion Status</td>
+                <td>Result Status</td>
             </tr>
             <tr>
                 <td style="font-size: 13px; font-weight: bold; color: #10223D;">{{ $summaryGpa }}</td>
-                <td style="font-size: 13px; font-weight: bold; color: #4E0D1B;">{{ round($runningTotal / max($subjectCount, 1), 1) }}%</td>
+                <td style="font-size: 13px; font-weight: bold; color: #4E0D1B;">{{ $subjectCount > 0 ? round($runningTotal / $subjectCount, 1) . '%' : '0%' }}</td>
                 <td style="font-size: 13px; font-weight: bold; color: #166534;">{{ $summaryGrade }}</td>
                 <td style="font-size: 13px; font-weight: bold; color: #10223D;">{{ $summaryRank }}</td>
-                <td style="font-size: 11px; font-weight: bold; color: #166534;">Promoted with Distinction</td>
+                <td style="font-size: 11px; font-weight: bold; color: #166534;">{{ $promotionLabel ?? 'Evaluation Recorded' }}</td>
             </tr>
         </table>
 
-        <!-- Behavioral Traits & Faculty Endorsements -->
+        <!-- Faculty Remarks -->
         <table class="traits-remarks-table">
             <tr>
-                <td style="width: 42%; background-color: #FAF6F0;">
-                    <div style="font-weight: bold; color: #4E0D1B; font-size: 9.5px; text-transform: uppercase; margin-bottom: 5px;">
-                        Affective & Psychomotor Traits
+                <td style="width: 50%; background-color: #FAF6F0;">
+                    <div style="font-weight: bold; color: #4E0D1B; font-size: 9.5px; text-transform: uppercase; margin-bottom: 4px;">
+                        Class Teacher's Remarks
                     </div>
-                    <table style="width: 100%; border-collapse: collapse; font-size: 9px;">
-                        <tr><td style="padding: 2px 0;">Punctuality & Attendance</td><td style="text-align: right; font-weight: bold; color: #166534;">Excellent (5/5)</td></tr>
-                        <tr><td style="padding: 2px 0;">Classroom Focus & Work Ethic</td><td style="text-align: right; font-weight: bold; color: #166534;">Exemplary (5/5)</td></tr>
-                        <tr><td style="padding: 2px 0;">Peer Leadership & Civics</td><td style="text-align: right; font-weight: bold; color: #166534;">Very Good (4/5)</td></tr>
-                        <tr><td style="padding: 2px 0;">Creative Initiative & Arts</td><td style="text-align: right; font-weight: bold; color: #166534;">Distinction (5/5)</td></tr>
-                    </table>
+                    <div style="font-size: 9px; line-height: 1.45; color: #1E293B;">
+                        {{ $teacherComment ?: 'No remarks recorded.' }}
+                    </div>
                 </td>
-                <td style="width: 58%;">
-                    <div style="font-weight: bold; color: #4E0D1B; font-size: 9.5px; text-transform: uppercase; margin-bottom: 5px;">
-                        Faculty Evaluation & Principal Endorsement
+                <td style="width: 50%;">
+                    <div style="font-weight: bold; color: #4E0D1B; font-size: 9.5px; text-transform: uppercase; margin-bottom: 4px;">
+                        Principal's Remarks
                     </div>
-                    <div style="font-size: 9px; line-height: 1.45; margin-bottom: 4px;">
-                        <strong>Class Teacher:</strong> {{ $teacherComment }}
-                    </div>
-                    <div style="font-size: 9px; line-height: 1.45;">
-                        <strong>Principal's Endorsement:</strong> {{ $principalComment }}
+                    <div style="font-size: 9px; line-height: 1.45; color: #1E293B;">
+                        {{ $principalComment ?: 'No remarks recorded.' }}
                     </div>
                 </td>
             </tr>
         </table>
 
-        <!-- Signatures & Official Validation -->
+        <!-- Signatures & Official Stamp -->
         <table class="signature-table">
             <tr>
                 <td style="width: 35%;">
-                    <div class="sig-space" style="font-style: italic; color: #4E0D1B; font-size: 14px;">A. Vance</div>
+                    <div class="sig-space"></div>
                     <div class="sig-line"></div>
-                    <div style="font-weight: bold;">Mrs. Abigail Vance</div>
-                    <div style="font-size: 8px; color: #64748B;">Homeroom Class Educator</div>
+                    <div style="font-weight: bold;">{{ $teacherName ?? 'Class Teacher' }}</div>
+                    <div style="font-size: 8px; color: #64748B;">Class Teacher</div>
                 </td>
                 <td style="width: 30%;">
-                    @php $sealBase64 = Qs::getSchoolSealStampBase64(); @endphp
+                    @php $sealBase64 = Qs::getSchoolSealStampBase64($school ?? null); @endphp
                     @if($sealBase64)
                         <img src="{{ $sealBase64 }}" alt="Seal Stamp" style="max-height: 48px; max-width: 95px; object-fit: contain;">
                     @else
                         <div style="border: 1.5px solid #D5AF62; border-radius: 4px; padding: 4px; display: inline-block;">
-                            <div style="font-size: 8px; font-weight: bold; color: #D5AF62; text-transform: uppercase;">OFFICIAL REGISTRY SEAL</div>
-                            <div style="font-size: 7.5px; color: #10223D;">SECURITY VERIFIED &bull; 2026/27</div>
+                            <div style="font-size: 8px; font-weight: bold; color: #4E0D1B; text-transform: uppercase;">SCHOOL SEAL</div>
+                            <div style="font-size: 7.5px; color: #10223D;">{{ $sessionYear }}</div>
                         </div>
                     @endif
                 </td>
                 <td style="width: 35%;">
-                    @php $principalSig = Qs::getSchoolPrincipalSignatureBase64(); @endphp
+                    @php $principalSig = Qs::getSchoolPrincipalSignatureBase64($school ?? null); @endphp
                     @if($principalSig)
                         <div style="height: 25px; text-align: center;">
                             <img src="{{ $principalSig }}" alt="Principal Signature" style="max-height: 25px; max-width: 120px; object-fit: contain;">
                         </div>
                     @else
-                        <div class="sig-space" style="font-style: italic; color: #4E0D1B; font-size: 14px;">Dr. Arthur Vance</div>
+                        <div class="sig-space"></div>
                     @endif
                     <div class="sig-line"></div>
-                    <div style="font-weight: bold;">Dr. Arthur Vance, Ed.D</div>
-                    <div style="font-size: 8px; color: #64748B;">Head of School & Principal</div>
+                    <div style="font-weight: bold;">{{ $principalName ?? 'Head of School' }}</div>
+                    <div style="font-size: 8px; color: #64748B;">Principal / Head of School</div>
                 </td>
             </tr>
         </table>
 
         <div class="page-footer-note">
-            This document is an authentic certified transcript generated by {{ $schoolName }} Registry Information System. Issued with cryptographic verification.
+            Official academic record issued by {{ $schoolName }} Examination Office.
         </div>
     </div>
 
-    @if(request()->query('autoplay') == '1' || request()->query('print') == '1')
+    @if((!isset($isPdf) || !$isPdf) && (request()->query('autoplay') == '1' || request()->query('print') == '1'))
     <script>
         window.addEventListener('load', function() {
             setTimeout(function() {

@@ -17,7 +17,17 @@ class BookRequest extends Model
         'end_date',
         'returned',
         'status',
+        'fine_amount',
+        'fine_paid',
+        'returned_at',
         'school_id',
+    ];
+
+    protected $casts = [
+        'returned'    => 'boolean',
+        'fine_amount' => 'decimal:2',
+        'fine_paid'   => 'boolean',
+        'returned_at' => 'datetime',
     ];
 
     public function book()

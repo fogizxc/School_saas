@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 class SubjectsTableSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
+     * Run the database seeds for Indian Curriculum Subjects.
      *
      * @return void
      */
@@ -18,39 +18,41 @@ class SubjectsTableSeeder extends Seeder
     {
         DB::table('subjects')->delete();
 
-        $this->createSubjects();
-    }
+        $teacher = User::where('user_type', 'teacher')->first();
+        $teacherId = $teacher ? $teacher->id : null;
 
-    protected function createSubjects()
-    {
-        $subjects = ['English Language', 'Mathematics'];
-        $sub_slug = ['Eng', 'Math'];
-        $teacher_id = User::where(['user_type' => 'teacher'])->first()->id;
-        $my_classes = MyClass::all();
+        $subjectsTemplate = [
+            ['name' => 'English Language & Literature', 'slug' => 'Eng'],
+            ['name' => 'Hindi / Vernacular Language',    'slug' => 'Hin'],
+            ['name' => 'Mathematics',                   'slug' => 'Math'],
+            ['name' => 'General Science & EVS',          'slug' => 'Sci'],
+            ['name' => 'Social Science',                 'slug' => 'SSt'],
+            ['name' => 'Computer Science & IT',         'slug' => 'CS'],
+        ];
 
-        foreach ($my_classes as $my_class) {
-
-            $data = [
-
-                [
-                    'name' => $subjects[0],
-                    'slug' => $sub_slug[0],
-                    'my_class_id' => $my_class->id,
-                    'teacher_id' => $teacher_id
-                ],
-
-                [
-                    'name' => $subjects[1],
-                    'slug' => $sub_slug[1],
-                    'my_class_id' => $my_class->id,
-                    'teacher_id' => $teacher_id
-                ],
-
-            ];
-
-            DB::table('subjects')->insert($data);
+        $classes = MyClass::withoutGlobalScopes()->where('school_id', 1)->get();
+        if ($classes->isEmpty()) {
+            $classes = MyClass::withoutGlobalScopes()->get();
         }
 
-    }
+        $records = [];
+        $subId = 1;
 
+        foreach ($classes as $c) {
+            foreach ($subjectsTemplate as $sub) {
+                $records[] = [
+                    'id' => $subId++,
+                    'name' => $sub['name'],
+                    'slug' => $sub['slug'],
+                    'my_class_id' => $c->id,
+                    'teacher_id' => $teacherId,
+                    'school_id' => 1,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            }
+        }
+
+        DB::table('subjects')->insert($records);
+    }
 }

@@ -266,9 +266,15 @@
                             <img src="{{ Qs::getSchoolLogoUrl($school ?? null) }}" width="62" height="62" alt="Crest" style="object-fit: contain;">
                         </td>
                         <td style="vertical-align: middle; text-align: left; padding-left: 14px;">
-                            <div class="school-name">{{ $school->name ?? 'Greenwood International School' }}</div>
-                            <div style="font-size: 11px; color: #555555; margin-top: 2px;">Accredited Excellence in Primary & Secondary Education • Academic Session: {{ $sessionYear }}</div>
-                            <div style="font-size: 10px; color: #888888; margin-top: 1px;">Lumora Education Complex, Administrative Block • www.lumora.edu</div>
+                            @php
+                                $printSchoolName = is_object($school) ? ($school->name ?? Qs::getSetting('system_name')) : ($school['name'] ?? Qs::getSetting('system_name'));
+                                $printSchoolAddr = is_object($school) ? ($school->address ?? Qs::getSetting('address')) : ($school['address'] ?? '');
+                            @endphp
+                            <div class="school-name">{{ $printSchoolName ?: 'School Examination Registry' }}</div>
+                            <div style="font-size: 11px; color: #555555; margin-top: 2px;">Academic Session: {{ $sessionYear }} &bull; {{ $classTeacherClass }}</div>
+                            @if($printSchoolAddr)
+                                <div style="font-size: 10px; color: #64748B; margin-top: 1px;">{{ $printSchoolAddr }}</div>
+                            @endif
                         </td>
                         <td style="width: 130px; text-align: right; vertical-align: middle;">
                             <div style="border: 2px solid #D5AF62; background: #FAF6F0; padding: 6px 10px; text-align: center; border-radius: 8px;">
@@ -300,7 +306,7 @@
                     </tr>
                     <tr>
                         <td class="student-bio-label">Class Teacher:</td>
-                        <td class="student-bio-val">{{ $user->name ?? 'Mrs. Sarah Davis' }}</td>
+                        <td class="student-bio-val">{{ $user->name ?? 'Class Teacher' }}</td>
                         <td class="student-bio-label">Attendance Record:</td>
                         <td class="student-bio-val" style="color: #10B981;">{{ $st['attendance_days'] }}</td>
                     </tr>
@@ -367,46 +373,9 @@
                     </tr>
                 </table>
 
-                <!-- Affective and Behavioral Evaluation -->
-                <table style="width: 100%; border: 1px solid #CBD5E1; border-collapse: collapse; margin-bottom: 16px; font-size: 10.5px;" cellpadding="0" cellspacing="0">
-                    <tr style="background: #FAF6F0; font-weight: 700; color: #4E0D1B;">
-                        <td style="padding: 6px 10px; border: 1px solid #CBD5E1;">Punctuality: A</td>
-                        <td style="padding: 6px 10px; border: 1px solid #CBD5E1;">Neatness: A</td>
-                        <td style="padding: 6px 10px; border: 1px solid #CBD5E1;">Class Participation: A+</td>
-                        <td style="padding: 6px 10px; border: 1px solid #CBD5E1;">Leadership: A</td>
-                        <td style="padding: 6px 10px; border: 1px solid #CBD5E1;">Peer Cooperation: A</td>
-                    </tr>
-                </table>
-
-                <!-- Official Endorsements & Signatures -->
-                <table class="remarks-table" cellpadding="0" cellspacing="0">
-                    <tr>
-                        <td style="width: 50%;">
-                            <strong style="color: #4E0D1B;">CLASS TEACHER'S REMARKS:</strong>
-                            <div style="margin-top: 6px; font-style: italic; color: #334155; min-height: 34px;">
-                                "{{ $st['teacher_remarks'] }}"
-                            </div>
-                            <div class="sig-space"></div>
-                            <div style="border-top: 1px dashed #94A3B8; padding-top: 4px; font-size: 10px; color: #64748B;">
-                                <strong>{{ $user->name ?? 'Mrs. Sarah Davis' }}</strong> • Form Tutor Signature & Date
-                            </div>
-                        </td>
-                        <td style="width: 50%;">
-                            <strong style="color: #4E0D1B;">PRINCIPAL'S ENDORSEMENT:</strong>
-                            <div style="margin-top: 6px; font-style: italic; color: #334155; min-height: 34px;">
-                                "{{ $st['principal_remarks'] }}"
-                            </div>
-                            <div class="sig-space"></div>
-                            <div style="border-top: 1px dashed #94A3B8; padding-top: 4px; font-size: 10px; color: #64748B;">
-                                <strong>Dr. Christopher Jenkins, Ed.D</strong> • Head of School & Official Stamp
-                            </div>
-                        </td>
-                    </tr>
-                </table>
-
                 <!-- Page Footer -->
                 <div class="page-footer-note">
-                    Page {{ $loop->iteration }} of {{ count($students) }} • Student Record: {{ $st['adm_no'] }} ({{ $st['name'] }}) • Generated from Lumora School Management System • Official Academic Transcript
+                    Page {{ $loop->iteration }} of {{ count($students) }} &bull; Student Record: {{ $st['adm_no'] }} ({{ $st['name'] }}) &bull; {{ $printSchoolName ?: 'School Registry' }}
                 </div>
             </div>
         @endforeach

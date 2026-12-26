@@ -3,25 +3,31 @@
 namespace App\Http\Controllers\SupportTeam;
 
 use App\Helpers\Qs;
+use App\Http\Controllers\Controller;
 use App\Http\Requests\Pin\PinCreate;
 use App\Http\Requests\Pin\PinVerify;
 use App\Repositories\PinRepo;
-use App\Http\Controllers\Controller;
 use App\Repositories\UserRepo;
+use App\Services\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 
 class PinController extends Controller
 {
-    protected  $pin, $examIsLocked, $user;
+    protected $pin, $user;
 
     public function __construct(PinRepo $pin, UserRepo $user)
     {
         $this->pin = $pin;
         $this->user = $user;
         $this->middleware('examIsLocked');
-        $this->middleware('teamSA', ['except' => ['verify', 'enter_pin'] ]);
+        $this->middleware('teamSA', ['except' => ['verify', 'enter_pin']]);
+    }
+
+    protected function redirectToMarksOrDashboard()
+    {
+        return Session::has('marks_url') ? redirect(Session::get('marks_url')) : redirect()->route('dashboard');
     }
 
     public function index()
@@ -47,37 +53,67 @@ class PinController extends Controller
             return redirect(route('dashboard'));
         }
 
-        if($this->checkPinVerified($student_id))
+        $student = $this->authorizeStudentPinAccess($student_id);
+
+        if($this->checkPinVerified($student->id))
         {
-            return Session::has('marks_url') ? redirect(Session::get('marks_url')) : redirect()->route('dashboard');
+            return $this->redirectToMarksOrDashboard();
         }
-        $d['student'] = $this->user->find($student_id);
+        $d['student'] = $student;
 
         return view('pages.support_team.pins.enter', $d);
     }
 
     public function verify(PinVerify $req, $student_id)
     {
+        $student = $this->authorizeStudentPinAccess($student_id);
         $user = Auth::user();
         $code = $this->pin->findValidCode($req->pin_code);
         if($code->count() < 1){
-            $code = $this->pin->getUserPin($req->pin_code, $user->id, $student_id);
+            $code = $this->pin->getUserPin($req->pin_code, $user->id, $student->id);
         }
         if($code->count() > 0 && $code->first()->times_used < 6 ){
             $code = $code->first();
             $d['times_used'] = $code->times_used + 1;
             $d['user_id'] = $user->id;
-            $d['student_id'] = $student_id;
+            $d['student_id'] = $student->id;
             $d['user_type'] = $user->user_type;
-            $d['used'] = 1;
+            $d['used'] = true;
             $this->pin->update($code->id, $d);
 
-            Session::put('pin_verified', $student_id);
+            Session::put('pin_verified', $student->id);
 
-            return Session::has('marks_url') ? redirect(Session::get('marks_url')) : redirect()->route('dashboard');
+            return $this->redirectToMarksOrDashboard();
         }
 
-        return redirect()->route('pins.enter', Qs::hash($student_id))->with('flash_danger', __('msg.pin_fail'));
+        return redirect()->route('pins.enter', Qs::hash($student->id))->with('flash_danger', __('msg.pin_fail'));
+    }
+
+    protected function authorizeStudentPinAccess($student_id)
+    {
+        $st_id = is_numeric($student_id) ? $student_id : Qs::decodeHash($student_id);
+        $student = $this->user->find($st_id);
+
+        if (!$student || $student->user_type !== 'student') {
+            abort(404, 'Student record not found.');
+        }
+
+        $activeSchoolId = TenantContext::getSchoolId() ?: (Auth::check() ? Auth::user()->school_id : null);
+        if ($student->school_id && $activeSchoolId && $student->school_id != $activeSchoolId && !Qs::userIsSuperAdmin()) {
+            abort(403, 'TENANT SECURITY VIOLATION: Unauthorized access to student from another institution.');
+        }
+
+        if (Auth::check()) {
+            $user = Auth::user();
+            if ($user->user_type === 'parent' && !Qs::userIsMyChild($student->id, $user->id)) {
+                abort(403, 'SECURITY VIOLATION: You can only access PIN entry for your own registered children.');
+            }
+            if ($user->user_type === 'student' && $user->id != $student->id) {
+                abort(403, 'SECURITY VIOLATION: You can only access your own PIN entry desk.');
+            }
+        }
+
+        return $student;
     }
 
     public function store(PinCreate $req)

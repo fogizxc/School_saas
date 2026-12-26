@@ -1,5 +1,5 @@
 @extends('layouts.master')
-@section('page_title', 'Bursar Platform Commission Settlement Desk')
+@section('page_title', 'Platform Commission Settlement')
 
 @section('content')
 <div class="teacher-portal-wrapper">
@@ -7,7 +7,7 @@
     {{-- Flash Notifications --}}
     @if(session('flash_success'))
         <div class="alert alert-success alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm" style="background: #E8F5E9; border-color: #4CAF50; color: #1B5E20; border-radius: 12px;">
-            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Success!</span> {{ session('flash_success') }}
+            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i></span> {{ session('flash_success') }}
         </div>
     @endif
     @if(session('flash_danger'))
@@ -16,17 +16,17 @@
         </div>
     @endif
 
-    <!-- Top Greeting & Header Bar -->
+    <!-- Header Bar -->
     <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap" style="gap: 12px;">
         <div>
             <h1 class="teacher-greeting-title mb-1" style="font-size: 26px; font-weight: 800; color: #10223D; letter-spacing: -0.5px;">
-                Bursar Platform Commission Desk
+                Platform Commission Settlement
             </h1>
             <p class="text-muted mb-0 font-size-sm" style="font-weight: 500;">
                 <span class="badge badge-light mr-1" style="color: #4E0D1B; background: #FAF6F0; border: 1px solid rgba(78, 13, 27, 0.1); font-size: 11.5px; font-weight: 600;">
                     <i class="icon-calendar mr-1"></i> {{ date('l, M j, Y') }}
                 </span>
-                Monthly 1.00% Software Owner Offline Billing Settlement &bull; 
+                Monthly 1.00% Platform Commission Settlement &bull;
                 <span class="badge badge-gold-ring ml-1" style="font-size: 11px;">Cycle: {{ $month }}</span>
             </p>
         </div>
@@ -35,7 +35,7 @@
                 <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()" class="form-control" style="border-radius: 10px; border: 1.5px solid #ECE4D8; font-size: 13px; height: 38px; color: #10223D; background: #FFFFFF; font-weight: 600;">
             </form>
             <a href="{{ route('accountant.dashboard') }}" class="btn btn-outline-dark font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px; background: #FFFFFF; border: 1.5px solid #ECE4D8; color: #10223D;">
-                <i class="icon-meter-fast mr-1"></i> Bursar Cockpit
+                <i class="icon-meter-fast mr-1"></i> Accounts Dashboard
             </a>
         </div>
     </div>

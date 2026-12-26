@@ -1,13 +1,13 @@
 {
-  "name": "LUMORA School Management System",
-  "short_name": "LUMORA SMS",
+  "name": "School Management System",
+  "short_name": "CampusHub",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#FAF6F0",
   "theme_color": "#10223D",
   "orientation": "portrait",
-  "description": "Next-Generation Enterprise School Management System for Leaders, Teachers, and Parents",
+  "description": "Multi-school management portal for school administrators, teachers, students, and parents.",
   "icons": [
     {
       "src": "/apple-touch-icon.png",

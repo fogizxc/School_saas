@@ -45,6 +45,7 @@
                 <div>
                     <div class="student-stat-label">Overdue Fines</div>
                     <div class="student-stat-kpi text-success mt-1" style="font-size: 22px;">$0.00</div>
+                    <div class="student-stat-kpi text-success mt-1" style="font-size: 22px;">₹0.00</div>
                     <div class="student-stat-sub">Account in Good Standing</div>
                 </div>
             </div>

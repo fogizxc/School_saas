@@ -141,15 +141,19 @@
             <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
                 <button type="button" class="btn btn-sm btn-filter-pill active" data-filter="all" onclick="filterStudentAttendance('all')">
                     All (100)
+                    All ({{ $attendanceStats['total_days'] ?? 0 }})
                 </button>
                 <button type="button" class="btn btn-sm btn-filter-pill" data-filter="present" onclick="filterStudentAttendance('present')">
                     Present (92)
+                    Present ({{ $attendanceStats['present'] ?? 0 }})
                 </button>
                 <button type="button" class="btn btn-sm btn-filter-pill" data-filter="absent" onclick="filterStudentAttendance('absent')">
                     Absent (5)
+                    Absent ({{ $attendanceStats['absent'] ?? 0 }})
                 </button>
                 <button type="button" class="btn btn-sm btn-filter-pill" data-filter="excused" onclick="filterStudentAttendance('excused')">
                     Excused (3)
+                    Excused ({{ $attendanceStats['excused'] ?? 0 }})
                 </button>
             </div>
 
@@ -169,6 +173,7 @@
             <div class="d-flex align-items-center">
                 <span class="badge badge-danger p-1 mr-2" style="background: #EF4444;"><i class="icon-warning22 font-size-xs"></i></span>
                 <span class="font-size-sm text-danger font-weight-semibold">5 unexcused absences. You can appeal or submit an excuse note.</span>
+                <span class="font-size-sm text-danger font-weight-semibold">{{ $attendanceStats['absent'] ?? 0 }} unexcused absences. You can appeal or submit an excuse note.</span>
             </div>
             <button type="button" class="btn btn-sm btn-danger py-1 px-3 font-weight-semibold" style="background: #4E0D1B; border: none; border-radius: 6px;" data-toggle="modal" data-target="#leaveRequestModal">
                 Appeal Leave
@@ -179,6 +184,7 @@
             <div class="d-flex align-items-center">
                 <span class="badge p-1 mr-2" style="background: #D5AF62; color: #10223D;"><i class="icon-file-check font-size-xs"></i></span>
                 <span class="font-size-sm font-weight-semibold" style="color: #92400E;">3 excused leaves on record. Officially approved.</span>
+                <span class="font-size-sm font-weight-semibold" style="color: #92400E;">{{ $attendanceStats['excused'] ?? 0 }} excused leaves on record. Officially approved.</span>
             </div>
             <span class="badge badge-light border text-muted font-size-xs">Standing protected</span>
         </div>
@@ -187,6 +193,7 @@
             <div class="d-flex align-items-center">
                 <span class="badge badge-success p-1 mr-2" style="background: #10B981;"><i class="icon-checkmark-circle font-size-xs"></i></span>
                 <span class="font-size-sm text-success font-weight-semibold">92 sessions present. Verified roll call.</span>
+                <span class="font-size-sm text-success font-weight-semibold">{{ $attendanceStats['present'] ?? 0 }} sessions present. Verified roll call.</span>
             </div>
             <span class="badge badge-light border text-muted font-size-xs">Regular attendance</span>
         </div>

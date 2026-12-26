@@ -6,8 +6,6 @@ use App\Helpers\Qs;
 use App\Models\MyClass;
 use App\Models\Section;
 use App\Models\StudentRecord;
-use App\Models\Payment;
-use App\Models\PaymentRecord;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
@@ -143,10 +141,10 @@ class NonTechOptimalUpgradesTest extends TestCase
         $resp->assertStatus(200);
         $resp->assertSee('cashier_amt_paid');
         $resp->assertSee('Quick Cash');
-        $resp->assertSee('$50');
-        $resp->assertSee('$100');
-        $resp->assertSee('$250');
-        $resp->assertSee('$500');
+        $resp->assertSee('₹500');
+        $resp->assertSee('₹1,000');
+        $resp->assertSee('₹2,500');
+        $resp->assertSee('₹5,000');
         $resp->assertSee('Full Due');
     }
 

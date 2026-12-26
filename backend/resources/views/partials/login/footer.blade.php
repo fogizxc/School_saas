@@ -9,7 +9,7 @@
 
     <div class="navbar-collapse collapse" id="navbar-footer">
         <span class="navbar-text">
-            &copy; {{ date('Y') }}. <a href="#">{{ Qs::getSystemName() }}</a> by <a href="#">Raghav Sharma (Lumora Cluster)</a>
+            &copy; {{ date('Y') }} {{ Qs::getSystemName() }}
         </span>
 
         <ul class="navbar-nav ml-lg-auto">

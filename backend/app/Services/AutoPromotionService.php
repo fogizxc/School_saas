@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Helpers\Mk;
 use App\Helpers\Qs;
 use App\Models\Exam;
+use App\Models\FeeAuditLog;
 use App\Models\Mark;
 use App\Models\MyClass;
 use App\Models\Payment;
@@ -11,11 +13,18 @@ use App\Models\PaymentRecord;
 use App\Models\Promotion;
 use App\Models\Section;
 use App\Models\StudentRecord;
-use App\Models\Subject;
-use App\User;
+use App\Models\TermResultRelease;
+use App\Scopes\SchoolScope;
+use Carbon\Carbon;
+use Exception;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
 
 class AutoPromotionService
 {
@@ -27,89 +36,77 @@ class AutoPromotionService
         $curSession = Qs::getCurrentSession();
         $nextSession = Qs::getNextSession();
 
-        // 1. Resolve Target Final Exam
-        $exam = null;
-        if ($examId) {
-            $exam = Exam::find($examId);
-        }
-        if (!$exam) {
-            $exam = Exam::where('year', $curSession)->where('is_final', true)->first()
-                ?? Exam::where('year', $curSession)->latest()->first()
-                ?? Exam::first();
-        }
+        $exam = $examId ? Exam::find($examId) : null;
+        $exam ??= Exam::where('year', $curSession)->where('is_final', true)->first()
+            ?? Exam::where('year', $curSession)->latest()->first()
+            ?? Exam::first();
 
         $passPercentage = $exam ? ($exam->pass_percentage ?: 33) : 33;
 
-        // 2. Resolve Active Classes
-        $classesQuery = MyClass::with('sections');
-        if ($schoolId) {
-            $classesQuery->where('school_id', $schoolId);
-        }
-        $classes = $classesQuery->orderBy('pipeline_order')->orderBy('id')->get();
-
-        if ($classes->whereNotNull('pipeline_order')->count() == 0) {
+        $classes = self::orderedClassesForSchool($schoolId, true);
+        if ($classes->whereNotNull('pipeline_order')->count() === 0) {
             self::setupDefaultPipeline($schoolId);
-            $classes = $classesQuery->orderBy('pipeline_order')->orderBy('id')->get();
+            $classes = self::orderedClassesForSchool($schoolId, true);
         }
 
-        // 3. Resolve Active Students for Current Session
-        $studentsQuery = StudentRecord::with(['user', 'my_class', 'section'])
-            ->where('session', $curSession)
-            ->where('grad', 0);
+        $students = self::activeStudentsQuery($schoolId, $curSession)
+            ->with(['user', 'my_class', 'section'])
+            ->get();
 
-        if ($schoolId) {
-            $studentsQuery->where('school_id', $schoolId);
-        }
-
-        $students = $studentsQuery->get();
+        $markStudentIds = $students->pluck('user_id')->merge($students->pluck('id'))->filter()->unique()->values()->all();
+        $marksByStudent = $markStudentIds !== []
+            ? Mark::whereIn('student_id', $markStudentIds)
+                ->where('year', $curSession)
+                ->when($exam, fn ($q) => $q->where('exam_id', $exam->id))
+                ->with('subject')
+                ->get()
+                ->groupBy('student_id')
+            : collect();
 
         $promotedList = [];
         $retainedList = [];
         $graduatedList = [];
         $compartmentList = [];
+        $texCol = 'tex' . ($exam && $exam->term ? (int) $exam->term : 1);
 
         foreach ($students as $sr) {
             $currentClass = $sr->my_class;
-            if (!$currentClass) continue;
-
-            // Check if already graduated or terminal class
-            $isTerminal = self::isTerminalClass($currentClass, $classes);
-
-            // Calculate student performance across exam subjects
-            $marks = Mark::where('student_id', $sr->user_id)
-                ->where('year', $curSession);
-            if ($exam) {
-                $marks->where('exam_id', $exam->id);
+            if (!$currentClass) {
+                continue;
             }
-            $marks = $marks->with('subject')->get();
+
+            $isTerminal = self::isTerminalClass($currentClass, $classes);
+            $marks = $marksByStudent->get($sr->user_id, collect());
+            if ($sr->id && $sr->id !== $sr->user_id) {
+                $marks = $marks->merge($marksByStudent->get($sr->id, collect()))->unique('id');
+            }
 
             $failedSubjects = [];
-            $totalMarks = 0;
+            $totalMarks = 0.0;
             $subjectCount = $marks->count();
 
             foreach ($marks as $mk) {
-                $score = floatval($mk->tex1 ?: ($mk->tca + $mk->exm ?: ($mk->t1 + $mk->t2 + $mk->exm)));
+                $rawTermScore = $mk->$texCol ?? $mk->tex1;
+                $score = (float) ($rawTermScore ?: (($mk->tca + $mk->exm) ?: ($mk->t1 + $mk->t2 + $mk->exm)));
                 $totalMarks += $score;
                 if ($score < $passPercentage) {
                     $failedSubjects[] = [
                         'subject_id' => $mk->subject_id,
-                        'subject_name' => $mk->subject ? $mk->subject->name : 'Subject #'.$mk->subject_id,
+                        'subject_name' => $mk->subject ? $mk->subject->name : 'Subject #' . $mk->subject_id,
                         'score' => $score,
                         'shortfall' => round($passPercentage - $score, 1),
                     ];
                 }
             }
 
-            $average = $subjectCount > 0 ? round($totalMarks / $subjectCount, 1) : 100.0;
-            $passedAll = count($failedSubjects) === 0;
-
-            // Target Next Class
+            $average = $subjectCount > 0 ? round($totalMarks / $subjectCount, 1) : 0.0;
+            $passedAll = $subjectCount > 0 && $failedSubjects === [];
             $nextClass = self::resolveNextClass($currentClass, $classes);
 
             $evalItem = [
                 'student_record_id' => $sr->id,
                 'user_id' => $sr->user_id,
-                'name' => $sr->user ? $sr->user->name : 'Student #'.$sr->id,
+                'name' => $sr->user ? $sr->user->name : 'Student #' . $sr->id,
                 'adm_no' => $sr->adm_no,
                 'current_class_id' => $currentClass->id,
                 'current_class_name' => $currentClass->name,
@@ -134,14 +131,10 @@ class AutoPromotionService
             }
         }
 
-        // Check Nursery Vacancies
-        $nurseryClass = $classes->first(function($c) {
-            return stripos($c->name, 'nursery') !== false;
-        }) ?: $classes->first();
-
-        $nurseryVacancies = $nurseryClass ? count(array_filter($promotedList, function($item) use ($nurseryClass) {
-            return $item['current_class_id'] == $nurseryClass->id;
-        })) : 0;
+        $nurseryClass = $classes->first(fn ($c) => stripos($c->name, 'nursery') !== false) ?: $classes->first();
+        $nurseryVacancies = $nurseryClass
+            ? count(array_filter($promotedList, fn ($item) => $item['current_class_id'] == $nurseryClass->id))
+            : 0;
 
         return [
             'exam' => $exam,
@@ -176,103 +169,94 @@ class AutoPromotionService
         $graduatedExecuted = 0;
 
         DB::transaction(function () use ($preview, $curSession, $nextSession, $authorizedBy, $schoolId, &$promotedExecuted, &$retainedExecuted, &$graduatedExecuted) {
-            // 1. Process Promoted Students
+            $recordIds = array_values(array_unique(array_merge(
+                array_column($preview['promoted'], 'student_record_id'),
+                array_column($preview['graduated'], 'student_record_id'),
+                array_column($preview['retained'], 'student_record_id')
+            )));
+            $recordsById = $recordIds !== [] ? StudentRecord::whereIn('id', $recordIds)->get()->keyBy('id') : collect();
+
+            $targetClassIds = array_values(array_unique(array_filter(array_column($preview['promoted'], 'target_class_id'))));
+            $sectionsByClass = $targetClassIds !== []
+                ? Section::whereIn('my_class_id', $targetClassIds)->get()->unique('my_class_id')->keyBy('my_class_id')
+                : collect();
+
             foreach ($preview['promoted'] as $p) {
-                $sr = StudentRecord::find($p['student_record_id']);
-                if (!$sr) continue;
+                $sr = $recordsById->get($p['student_record_id']);
+                if (!$sr) {
+                    continue;
+                }
 
                 $targetClassId = $p['target_class_id'];
-                $targetSection = Section::where('my_class_id', $targetClassId)->first();
+                $targetSection = $sectionsByClass->get($targetClassId);
                 $targetSectionId = $targetSection ? $targetSection->id : $sr->section_id;
 
-                $oldClass = $sr->my_class_id;
-                $oldSection = $sr->section_id;
-
-                $sr->update([
-                    'my_class_id' => $targetClassId,
-                    'section_id' => $targetSectionId,
-                    'session' => $nextSession,
-                    'promotion_status' => $sr->promotion_status === 'grace_promoted' ? 'grace_promoted' : 'promoted',
-                ]);
-
-                Promotion::create([
-                    'student_id' => $sr->user_id,
-                    'from_class' => $oldClass,
-                    'from_section' => $oldSection,
-                    'to_class' => $targetClassId,
-                    'to_section' => $targetSectionId,
-                    'grad' => 0,
-                    'from_session' => $curSession,
-                    'to_session' => $nextSession,
-                    'status' => 'P',
-                    'promotion_type' => 'auto_final_exam',
-                    'authorized_by' => $authorizedBy,
-                    'school_id' => $sr->school_id ?: ($schoolId ?: 1),
-                ]);
-
+                self::recordAutoPromotion(
+                    $sr,
+                    [
+                        'my_class_id' => $targetClassId,
+                        'section_id' => $targetSectionId,
+                        'session' => $nextSession,
+                        'promotion_status' => $sr->promotion_status === 'grace_promoted' ? 'grace_promoted' : 'promoted',
+                    ],
+                    $targetClassId,
+                    $targetSectionId,
+                    0,
+                    'P',
+                    $curSession,
+                    $nextSession,
+                    $authorizedBy,
+                    $schoolId
+                );
                 $promotedExecuted++;
             }
 
-            // 2. Process Graduated Students
             foreach ($preview['graduated'] as $g) {
-                $sr = StudentRecord::find($g['student_record_id']);
-                if (!$sr) continue;
+                $sr = $recordsById->get($g['student_record_id']);
+                if (!$sr) {
+                    continue;
+                }
 
-                $oldClass = $sr->my_class_id;
-                $oldSection = $sr->section_id;
-
-                $sr->update([
-                    'grad' => 1,
-                    'grad_date' => $curSession,
-                    'promotion_status' => 'graduated',
-                ]);
-
-                Promotion::create([
-                    'student_id' => $sr->user_id,
-                    'from_class' => $oldClass,
-                    'from_section' => $oldSection,
-                    'to_class' => $oldClass,
-                    'to_section' => $oldSection,
-                    'grad' => 1,
-                    'from_session' => $curSession,
-                    'to_session' => $nextSession,
-                    'status' => 'G',
-                    'promotion_type' => 'auto_final_exam',
-                    'authorized_by' => $authorizedBy,
-                    'school_id' => $sr->school_id ?: ($schoolId ?: 1),
-                ]);
-
+                self::recordAutoPromotion(
+                    $sr,
+                    [
+                        'grad' => 1,
+                        'grad_date' => $curSession,
+                        'promotion_status' => 'graduated',
+                    ],
+                    $sr->my_class_id,
+                    $sr->section_id,
+                    1,
+                    'G',
+                    $curSession,
+                    $nextSession,
+                    $authorizedBy,
+                    $schoolId
+                );
                 $graduatedExecuted++;
             }
 
-            // 3. Process Retained Students (Keep in same class, roll session forward)
             foreach ($preview['retained'] as $r) {
-                $sr = StudentRecord::find($r['student_record_id']);
-                if (!$sr) continue;
+                $sr = $recordsById->get($r['student_record_id']);
+                if (!$sr || $sr->promotion_status === 'grace_promoted') {
+                    continue;
+                }
 
-                // If already grace promoted, don't revert
-                if ($sr->promotion_status === 'grace_promoted') continue;
-
-                $sr->update([
-                    'session' => $nextSession,
-                    'promotion_status' => 'retained',
-                ]);
-
-                Promotion::create([
-                    'student_id' => $sr->user_id,
-                    'from_class' => $sr->my_class_id,
-                    'from_section' => $sr->section_id,
-                    'to_class' => $sr->my_class_id,
-                    'to_section' => $sr->section_id,
-                    'grad' => 0,
-                    'from_session' => $curSession,
-                    'to_session' => $nextSession,
-                    'status' => 'D',
-                    'promotion_type' => 'auto_final_exam',
-                    'authorized_by' => $authorizedBy,
-                    'school_id' => $sr->school_id ?: ($schoolId ?: 1),
-                ]);
-
+                self::recordAutoPromotion(
+                    $sr,
+                    [
+                        'session' => $nextSession,
+                        'promotion_status' => 'retained',
+                    ],
+                    $sr->my_class_id,
+                    $sr->section_id,
+                    0,
+                    'D',
+                    $curSession,
+                    $nextSession,
+                    $authorizedBy,
+                    $schoolId
+                );
                 $retainedExecuted++;
             }
         });
@@ -294,11 +278,11 @@ class AutoPromotionService
     {
         return DB::transaction(function () use ($studentRecordId, $reason, $authorizedBy) {
             $sr = StudentRecord::with('my_class')->findOrFail($studentRecordId);
-            $classes = MyClass::orderBy('pipeline_order')->orderBy('id')->get();
+            $classes = self::orderedClassesForSchool($sr->school_id);
             $nextClass = self::resolveNextClass($sr->my_class, $classes);
 
             if (!$nextClass) {
-                throw new \Exception("No next class mapped in academic pipeline for {$sr->my_class->name}.");
+                throw new Exception("No next class mapped in academic pipeline for {$sr->my_class->name}.");
             }
 
             $curSession = Qs::getCurrentSession();
@@ -428,7 +412,9 @@ class AutoPromotionService
     {
         return DB::transaction(function () use ($studentRecordId, $score, $authorizedBy) {
             $sr = StudentRecord::with('my_class')->findOrFail($studentRecordId);
-            $classes = MyClass::orderBy('pipeline_order')->orderBy('id')->get();
+            $origClassId = $sr->my_class_id;
+            $origSectionId = $sr->section_id;
+            $classes = self::orderedClassesForSchool($sr->school_id);
             $nextClass = self::resolveNextClass($sr->my_class, $classes);
 
             $curSession = Qs::getCurrentSession();
@@ -439,7 +425,7 @@ class AutoPromotionService
                 $targetSection = Section::where('my_class_id', $nextClass->id)->first();
                 $sr->update([
                     'my_class_id' => $nextClass->id,
-                    'section_id' => $targetSection ? $targetSection->id : $sr->section_id,
+                    'section_id' => $targetSection ? $targetSection->id : $origSectionId,
                     'session' => $nextSession,
                     'promotion_status' => 'promoted_compartment',
                     'compartment_score' => $score,
@@ -447,10 +433,10 @@ class AutoPromotionService
 
                 Promotion::create([
                     'student_id' => $sr->user_id,
-                    'from_class' => $sr->getOriginal('my_class_id'),
-                    'from_section' => $sr->getOriginal('section_id'),
+                    'from_class' => $origClassId,
+                    'from_section' => $origSectionId,
                     'to_class' => $nextClass->id,
-                    'to_section' => $targetSection ? $targetSection->id : $sr->section_id,
+                    'to_section' => $targetSection ? $targetSection->id : $origSectionId,
                     'grad' => 0,
                     'from_session' => $curSession,
                     'to_session' => $nextSession,
@@ -482,42 +468,39 @@ class AutoPromotionService
         $myClass = MyClass::with('sections')->findOrFail($classId);
         $sections = $myClass->sections;
         if ($sections->isEmpty()) {
-            throw new \Exception("No sections exist for class {$myClass->name}.");
+            throw new Exception("No sections exist for class {$myClass->name}.");
         }
 
-        $students = StudentRecord::where('my_class_id', $classId)
-            ->where('grad', 0)
+        $students = self::activeStudentsQuery($myClass->school_id)
+            ->where('my_class_id', $classId)
             ->with(['user'])
             ->get();
 
+        $secCount = $sections->count();
         if ($strategy === 'gender') {
-            $males = $students->filter(fn($s) => $s->user && $s->user->gender === 'Male')->values();
-            $females = $students->filter(fn($s) => $s->user && $s->user->gender === 'Female')->values();
-            $others = $students->reject(fn($s) => in_array($s->user?->gender, ['Male', 'Female']))->values();
+            $males = $students->filter(fn ($s) => $s->user && $s->user->gender === 'Male')->values();
+            $females = $students->filter(fn ($s) => $s->user && $s->user->gender === 'Female')->values();
+            $others = $students->reject(fn ($s) => in_array($s->user?->gender, ['Male', 'Female']))->values();
 
-            $idx = 0;
-            $secCount = $sections->count();
-            foreach ($males as $m) {
-                $m->update(['section_id' => $sections[$idx % $secCount]->id]);
-                $idx++;
-            }
-            $idx = 0;
-            foreach ($females as $f) {
-                $f->update(['section_id' => $sections[$idx % $secCount]->id]);
-                $idx++;
-            }
-            foreach ($others as $o) {
-                $o->update(['section_id' => $sections[$idx % $secCount]->id]);
-                $idx++;
-            }
+            $assignGroup = static function (Collection $group, int $startIdx = 0) use ($sections, $secCount): int {
+                $idx = $startIdx;
+                foreach ($group as $student) {
+                    $student->update(['section_id' => $sections[$idx % $secCount]->id]);
+                    $idx++;
+                }
+                return $idx;
+            };
+
+            $assignGroup($males);
+            $femaleIdx = $assignGroup($females);
+            $assignGroup($others, $femaleIdx);
         } else {
             $curSession = Qs::getCurrentSession();
             $ranked = $students->map(function ($s) use ($curSession) {
-                $avg = Mark::where('student_id', $s->user_id)->where('year', $curSession)->avg('tex1') ?: 75.0;
+                $avg = (float) (Mark::where('student_id', $s->user_id)->where('year', $curSession)->avg('tex1') ?? 0.0);
                 return ['record' => $s, 'avg' => $avg];
             })->sortByDesc('avg')->values();
 
-            $secCount = $sections->count();
             foreach ($ranked as $i => $item) {
                 $targetSec = $sections[$i % $secCount];
                 StudentRecord::where('id', $item['record']->id)->update(['section_id' => $targetSec->id]);
@@ -567,9 +550,14 @@ class AutoPromotionService
             $total = $marks->count();
             if ($total == 0) continue;
 
-            $avg = round($marks->avg(fn($m) => $m->tex1 ?: ($m->tca + $m->exm ?: 75)), 1);
-            $distinctions = $marks->filter(fn($m) => ($m->tex1 ?: ($m->tca + $m->exm ?: 75)) >= 80)->count();
-            $failures = $marks->filter(fn($m) => ($m->tex1 ?: ($m->tca + $m->exm ?: 75)) < 33)->count();
+            $scoreFn = fn($m) => $m->tex1 !== null
+                ? (float) $m->tex1
+                : (($m->tca !== null || $m->exm !== null) ? (float) (($m->tca ?? 0) + ($m->exm ?? 0)) : null);
+            $scoredMarks = $marks->filter(fn($m) => $scoreFn($m) !== null);
+            $scoredTotal = $scoredMarks->count();
+            $avg = $scoredTotal > 0 ? round($scoredMarks->avg($scoreFn), 1) : 0.0;
+            $distinctions = $scoredMarks->filter(fn($m) => $scoreFn($m) >= 80)->count();
+            $failures = $scoredMarks->filter(fn($m) => $scoreFn($m) < 33)->count();
 
             $distinctionRate = round(($distinctions / $total) * 100, 1);
             $failureRate = round(($failures / $total) * 100, 1);
@@ -612,13 +600,39 @@ class AutoPromotionService
      */
     public static function applyModerationScaling($examId, $subjectId, float $scalingFactor, $authorizedBy): int
     {
-        $marks = Mark::where('exam_id', $examId)->where('subject_id', $subjectId)->get();
+        if (Mk::examIsLocked()) {
+            throw new RuntimeException('Examination window is locked. Moderation scaling cannot alter locked results.');
+        }
+
+        $exam = Exam::findOrFail($examId);
+        $texCol = 'tex' . ($exam->term ? (int) $exam->term : 1);
+
+        $marks = Mark::when($exam->school_id, fn ($q) => $q->where('school_id', $exam->school_id))
+            ->where('exam_id', $examId)
+            ->where('subject_id', $subjectId)
+            ->get();
         $updated = 0;
         foreach ($marks as $m) {
-            $current = $m->tex1 ?: ($m->exm ?: 50);
-            $newScore = min(100, $current + $scalingFactor);
-            $m->tex1 = $newScore;
-            $m->exm = min(60, ($m->exm ?: 40) + ($scalingFactor * 0.6));
+            if (TermResultRelease::withoutGlobalScopes()
+                ->where('school_id', $m->school_id)
+                ->where('exam_id', $examId)
+                ->where('is_released', true)
+                ->exists()) {
+                throw new RuntimeException('Cannot apply moderation scaling after results have been released to parents/students.');
+            }
+            $targetCol = ($m->$texCol !== null) ? $texCol : ($m->tex1 !== null ? 'tex1' : $texCol);
+            $baseTotal = $m->$targetCol ?? $m->exm;
+            if ($baseTotal === null) {
+                continue;
+            }
+            $newScore = max(0, min(100, (float) $baseTotal + $scalingFactor));
+            $m->$targetCol = $newScore;
+            if ($targetCol !== $texCol) {
+                $m->$texCol = $newScore;
+            }
+            if ($m->exm !== null) {
+                $m->exm = max(0, min(60, (float) $m->exm + ($scalingFactor * 0.6)));
+            }
             $m->save();
             $updated++;
         }
@@ -631,28 +645,35 @@ class AutoPromotionService
     public static function executeFeeRollover($schoolId = null, $session = null): array
     {
         $targetSession = $session ?: Qs::getNextSession();
-        $studentsQuery = StudentRecord::where('session', $targetSession)->where('grad', 0);
-        if ($schoolId) {
-            $studentsQuery->where('school_id', $schoolId);
-        }
-        $promotedStudents = $studentsQuery->get();
+        $curSession = Qs::getCurrentSession();
+        $promotedStudents = self::activeStudentsQuery($schoolId, $targetSession, true)->get();
 
         $invoicesCreated = 0;
+        $arrearsInvoicesCreated = 0;
+        $totalArrearsCarried = 0.0;
+
         foreach ($promotedStudents as $sr) {
-            $payments = Payment::where('my_class_id', $sr->my_class_id)
+            $sid = $sr->school_id ?: ($schoolId ?: 1);
+            $payments = Payment::withoutGlobalScopes()
+                ->where('school_id', $sid)
+                ->where('my_class_id', $sr->my_class_id)
                 ->where('year', $targetSession)
                 ->get();
 
             if ($payments->isEmpty()) {
-                $prevPayments = Payment::where('my_class_id', $sr->my_class_id)->get();
+                $prevPayments = Payment::withoutGlobalScopes()
+                    ->where('school_id', $sid)
+                    ->where('my_class_id', $sr->my_class_id)
+                    ->where('year', $curSession)
+                    ->get();
                 foreach ($prevPayments as $pp) {
                     $newP = Payment::firstOrCreate(
-                        ['title' => $pp->title, 'my_class_id' => $sr->my_class_id, 'year' => $targetSession],
+                        ['school_id' => $sid, 'title' => $pp->title, 'my_class_id' => $sr->my_class_id, 'year' => $targetSession],
                         [
                             'amount' => $pp->amount,
                             'ref_no' => 'PAY/' . date('Y') . '/' . strtoupper(Str::random(6)),
                             'description' => 'Annual Rollover: ' . $pp->description,
-                            'school_id' => $sr->school_id ?: 1,
+                            'school_id' => $sid,
                         ]
                     );
                     $payments->push($newP);
@@ -671,13 +692,82 @@ class AutoPromotionService
                         'payment_id' => $pay->id,
                         'amt_paid' => 0,
                         'balance' => $pay->amount,
-                        'paid' => 0,
+                        'paid' => false,
                         'year' => $targetSession,
                         'ref_no' => 'REC/' . date('Y') . '/' . strtoupper(Str::random(6)),
                         'status' => 'pending',
-                        'school_id' => $sr->school_id ?: 1,
+                        'school_id' => $sid,
                     ]);
                     $invoicesCreated++;
+                }
+            }
+
+            // Academic Rollover Arrears Carry-Forward: Consolidate unpaid balances into official ARR/ line item
+            $pastArrears = (float) PaymentRecord::withoutGlobalScopes()
+                ->where('school_id', $sid)
+                ->where('student_id', $sr->user_id)
+                ->where('year', '!=', $targetSession)
+                ->where('balance', '>', 0)
+                ->sum('balance');
+
+            if ($pastArrears > 0) {
+                $arrearsPayment = Payment::withoutGlobalScopes()->firstOrCreate(
+                    [
+                        'title' => 'Outstanding Arrears (B/F)',
+                        'year' => $targetSession,
+                        'school_id' => $sid,
+                    ],
+                    [
+                        'amount' => 0,
+                        'ref_no' => 'PAY/' . date('Y') . '/ARR-' . strtoupper(Str::random(4)),
+                        'description' => 'Brought forward unpaid fees from previous academic sessions',
+                    ]
+                );
+
+                $arrearsRecord = PaymentRecord::withoutGlobalScopes()
+                    ->where('student_id', $sr->user_id)
+                    ->where('payment_id', $arrearsPayment->id)
+                    ->where('year', $targetSession)
+                    ->first();
+
+                if (!$arrearsRecord) {
+                    $arrearsRecord = PaymentRecord::create([
+                        'student_id' => $sr->user_id,
+                        'payment_id' => $arrearsPayment->id,
+                        'amt_paid' => 0,
+                        'balance' => $pastArrears,
+                        'paid' => false,
+                        'year' => $targetSession,
+                        'ref_no' => 'ARR/' . date('Y') . '/' . strtoupper(Str::random(6)),
+                        'status' => 'pending',
+                        'school_id' => $sid,
+                    ]);
+                    $arrearsInvoicesCreated++;
+                    $totalArrearsCarried += (float) $pastArrears;
+
+                    if (class_exists(FeeAuditLog::class)) {
+                        try {
+                            FeeAuditLog::create([
+                                'school_id' => $sid,
+                                'user_id' => Auth::id() ?: $sr->user_id,
+                                'payment_record_id' => $arrearsRecord->id,
+                                'action' => 'arrears_carried_forward',
+                                'amount' => $pastArrears,
+                                'details' => "Automated Academic Rollover: ₹{$pastArrears} unpaid arrears brought forward to session {$targetSession}",
+                            ]);
+                        } catch (Throwable $e) {
+                            Log::warning('AutoPromotionService arrears FeeAuditLog creation failed: ' . $e->getMessage());
+                        }
+                    }
+                } else {
+                    $updatedArrearsBal = max(0.0, (float) $pastArrears - (float) $arrearsRecord->amt_paid);
+                    $arrearsRecord->update([
+                        'balance' => $updatedArrearsBal,
+                        'paid' => $updatedArrearsBal <= 0,
+                        'status' => $updatedArrearsBal <= 0 ? 'paid' : ((float) $arrearsRecord->amt_paid > 0 ? 'partial' : 'pending'),
+                    ]);
+                    $arrearsInvoicesCreated++;
+                    $totalArrearsCarried += (float) $updatedArrearsBal;
                 }
             }
         }
@@ -687,6 +777,8 @@ class AutoPromotionService
             'session' => $targetSession,
             'students_evaluated' => $promotedStudents->count(),
             'invoices_created' => $invoicesCreated,
+            'arrears_invoices_created' => $arrearsInvoicesCreated,
+            'total_arrears_carried' => (float) $totalArrearsCarried,
         ];
     }
 
@@ -696,8 +788,9 @@ class AutoPromotionService
     public static function buildCumulativeTranscript($studentId): array
     {
         $student = StudentRecord::with(['user', 'my_class', 'section'])
-            ->where('id', $studentId)
-            ->orWhere('user_id', $studentId)
+            ->where(function ($q) use ($studentId) {
+                $q->where('id', $studentId)->orWhere('user_id', $studentId);
+            })
             ->firstOrFail();
 
         $promotions = Promotion::where('student_id', $student->user_id)
@@ -725,18 +818,28 @@ class AutoPromotionService
             $subjectsRoster = [];
 
             foreach ($sessMarks as $m) {
-                $score = floatval($m->tex1 ?: ($m->tca + $m->exm ?: 75));
+                $score = $m->tex1 !== null
+                    ? floatval($m->tex1)
+                    : (($m->tca !== null || $m->exm !== null) ? floatval(($m->tca ?? 0) + ($m->exm ?? 0)) : 0.0);
                 $totalScore += $score;
                 $subjectsRoster[] = [
                     'subject' => $m->subject ? $m->subject->name : 'Subject',
                     'score' => $score,
-                    'grade' => $score >= 80 ? 'A' : ($score >= 65 ? 'B' : ($score >= 50 ? 'C' : 'D')),
+                    'grade' => match (true) {
+                        $score >= 80 => 'A',
+                        $score >= 65 => 'B',
+                        $score >= 50 => 'C',
+                        $score >= 33 => 'D',
+                        default => 'F',
+                    },
                 ];
             }
 
-            $avg = $count > 0 ? round($totalScore / $count, 1) : 85.0;
-            $grandTotalEarned += ($count > 0 ? $totalScore : 85.0);
-            $grandTotalSubjects += max(1, $count);
+            $avg = $count > 0 ? round($totalScore / $count, 1) : 0.0;
+            if ($count > 0) {
+                $grandTotalEarned += $totalScore;
+                $grandTotalSubjects += $count;
+            }
 
             $statusText = $promo ? ($promo->status === 'P' ? 'Promoted' : ($promo->status === 'G' ? 'Graduated' : 'Retained')) : 'Completed';
 
@@ -744,15 +847,15 @@ class AutoPromotionService
                 'session' => $sess,
                 'class_name' => $className,
                 'average' => $avg,
-                'subjects_count' => max(1, $count),
+                'subjects_count' => $count,
                 'subjects' => $subjectsRoster,
                 'status' => $statusText,
                 'promotion_type' => $promo ? $promo->promotion_type : 'regular',
             ];
         }
 
-        $cumulativeGpa = $grandTotalSubjects > 0 ? round(($grandTotalEarned / $grandTotalSubjects) / 25, 2) : 3.8;
-        $cumulativeAvg = $grandTotalSubjects > 0 ? round($grandTotalEarned / $grandTotalSubjects, 1) : 88.0;
+        $cumulativeGpa = $grandTotalSubjects > 0 ? round(($grandTotalEarned / $grandTotalSubjects) / 25, 2) : 0.0;
+        $cumulativeAvg = $grandTotalSubjects > 0 ? round($grandTotalEarned / $grandTotalSubjects, 1) : 0.0;
 
         return [
             'student' => $student,
@@ -767,21 +870,28 @@ class AutoPromotionService
     /**
      * Retrieve Digital Annual Advancement Certificate Payload
      */
-    public static function getPromotionCertificate($codeOrId): array
+    public static function getPromotionCertificate($codeOrId, bool $allowNumericLookup = true): array
     {
-        $promo = is_numeric($codeOrId)
-            ? Promotion::withoutGlobalScope(\App\Scopes\SchoolScope::class)->with(['student', 'fc', 'tc', 'authorizer'])->find($codeOrId)
-            : Promotion::withoutGlobalScope(\App\Scopes\SchoolScope::class)->with(['student', 'fc', 'tc', 'authorizer'])->where('promotion_code', $codeOrId)->first();
+        $promoQuery = static fn () => Promotion::withoutGlobalScope(SchoolScope::class)->with(['student', 'fc', 'tc', 'authorizer']);
 
-        if (!$promo) {
-            $student = StudentRecord::withoutGlobalScope(\App\Scopes\SchoolScope::class)->with(['user', 'my_class', 'section'])->where('id', $codeOrId)->orWhere('user_id', $codeOrId)->first();
+        $promo = ($allowNumericLookup && is_numeric($codeOrId))
+            ? $promoQuery()->find($codeOrId)
+            : $promoQuery()->where('promotion_code', $codeOrId)->first();
+
+        if (!$promo && $allowNumericLookup) {
+            $student = StudentRecord::withoutGlobalScope(SchoolScope::class)
+                ->with(['user', 'my_class', 'section'])
+                ->where(function ($q) use ($codeOrId) {
+                    $q->where('id', $codeOrId)->orWhere('user_id', $codeOrId);
+                })
+                ->first();
             if ($student) {
-                $promo = Promotion::withoutGlobalScope(\App\Scopes\SchoolScope::class)->with(['student', 'fc', 'tc', 'authorizer'])->where('student_id', $student->user_id)->latest()->first();
+                $promo = $promoQuery()->where('student_id', $student->user_id)->latest()->first();
             }
         }
 
         if (!$promo) {
-            throw new \Exception("Promotion Certificate record not found.");
+            throw new Exception('Promotion Certificate record not found.');
         }
 
         $studentUser = $promo->student;
@@ -792,7 +902,7 @@ class AutoPromotionService
             'promotion' => $promo,
             'code' => $promo->promotion_code ?: ('PROM-' . strtoupper(substr(hash('sha256', $promo->id . 'SEAL'), 0, 8))),
             'student_name' => $studentUser ? $studentUser->name : 'Scholar',
-            'adm_no' => $studentUser && $studentUser->student_record ? $studentUser->student_record->adm_no : 'ADM/LUM/01',
+            'adm_no' => $studentUser && $studentUser->student_record ? $studentUser->student_record->adm_no : 'N/A',
             'from_class' => $fromClass,
             'to_class' => $toClass,
             'from_session' => $promo->from_session,
@@ -800,8 +910,62 @@ class AutoPromotionService
             'status' => $promo->status === 'P' ? 'OFFICIALLY PROMOTED' : ($promo->grad ? 'GRADUATED WITH DISTINCTION' : 'RETAINED'),
             'promotion_type' => $promo->promotion_type,
             'grace_reason' => $promo->grace_reason,
-            'issued_at' => $promo->certificate_issued_at ? \Carbon\Carbon::parse($promo->certificate_issued_at)->format('d F Y') : now()->format('d F Y'),
+            'issued_at' => $promo->certificate_issued_at ? Carbon::parse($promo->certificate_issued_at)->format('d F Y') : now()->format('d F Y'),
             'gold_seal_hash' => strtoupper(substr(hash('sha256', $promo->id . $fromClass . $toClass), 0, 16)),
         ];
+    }
+
+    private static function orderedClassesForSchool($schoolId = null, bool $withSections = false): Collection
+    {
+        return MyClass::when($withSections, fn ($q) => $q->with('sections'))
+            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+            ->orderBy('pipeline_order')
+            ->orderBy('id')
+            ->get();
+    }
+
+    private static function activeStudentsQuery($schoolId = null, ?string $session = null, bool $withoutGlobalScopes = false): Builder
+    {
+        $query = $withoutGlobalScopes ? StudentRecord::withoutGlobalScopes() : StudentRecord::query();
+
+        return $query
+            ->when($session !== null, fn ($q) => $q->where('session', $session))
+            ->where('grad', 0)
+            ->where(function ($q) {
+                $q->whereNull('student_status')->orWhereNotIn('student_status', ['transferred', 'withdrawn']);
+            })
+            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId));
+    }
+
+    private static function recordAutoPromotion(
+        StudentRecord $sr,
+        array $recordUpdate,
+        $toClassId,
+        $toSectionId,
+        int $grad,
+        string $status,
+        $curSession,
+        $nextSession,
+        $authorizedBy,
+        $schoolId
+    ): void {
+        $oldClass = $sr->my_class_id;
+        $oldSection = $sr->section_id;
+        $sr->update($recordUpdate);
+
+        Promotion::create([
+            'student_id' => $sr->user_id,
+            'from_class' => $oldClass,
+            'from_section' => $oldSection,
+            'to_class' => $toClassId,
+            'to_section' => $toSectionId,
+            'grad' => $grad,
+            'from_session' => $curSession,
+            'to_session' => $nextSession,
+            'status' => $status,
+            'promotion_type' => 'auto_final_exam',
+            'authorized_by' => $authorizedBy,
+            'school_id' => $sr->school_id ?: ($schoolId ?: 1),
+        ]);
     }
 }

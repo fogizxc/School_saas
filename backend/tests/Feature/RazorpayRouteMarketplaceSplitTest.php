@@ -3,22 +3,21 @@
 namespace Tests\Feature;
 
 use App\Models\ClassType;
-use App\Models\GatewayOrder;
 use App\Models\MyClass;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
 use App\Models\Receipt;
 use App\Models\School;
-use App\Models\Setting;
 use App\Services\GatewayPaymentService;
 use App\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class RazorpayRouteMarketplaceSplitTest extends TestCase
 {
+    use DatabaseTransactions;
+
     protected School $schoolA;
     protected School $schoolB;
     protected User $softwareOwner;
@@ -127,7 +126,7 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
 
         // Assert Razorpay Route transfers array has 2 transfers: 1 to School, 1 to Co-Founder
         $this->assertCount(2, $splits['transfers']);
-        
+
         $schoolTransfer = $splits['transfers'][0];
         $this->assertEquals('acc_Greenwood_8819', $schoolTransfer['account']);
         $this->assertEquals(990000, $schoolTransfer['amount']);
@@ -235,6 +234,129 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
     }
 
     /** @test */
+    public function test_school_owner_can_save_bank_details_with_auto_provisioned_linked_account_when_no_id_provided()
+    {
+        $schoolOwnerB = User::create([
+            'name' => 'Oakridge Chairman',
+            'email' => 'chairman_' . uniqid() . '@oakridge.edu',
+            'password' => bcrypt('password123'),
+            'user_type' => 'school_owner',
+            'school_id' => $this->schoolB->id,
+        ]);
+        $this->actingAs($schoolOwnerB);
+
+        // School B starts with empty razorpay_account_id
+        $this->schoolB->update(['razorpay_account_id' => null]);
+
+        $response = $this->post(route('owner.payment_settings.update'), [
+            'bank_name' => 'HDFC Bank',
+            'bank_account_number' => '50100987654321',
+            'bank_ifsc_code' => 'HDFC0001234',
+            'bank_account_name' => 'Oakridge Society Trust',
+            'payout_email' => 'finance@oakridge.edu.in',
+            'payout_phone' => '9876543210',
+            'business_type' => 'educational_institutions',
+            // razorpay_account_id omitted completely (Option B Zero-Touch)
+        ]);
+
+        $response->assertSessionHas('flash_success');
+
+        $this->schoolB->refresh();
+        $this->assertEquals('HDFC Bank', $this->schoolB->bank_name);
+        $this->assertTrue($this->schoolB->payment_payout_enabled);
+        $this->assertNotEmpty($this->schoolB->razorpay_account_id);
+        $this->assertStringStartsWith('acc_', $this->schoolB->razorpay_account_id);
+        $this->assertEquals('finance@oakridge.edu.in', $this->schoolB->settings['payout_email']);
+        $this->assertEquals('9876543210', $this->schoolB->settings['payout_phone']);
+    }
+
+    /** @test */
+    public function test_school_can_immediately_receive_online_split_payments_the_next_second_after_saving_payment_settings()
+    {
+        $schoolOwner = User::create([
+            'name' => 'Oakridge Managing Director',
+            'email' => 'md_' . uniqid() . '@oakridge.edu',
+            'password' => bcrypt('password123'),
+            'user_type' => 'school_owner',
+            'school_id' => $this->schoolB->id,
+        ]);
+        $this->actingAs($schoolOwner);
+
+        // School B starts unconfigured
+        $this->schoolB->update(['razorpay_account_id' => null, 'payment_payout_enabled' => false]);
+
+        // 1. School Owner clicks Save on payment settings
+        $response = $this->post(route('owner.payment_settings.update'), [
+            'bank_name' => 'State Bank of India',
+            'bank_account_number' => '301928374650',
+            'bank_ifsc_code' => 'SBIN0001234',
+            'bank_account_name' => 'Oakridge Educational Trust',
+            'payout_email' => 'director@oakridge.edu.in',
+            'payout_phone' => '9811223344',
+            'business_type' => 'educational_institutions',
+        ]);
+
+        $response->assertSessionHas('flash_success');
+        $this->schoolB->refresh();
+        $this->assertNotEmpty($this->schoolB->razorpay_account_id);
+        $provisionedAccountId = $this->schoolB->razorpay_account_id;
+
+        // 2. The NEXT SECOND: Student Fee is paid online
+        $student = User::create([
+            'name' => 'Kavya Patel',
+            'email' => 'kavya_' . uniqid() . '@student.edu',
+            'password' => bcrypt('password123'),
+            'user_type' => 'student',
+            'school_id' => $this->schoolB->id,
+        ]);
+
+        $payment = \App\Models\Payment::create([
+            'title' => 'Term 1 Tuition Fee',
+            'amount' => 20000.00,
+            'school_id' => $this->schoolB->id,
+            'session_id' => 1,
+            'term' => 1,
+            'year' => '2026-2027',
+        ]);
+
+        $pr = \App\Models\PaymentRecord::create([
+            'payment_id' => $payment->id,
+            'student_id' => $student->id,
+            'school_id' => $this->schoolB->id,
+            'amt_paid' => 0,
+            'balance' => 20000.00,
+            'total_payable' => 20000.00,
+            'paid' => 0,
+            'status' => 'unpaid',
+            'year' => '2026-2027',
+        ]);
+
+        // Create Gateway Order - must immediately read the fresh provisioned route account
+        $order = GatewayPaymentService::createOrder($pr, 20000.00, 'mock');
+        $this->assertEquals($provisionedAccountId, $order->school_razorpay_account_id);
+        $this->assertEquals(19800.00, (float) $order->school_amount); // 99%
+        $this->assertEquals(200.00, (float) $order->platform_fee);    // 1%
+
+        // Reconcile payment
+        $reconcileResult = GatewayPaymentService::verifyAndReconcile($order->order_id, 'pay_mock_' . uniqid(), 'mock_valid_signature', 'mock');
+        $this->assertEquals('success', $reconcileResult['status']);
+
+        // Assert school received beneficiary transfer with 99%
+        $schoolTransfer = \App\Models\BeneficiaryTransfer::where('gateway_order_id', $order->order_id)
+            ->where('beneficiary_type', 'school')
+            ->first();
+        $this->assertNotNull($schoolTransfer);
+        $this->assertEquals(19800.00, (float) $schoolTransfer->amount);
+        $this->assertEquals($provisionedAccountId, $schoolTransfer->destination_account_id);
+
+        // Assert student fee record cleared
+        $pr->refresh();
+        $this->assertEquals(20000.00, (float) $pr->amt_paid);
+        $this->assertEquals(0.00, (float) $pr->balance);
+        $this->assertEquals(1, $pr->paid);
+    }
+
+    /** @test */
     public function test_it_blocks_path_traversal_attempts_in_document_storage()
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -301,5 +423,162 @@ class RazorpayRouteMarketplaceSplitTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors('bank_ifsc_code');
+    }
+
+    /** @test */
+    public function test_razorpay_webhook_ingests_transfer_processed_event_and_updates_settlement_lifecycle()
+    {
+        $uniqueTransferId = 'trf_webhook_' . uniqid();
+        $transfer = \App\Models\BeneficiaryTransfer::create([
+            'gateway_order_id'       => 'order_webhook_' . uniqid(),
+            'beneficiary_type'       => 'school',
+            'amount'                 => 49500.00,
+            'currency'               => 'INR',
+            'status'                 => 'transferred',
+            'destination_account_id' => $this->schoolA->razorpay_account_id,
+            'gateway_transfer_id'    => $uniqueTransferId,
+        ]);
+
+        $payload = [
+            'event' => 'transfer.processed',
+            'payload' => [
+                'transfer' => [
+                    'entity' => [
+                        'id'                      => $uniqueTransferId,
+                        'recipient'               => $this->schoolA->razorpay_account_id,
+                        'amount'                  => 4950000,
+                        'currency'                => 'INR',
+                        'settlement_status'       => 'settled',
+                        'recipient_settlement_id' => 'setl_test_' . uniqid(),
+                        'utr'                     => 'CMS' . rand(10000000, 99999999),
+                    ],
+                ],
+            ],
+        ];
+
+        $masterConfig = GatewayPaymentService::getMasterConfig();
+        $secret = $masterConfig['webhook_secret'] ?: 'test_whsec';
+        $rawJson = json_encode($payload);
+        $sig = hash_hmac('sha256', $rawJson, $secret);
+
+        $response = $this->call(
+            'POST',
+            route('gateway.webhook', ['gateway' => 'razorpay']),
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_RAZORPAY_SIGNATURE' => $sig],
+            $rawJson
+        );
+
+        $response->assertStatus(200);
+
+        $transfer->refresh();
+        $this->assertEquals('settled', $transfer->status);
+        $this->assertNotNull($transfer->settled_at);
+    }
+
+    /** @test */
+    public function test_razorpay_webhook_ingests_settlement_processed_event_and_updates_direct_bank_deposit()
+    {
+        $transfer = \App\Models\BeneficiaryTransfer::create([
+            'gateway_order_id'       => 'order_webhook_' . uniqid(),
+            'beneficiary_type'       => 'school',
+            'amount'                 => 49500.00,
+            'currency'               => 'INR',
+            'status'                 => 'transferred',
+            'destination_account_id' => $this->schoolA->razorpay_account_id,
+            'gateway_transfer_id'    => 'trf_webhook_' . uniqid(),
+        ]);
+
+        $payload = [
+            'event' => 'settlement.processed',
+            'payload' => [
+                'settlement' => [
+                    'entity' => [
+                        'id'         => 'setl_rbi_deposit_' . uniqid(),
+                        'account_id' => $this->schoolA->razorpay_account_id,
+                        'amount'     => 4950000,
+                        'status'     => 'processed',
+                        'utr'        => 'RBINEFT' . rand(10000, 99999),
+                    ],
+                ],
+            ],
+        ];
+
+        $masterConfig = GatewayPaymentService::getMasterConfig();
+        $secret = $masterConfig['webhook_secret'] ?: 'test_whsec';
+        $rawJson = json_encode($payload);
+        $sig = hash_hmac('sha256', $rawJson, $secret);
+
+        $response = $this->call(
+            'POST',
+            route('gateway.webhook', ['gateway' => 'razorpay']),
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_RAZORPAY_SIGNATURE' => $sig],
+            $rawJson
+        );
+
+        $response->assertStatus(200);
+
+        $transfer->refresh();
+        $this->assertEquals('settled', $transfer->status);
+    }
+
+    /** @test */
+    public function test_razorpay_api_webhook_processes_payout_events()
+    {
+        $transfer = \App\Models\BeneficiaryTransfer::create([
+            'gateway_order_id'       => 'order_webhook_test_3',
+            'beneficiary_type'       => 'school',
+            'amount'                 => 19800.00,
+            'currency'               => 'INR',
+            'status'                 => 'transferred',
+            'destination_account_id' => $this->schoolA->razorpay_account_id,
+            'gateway_transfer_id'    => 'trf_webhook_3322',
+        ]);
+
+        $payload = [
+            'event' => 'payout.processed',
+            'payload' => [
+                'payout' => [
+                    'entity' => [
+                        'id'         => 'pout_rbi_9988',
+                        'recipient'  => $this->schoolA->razorpay_account_id,
+                        'amount'     => 1980000,
+                        'status'     => 'processed',
+                        'utr'        => 'CMSPOUT9988',
+                    ],
+                ],
+            ],
+        ];
+
+        $masterConfig = GatewayPaymentService::getMasterConfig();
+        $secret = $masterConfig['webhook_secret'] ?? 'whsec_test_secret_123';
+        GatewayPaymentService::saveMasterConfig(array_merge($masterConfig, ['webhook_secret' => $secret]));
+
+        $rawJson = json_encode($payload);
+        $signature = hash_hmac('sha256', $rawJson, $secret);
+
+        $response = $this->call(
+            'POST',
+            '/api/v1/payments/webhook/razorpay',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_RAZORPAY_SIGNATURE' => $signature,
+            ],
+            $rawJson
+        );
+
+        $response->assertStatus(200);
+        $response->assertJson(['ok' => true]);
+
+        $transfer->refresh();
+        $this->assertEquals('settled', $transfer->status);
     }
 }

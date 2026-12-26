@@ -11,10 +11,17 @@ use App\Http\Controllers\Controller;
 class ExamController extends Controller
 {
     protected $exam;
+
     public function __construct(ExamRepo $exam)
     {
-        $this->middleware('teamSA', ['except' => ['destroy',] ]);
-        $this->middleware('school_owner', ['only' => ['destroy',] ]);
+        $this->middleware('auth');
+        $this->middleware(function ($request, $next) {
+            $user = auth()->user();
+            if ($user && (Qs::userIsPrincipal() || Qs::userIsSuperAdmin() || Qs::userIsSoftwareOwner())) {
+                return $next($request);
+            }
+            abort(403, 'Examination governance is exclusively controlled by the Principal.');
+        });
 
         $this->exam = $exam;
     }
@@ -42,7 +49,7 @@ class ExamController extends Controller
     public function edit($id)
     {
         $d['ex'] = $this->exam->find($id);
-        return view('pages.support_team.exams.edit', $d);
+        return is_null($d['ex']) ? Qs::goWithDanger('exams.index') : view('pages.support_team.exams.edit', $d);
     }
 
     public function update(ExamUpdate $req, $id)

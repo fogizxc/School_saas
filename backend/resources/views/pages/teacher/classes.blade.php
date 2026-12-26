@@ -308,7 +308,7 @@
 
                                         <!-- Student Roll Call Table -->
                                         @php
-                                            $roster = ($periodClass['class_name'] === 'Grade 4-A') ? $grade4ARoster : $grade5BRoster;
+                                            $roster = $periodClass['roster'] ?? ($classRosters[$periodClass['class_id'] ?? 0] ?? $grade5BRoster);
                                         @endphp
 
                                         <div class="table-responsive" style="background: #FFFFFF; border-radius: 8px; border: 1px solid #E5E7EB;">
@@ -401,7 +401,7 @@
                                     </div>
 
                                     @php
-                                        $roster = ($periodClass['class_name'] === 'Grade 4-A') ? $grade4ARoster : $grade5BRoster;
+                                        $roster = $periodClass['roster'] ?? ($classRosters[$periodClass['class_id'] ?? 0] ?? $grade5BRoster);
                                     @endphp
 
                                     <div class="table-responsive" style="background: #FFFFFF; border-radius: 8px; border: 1px solid #E5E7EB;">
@@ -559,7 +559,7 @@
         <div class="tab-pane fade" id="tab-perf-content" role="tabpanel">
 
             <!-- Class Teacher Exclusive Authority Banner -->
-            <div class="card p-3 mb-4 shadow-sm" style="border: 1px solid #D5AF62; border-radius: 12px; background: linear-gradient(135deg, #FFFDF8 0%, #FAF6F0 100%);">
+            <div class="card p-3 mb-4 shadow-sm" style="border: 1px solid #D5AF62; border-radius: 12px; background: #FFFDF8;">
                 <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 12px;">
                     <div class="d-flex align-items-center">
                         <div class="rounded-circle p-2 mr-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background: #10223D; color: #D5AF62;">
@@ -584,33 +584,45 @@
             </div>
 
             <!-- Class Cohort Statistics Counter -->
+            @php
+                $totalCohortStudents = count($classStudents);
+                $scoredStudents = collect($classStudents)->filter(fn($s) => ($s['average'] ?? 0) > 0);
+                $cohortTermAvg = $scoredStudents->isNotEmpty() ? round((float) $scoredStudents->avg('average'), 1) . '%' : 'Pending';
+                $leadStudent = $scoredStudents->sortByDesc('average')->first();
+                $cohortLeadGpa = $leadStudent ? ($leadStudent['gpa'] . ' / 4.0') : '— / 4.0';
+                $cohortLeadName = $leadStudent ? ('Highest: ' . $leadStudent['name']) : 'Awaiting marks entry';
+                $passingCount = $scoredStudents->filter(fn($s) => ($s['average'] ?? 0) >= 33)->count();
+                $cohortPassRate = $scoredStudents->isNotEmpty() ? round(($passingCount / $scoredStudents->count()) * 100) . '%' : 'Pending';
+                $failingCount = max(0, $scoredStudents->count() - $passingCount);
+                $subjectCount = count($subjectsList);
+            @endphp
             <div class="row mb-4">
                 <div class="col-sm-6 col-md-3 mb-3 mb-md-0">
                     <div class="p-3 rounded text-center" style="background: #FFFFFF; border: 1px solid #E5E7EB; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
                         <div class="font-size-xs text-muted font-weight-bold text-uppercase">Total Class Roster</div>
-                        <div class="font-weight-bold text-dark mt-1" style="font-size: 22px;">{{ count($classStudents) }} Students</div>
+                        <div class="font-weight-bold text-dark mt-1" style="font-size: 22px;">{{ $totalCohortStudents }} Students</div>
                         <div class="font-size-xs text-muted">{{ $classTeacherClass }} Homeroom</div>
                     </div>
                 </div>
                 <div class="col-sm-6 col-md-3 mb-3 mb-md-0">
                     <div class="p-3 rounded text-center" style="background: #FFFFFF; border: 1px solid #E5E7EB; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
                         <div class="font-size-xs text-muted font-weight-bold text-uppercase">Class Term Average</div>
-                        <div class="font-weight-bold text-success mt-1" style="font-size: 22px;">86.9%</div>
-                        <div class="font-size-xs text-muted">Across All 6 Subjects</div>
+                        <div class="font-weight-bold text-success mt-1" style="font-size: 22px;">{{ $cohortTermAvg }}</div>
+                        <div class="font-size-xs text-muted">Across {{ $subjectCount }} Subject(s)</div>
                     </div>
                 </div>
                 <div class="col-sm-6 col-md-3 mb-3 mb-md-0">
                     <div class="p-3 rounded text-center" style="background: #FFFFFF; border: 1px solid #E5E7EB; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
                         <div class="font-size-xs text-muted font-weight-bold text-uppercase">Cohort Lead GPA</div>
-                        <div class="font-weight-bold mt-1" style="color: #B68D40; font-size: 22px;">3.92 / 4.0</div>
-                        <div class="font-size-xs text-muted">Highest: Emma Taylor</div>
+                        <div class="font-weight-bold mt-1" style="color: #B68D40; font-size: 22px;">{{ $cohortLeadGpa }}</div>
+                        <div class="font-size-xs text-muted">{{ $cohortLeadName }}</div>
                     </div>
                 </div>
                 <div class="col-sm-6 col-md-3 mb-3 mb-md-0">
                     <div class="p-3 rounded text-center" style="background: #FFFFFF; border: 1px solid #E5E7EB; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
                         <div class="font-size-xs text-muted font-weight-bold text-uppercase">Cohort Pass Rate</div>
-                        <div class="font-weight-bold text-primary mt-1" style="font-size: 22px;">100%</div>
-                        <div class="font-size-xs text-muted">Zero Failing Grades</div>
+                        <div class="font-weight-bold text-primary mt-1" style="font-size: 22px;">{{ $cohortPassRate }}</div>
+                        <div class="font-size-xs text-muted">{{ $scoredStudents->isEmpty() ? 'Awaiting Assessments' : ($failingCount === 0 ? 'Zero Failing Scholars' : "{$failingCount} Requiring Support") }}</div>
                     </div>
                 </div>
             </div>
@@ -622,70 +634,38 @@
                         <h6 class="font-weight-bold text-dark mb-1">
                             <i class="icon-shield-check mr-2 text-success"></i> Homeroom Subject Allocation & Roll Call Boundaries
                         </h6>
-                        <span class="font-size-xs text-muted">Academic oversight across all 6 subjects with strict subject-teacher attendance compartmentalization.</span>
+                        <span class="font-size-xs text-muted">Academic oversight across all {{ $subjectCount }} curriculum subjects with strict subject-teacher attendance compartmentalization.</span>
                     </div>
                     <span class="badge badge-light-blue px-3 py-1 font-size-xs font-weight-bold">
-                        6 Enrolled Subjects • {{ $classTeacherClass }}
+                        {{ $subjectCount }} Enrolled Subjects • {{ $classTeacherClass }}
                     </span>
                 </div>
                 <div class="p-2 px-3 rounded mb-3 font-size-xs" style="background: #FFFBEB; border-left: 4px solid #F59E0B; color: #92400E;">
-                    <i class="icon-info22 mr-1 font-weight-bold"></i> <strong>Institutional Governance Rule:</strong> As Class Teacher, you have complete visibility over student progress, CA scores, and consolidated marksheets for all 6 subjects in {{ $classTeacherClass }}. However, attendance records for subjects assigned to other teachers (Math, Social Studies, ICT, French) are <strong>Read-Only</strong> and can only be altered by the respective subject teacher.
+                    <i class="icon-info22 mr-1 font-weight-bold"></i> <strong>Institutional Governance Rule:</strong> As Class Teacher, you have complete visibility over student progress, CA scores, and consolidated marksheets for all subjects in {{ $classTeacherClass }}. Attendance records for subjects assigned to other teachers are <strong>Read-Only</strong> and can only be altered by the respective subject teacher.
                 </div>
                 <div class="row">
-                    <div class="col-md-4 col-sm-6 mb-2">
-                        <div class="p-2 rounded d-flex align-items-center justify-content-between" style="background: #FAF6F0; border: 1px solid #ECE4D8;">
-                            <div>
-                                <div class="font-weight-bold font-size-xs text-dark">English Language</div>
-                                <div class="font-size-xs text-muted">Mrs. Sarah Davis (You)</div>
+                    @forelse($subjectsList as $subItem)
+                        @php
+                            $isOwnSub = ($subItem['teacher'] ?? '') === ($user->name ?? '') || stripos((string) ($subItem['teacher'] ?? ''), '(You)') !== false;
+                        @endphp
+                        <div class="col-md-4 col-sm-6 mb-2">
+                            <div class="p-2 rounded d-flex align-items-center justify-content-between" style="background: {{ $isOwnSub ? '#FAF6F0' : '#F9FAFB' }}; border: 1px solid {{ $isOwnSub ? '#ECE4D8' : '#E5E7EB' }};">
+                                <div>
+                                    <div class="font-weight-bold font-size-xs text-dark">{{ $subItem['name'] }}</div>
+                                    <div class="font-size-xs text-muted">{{ $subItem['teacher'] ?? 'Subject Teacher' }}</div>
+                                </div>
+                                @if($isOwnSub)
+                                    <span class="badge badge-success font-size-xs px-2 py-1"><i class="icon-check mr-1"></i> Full Access</span>
+                                @else
+                                    <span class="badge font-size-xs px-2 py-1 text-dark" style="background: #FEF3C7; border: 1px solid #FCD34D;"><i class="icon-lock2 mr-1"></i> Read-Only</span>
+                                @endif
                             </div>
-                            <span class="badge badge-success font-size-xs px-2 py-1"><i class="icon-check mr-1"></i> Full Access</span>
                         </div>
-                    </div>
-                    <div class="col-md-4 col-sm-6 mb-2">
-                        <div class="p-2 rounded d-flex align-items-center justify-content-between" style="background: #FAF6F0; border: 1px solid #ECE4D8;">
-                            <div>
-                                <div class="font-weight-bold font-size-xs text-dark">General Science</div>
-                                <div class="font-size-xs text-muted">Mrs. Sarah Davis (You)</div>
-                            </div>
-                            <span class="badge badge-success font-size-xs px-2 py-1"><i class="icon-check mr-1"></i> Full Access</span>
+                    @empty
+                        <div class="col-12">
+                            <div class="text-muted font-size-xs py-2">No subjects assigned to {{ $classTeacherClass }} yet.</div>
                         </div>
-                    </div>
-                    <div class="col-md-4 col-sm-6 mb-2">
-                        <div class="p-2 rounded d-flex align-items-center justify-content-between" style="background: #F9FAFB; border: 1px solid #E5E7EB;">
-                            <div>
-                                <div class="font-weight-bold font-size-xs text-dark">Mathematics</div>
-                                <div class="font-size-xs text-muted">Mr. Alan Turing</div>
-                            </div>
-                            <span class="badge font-size-xs px-2 py-1 text-dark" style="background: #FEF3C7; border: 1px solid #FCD34D;"><i class="icon-lock2 mr-1"></i> Read-Only</span>
-                        </div>
-                    </div>
-                    <div class="col-md-4 col-sm-6 mb-2">
-                        <div class="p-2 rounded d-flex align-items-center justify-content-between" style="background: #F9FAFB; border: 1px solid #E5E7EB;">
-                            <div>
-                                <div class="font-weight-bold font-size-xs text-dark">Social Studies</div>
-                                <div class="font-size-xs text-muted">Mr. Marcus Garvey</div>
-                            </div>
-                            <span class="badge font-size-xs px-2 py-1 text-dark" style="background: #FEF3C7; border: 1px solid #FCD34D;"><i class="icon-lock2 mr-1"></i> Read-Only</span>
-                        </div>
-                    </div>
-                    <div class="col-md-4 col-sm-6 mb-2">
-                        <div class="p-2 rounded d-flex align-items-center justify-content-between" style="background: #F9FAFB; border: 1px solid #E5E7EB;">
-                            <div>
-                                <div class="font-weight-bold font-size-xs text-dark">ICT & Computing</div>
-                                <div class="font-size-xs text-muted">Ms. Ada Lovelace</div>
-                            </div>
-                            <span class="badge font-size-xs px-2 py-1 text-dark" style="background: #FEF3C7; border: 1px solid #FCD34D;"><i class="icon-lock2 mr-1"></i> Read-Only</span>
-                        </div>
-                    </div>
-                    <div class="col-md-4 col-sm-6 mb-2">
-                        <div class="p-2 rounded d-flex align-items-center justify-content-between" style="background: #F9FAFB; border: 1px solid #E5E7EB;">
-                            <div>
-                                <div class="font-weight-bold font-size-xs text-dark">French Language</div>
-                                <div class="font-size-xs text-muted">Mme. Marie Curie</div>
-                            </div>
-                            <span class="badge font-size-xs px-2 py-1 text-dark" style="background: #FEF3C7; border: 1px solid #FCD34D;"><i class="icon-lock2 mr-1"></i> Read-Only</span>
-                        </div>
-                    </div>
+                    @endforelse
                 </div>
             </div>
 
@@ -921,7 +901,7 @@
         <div class="tab-pane fade" id="tab-pdf-content" role="tabpanel">
 
             <!-- Hero Action Card -->
-            <div class="card p-4 mb-4 shadow-sm" style="border: 1px solid #D5AF62; border-radius: 14px; background: linear-gradient(135deg, #10223D 0%, #1A365D 100%); color: #FAF6F0;">
+            <div class="card p-4 mb-4 shadow-sm" style="border: 1px solid #D5AF62; border-radius: 14px; background: #10223D; color: #FAF6F0;">
                 <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 16px;">
                     <div class="d-flex align-items-start" style="gap: 16px;">
                         <div class="rounded-circle p-3 d-flex align-items-center justify-content-center" style="width: 58px; height: 58px; background: rgba(213, 175, 98, 0.2); color: #D5AF62; border: 1.5px solid #D5AF62;">

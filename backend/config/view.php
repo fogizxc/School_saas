@@ -13,10 +13,10 @@ return [
     |
     */
 
-    'paths' => [
-        base_path('frontend/views'),
+    'paths' => array_values(array_filter([
+        is_dir(base_path('frontend/views')) ? base_path('frontend/views') : null,
         resource_path('views'),
-    ],
+    ])),
 
     /*
     |--------------------------------------------------------------------------

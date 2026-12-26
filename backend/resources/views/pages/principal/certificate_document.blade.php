@@ -189,7 +189,7 @@
                     <div class="school-name">{{ strtoupper(\App\Helpers\Qs::getSetting('system_name') ?: 'Lumora Academy of Excellence') }}</div>
                     <div class="school-subtitle">OFFICE OF THE HEAD OF SCHOOL & REGISTRAR &bull; ACCREDITED INTERNATIONAL COHORT</div>
                     <div class="school-subtitle" style="font-size: 8.5px; color: #718096; font-weight: normal;">
-                        {{ \App\Helpers\Qs::getSetting('address') ?: '142 Heritage Boulevard, Academic District' }} &bull; Contact: {{ \App\Helpers\Qs::getSetting('phone') ?: '+1 (555) 382-9900' }} &bull; {{ \App\Helpers\Qs::getSetting('system_email') ?: 'registrar@lumora.edu' }}
+                        {{ \App\Helpers\Qs::getSetting('address') ?: '' }} @if(\App\Helpers\Qs::getSetting('phone')) &bull; Contact: {{ \App\Helpers\Qs::getSetting('phone') }} @endif @if(\App\Helpers\Qs::getSetting('system_email')) &bull; {{ \App\Helpers\Qs::getSetting('system_email') }} @endif
                     </div>
                 </td>
                 <td style="width: 90px; text-align: right; vertical-align: middle;">
@@ -231,6 +231,7 @@
                 <strong>Reason for Certificate Issuance / Transfer Destination:</strong><br>
                 <span style="font-style: italic; color: #4B5563;">
                     "{{ $cert->reason ?: 'Higher educational matriculation upon completion of prescribed curricular milestones.' }}"
+                    "{{ $cert->reason_for_leaving ?: 'Higher educational matriculation upon completion of prescribed curricular milestones.' }}"
                 </span>
             </p>
 
@@ -255,10 +256,11 @@
                     </div>
                 </td>
                 <td style="width: 35%;">
-                    <div class="sig-space">Dr. Arthur Vance</div>
+                    @php $principalSigner = \App\Helpers\Qs::getSetting('principal_name') ?: 'Principal'; @endphp
+                    <div class="sig-space">{{ $principalSigner }}</div>
                     <div class="sig-line"></div>
-                    <div style="font-weight: bold; color: #10223D;">Dr. Arthur Vance, Ed.D</div>
-                    <div style="font-size: 8px; color: #64748B;">Head of School & Principal</div>
+                    <div style="font-weight: bold; color: #10223D;">{{ $principalSigner }}</div>
+                    <div style="font-size: 8px; color: #64748B;">Head of School &amp; Principal</div>
                 </td>
             </tr>
         </table>

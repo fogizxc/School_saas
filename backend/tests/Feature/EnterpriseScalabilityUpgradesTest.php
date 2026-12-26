@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Helpers\Qs;
 use App\Models\MyClass;
 use App\Models\Payment;
-use App\Models\PaymentRecord;
 use App\Models\Section;
 use App\Models\StudentRecord;
 use App\User;
@@ -118,12 +117,12 @@ class EnterpriseScalabilityUpgradesTest extends TestCase
         // Verify manifest.json is served with 200 OK
         $manifestResp = $this->get('/manifest.json');
         $manifestResp->assertStatus(200);
-        $manifestResp->assertJsonFragment(['short_name' => 'LUMORA SMS']);
+        $manifestResp->assertJsonFragment(['short_name' => 'CampusHub']);
 
         // Verify sw.js is served with 200 OK
         $swResp = $this->get('/sw.js');
         $swResp->assertStatus(200);
-        $swResp->assertSee('lumora-pwa-cache-v1');
+        $swResp->assertSee('app-static-v1');
     }
 
     /**

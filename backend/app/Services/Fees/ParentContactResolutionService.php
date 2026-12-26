@@ -44,97 +44,98 @@ class ParentContactResolutionService
         '977', '992', '993', '994', '995', '996', '998',
     ];
 
+    private function contactResult(
+        string $status,
+        string $routedTo,
+        string $recipientName,
+        ?string $phone = null,
+        ?string $rawPhone = null,
+        bool $sharedContact = false,
+        ?string $exceptionReason = null
+    ): array {
+        return [
+            'status'           => $status,
+            'routed_to'        => $routedTo,
+            'recipient_name'   => $recipientName,
+            'phone'            => $phone,
+            'raw_phone'        => $rawPhone,
+            'shared_contact'   => $sharedContact,
+            'exception_reason' => $exceptionReason,
+        ];
+    }
+
     /**
      * Resolves the primary contact for a student following the Father-First priority rule:
      * 1. Father's registered mobile number
      * 2. Mother's registered mobile number (only if Father is unavailable/invalid)
      * 3. Flagged as Missing Parent Contact exception
-     *
-     * @param StudentRecord $student
-     * @return array
      */
     public function resolveContact(StudentRecord $student): array
     {
-        // 0. Check Opt-Out Status across student record and parent account
         if (!empty($student->whatsapp_opt_out) ||
             !empty($student->my_parent?->whatsapp_opt_out) ||
             !empty($student->user?->whatsapp_opt_out)) {
-            return [
-                'status'           => 'opted_out',
-                'routed_to'        => 'none',
-                'recipient_name'   => 'Opted Out Parent',
-                'phone'            => null,
-                'raw_phone'        => null,
-                'shared_contact'   => false,
-                'exception_reason' => 'Parent/Guardian has actively opted out of automated WhatsApp communications.',
-            ];
+            return $this->contactResult(
+                'opted_out',
+                'none',
+                'Opted Out Parent',
+                exceptionReason: 'Parent/Guardian has actively opted out of automated WhatsApp communications.'
+            );
         }
 
-        // 1. Priority 1: Father Contact Resolution
+        // Priority 1: Father contact (student record first, then linked primary guardian).
         $rawFatherPhone = $student->father_phone;
         $sanitizedFatherPhone = $this->sanitizePhone($rawFatherPhone);
         $fatherName = $student->father_name;
 
-        // If father_phone is not directly on student record, fallback to primary parent (my_parent)
-        if (!$this->isValidPhone($sanitizedFatherPhone) && $student->my_parent) {
+        if ($sanitizedFatherPhone === null && $student->my_parent) {
             $parent = $student->my_parent;
             $rawFatherPhone = $parent->phone ?: $parent->phone2;
             $sanitizedFatherPhone = $this->sanitizePhone($rawFatherPhone);
             $fatherName = $fatherName ?: $parent->name;
         }
 
-        // Check Mother Contact in advance to detect shared contacts
+        // Pre-resolve Mother contact so shared-contact warnings are surfaced even when Father wins.
         $rawMotherPhone = $student->mother_phone;
         $sanitizedMotherPhone = $this->sanitizePhone($rawMotherPhone);
         $motherName = $student->mother_name;
 
-        // Also check guardian2 if marked as mother or secondary contact
-        if (!$this->isValidPhone($sanitizedMotherPhone) && !empty($student->guardian2_phone)) {
+        if ($sanitizedMotherPhone === null && !empty($student->guardian2_phone)) {
             $rel = strtolower(trim((string) $student->guardian2_relation));
-            if (empty($rel) || str_contains($rel, 'mother') || str_contains($rel, 'mom') || str_contains($rel, 'parent')) {
+            if ($rel === '' || str_contains($rel, 'mother') || str_contains($rel, 'mom') || str_contains($rel, 'parent')) {
                 $rawMotherPhone = $student->guardian2_phone;
                 $sanitizedMotherPhone = $this->sanitizePhone($rawMotherPhone);
                 $motherName = $motherName ?: ($student->guardian2_name ?: 'Mother');
             }
         }
 
-        $isSharedContact = ($sanitizedFatherPhone && $sanitizedMotherPhone && $sanitizedFatherPhone === $sanitizedMotherPhone);
-
-        if ($this->isValidPhone($sanitizedFatherPhone)) {
-            return [
-                'status'           => 'valid',
-                'routed_to'        => 'father',
-                'recipient_name'   => $fatherName ?: 'Father / Guardian',
-                'phone'            => $sanitizedFatherPhone,
-                'raw_phone'        => $rawFatherPhone,
-                'shared_contact'   => $isSharedContact,
-                'exception_reason' => null,
-            ];
+        if ($sanitizedFatherPhone !== null) {
+            return $this->contactResult(
+                'valid',
+                'father',
+                $fatherName ?: 'Father / Guardian',
+                $sanitizedFatherPhone,
+                $rawFatherPhone,
+                $sanitizedMotherPhone !== null && $sanitizedFatherPhone === $sanitizedMotherPhone
+            );
         }
 
-        // 2. Priority 2: Fallback to Mother Contact (only if father unavailable or invalid)
-        if ($this->isValidPhone($sanitizedMotherPhone)) {
-            return [
-                'status'           => 'valid',
-                'routed_to'        => 'mother',
-                'recipient_name'   => $motherName ?: 'Mother',
-                'phone'            => $sanitizedMotherPhone,
-                'raw_phone'        => $rawMotherPhone,
-                'shared_contact'   => false,
-                'exception_reason' => null,
-            ];
+        if ($sanitizedMotherPhone !== null) {
+            return $this->contactResult(
+                'valid',
+                'mother',
+                $motherName ?: 'Mother',
+                $sanitizedMotherPhone,
+                $rawMotherPhone
+            );
         }
 
-        // 3. Priority 3: Missing Parent Contact Exception
-        return [
-            'status'           => 'missing',
-            'routed_to'        => 'none',
-            'recipient_name'   => 'No Parent Contact',
-            'phone'            => null,
-            'raw_phone'        => null,
-            'shared_contact'   => false,
-            'exception_reason' => 'Neither Father nor Mother has a valid international mobile phone number on file matching ITU-T E.164 and telecom numbering rules.',
-        ];
+        return $this->contactResult(
+            'missing',
+            'none',
+            'No Parent Contact',
+            exceptionReason: 'Neither Father nor Mother has a valid international mobile phone number on file matching ITU-T E.164 and telecom numbering rules.'
+        );
     }
 
     /**
@@ -146,68 +147,32 @@ class ParentContactResolutionService
             return null;
         }
 
-        // Strip whitespace, dashes, dots, brackets
         $cleaned = preg_replace('/[^\d+]/', '', trim($phone));
         if (empty($cleaned)) {
             return null;
         }
 
-        // Handle leading 00 international prefix (e.g. 0091... -> +91...)
         if (str_starts_with($cleaned, '00')) {
             $cleaned = '+' . substr($cleaned, 2);
         }
 
-        // Explicit E.164 with '+'
         if (str_starts_with($cleaned, '+')) {
-            $digits = substr($cleaned, 1);
-            if ($this->isAllSameDigits($digits)) {
-                return null;
-            }
-
-            // Length must be between 8 and 15 digits
-            if (strlen($digits) < 8 || strlen($digits) > 15) {
-                return null;
-            }
-
-            // Must have a valid assigned ITU-T Country Calling Code
-            $countryCode = $this->extractCountryCode($digits);
-            if (!$countryCode) {
-                return null;
-            }
-
-            // Country-specific national length & numbering rules
-            $nationalNumber = substr($digits, strlen($countryCode));
-            if (!$this->isValidNationalNumber($countryCode, $nationalNumber)) {
-                return null;
-            }
-
-            return '+' . $digits;
+            return $this->isValidPhone($cleaned) ? $cleaned : null;
         }
 
-        // 11 digits starting with 0 (domestic Indian trunk prefix, e.g. 09876543210 -> 9876543210)
         if (strlen($cleaned) === 11 && str_starts_with($cleaned, '0')) {
             $cleaned = substr($cleaned, 1);
         }
 
-        // 12 digits starting with 91 (e.g. 919876543210 -> +919876543210)
         if (strlen($cleaned) === 12 && str_starts_with($cleaned, '91')) {
             $national = substr($cleaned, 2);
-            if ($this->isValidIndianMobile($national)) {
-                return '+91' . $national;
-            }
-            return null;
+            return $this->isValidIndianMobile($national) ? '+91' . $national : null;
         }
 
-        // 10 digits standard mobile (domestic context -> assumed India +91)
         if (strlen($cleaned) === 10) {
-            if ($this->isValidIndianMobile($cleaned)) {
-                return '+91' . $cleaned;
-            }
-            // If it is 10 digits but does NOT start with 6-9, it lacks valid country context or is invalid
-            return null;
+            return $this->isValidIndianMobile($cleaned) ? '+91' . $cleaned : null;
         }
 
-        // Numbers shorter than 10 digits without '+' lack required country context
         return null;
     }
 
@@ -216,20 +181,12 @@ class ParentContactResolutionService
      */
     public function isValidPhone(?string $phone): bool
     {
-        if (empty($phone)) {
-            return false;
-        }
-
-        if (!str_starts_with($phone, '+')) {
+        if (empty($phone) || !str_starts_with($phone, '+')) {
             return false;
         }
 
         $digits = substr($phone, 1);
-        if (strlen($digits) < 8 || strlen($digits) > 15) {
-            return false;
-        }
-
-        if ($this->isAllSameDigits($digits) || $digits === '1234567890') {
+        if (strlen($digits) < 8 || strlen($digits) > 15 || $this->isAllSameDigits($digits) || $digits === '1234567890') {
             return false;
         }
 
@@ -238,8 +195,7 @@ class ParentContactResolutionService
             return false;
         }
 
-        $nationalNumber = substr($digits, strlen($countryCode));
-        return $this->isValidNationalNumber($countryCode, $nationalNumber);
+        return $this->isValidNationalNumber($countryCode, substr($digits, strlen($countryCode)));
     }
 
     /**
@@ -247,26 +203,13 @@ class ParentContactResolutionService
      */
     protected function extractCountryCode(string $digits): ?string
     {
-        // Check 3-digit country code
-        if (strlen($digits) >= 3) {
-            $c3 = substr($digits, 0, 3);
-            if (in_array($c3, self::VALID_ITU_COUNTRY_CODES, true)) {
-                return $c3;
+        foreach ([3, 2, 1] as $len) {
+            if (strlen($digits) >= $len) {
+                $candidate = substr($digits, 0, $len);
+                if (in_array($candidate, self::VALID_ITU_COUNTRY_CODES, true)) {
+                    return $candidate;
+                }
             }
-        }
-
-        // Check 2-digit country code
-        if (strlen($digits) >= 2) {
-            $c2 = substr($digits, 0, 2);
-            if (in_array($c2, self::VALID_ITU_COUNTRY_CODES, true)) {
-                return $c2;
-            }
-        }
-
-        // Check 1-digit country code (1 or 7)
-        $c1 = substr($digits, 0, 1);
-        if (in_array($c1, self::VALID_ITU_COUNTRY_CODES, true)) {
-            return $c1;
         }
 
         return null;
@@ -279,26 +222,13 @@ class ParentContactResolutionService
     {
         $len = strlen($national);
 
-        switch ($countryCode) {
-            case '91': // India: exactly 10 digits starting with [6-9]
-                return $this->isValidIndianMobile($national);
-
-            case '1': // NANP (US/Canada): exactly 10 digits, area code [2-9]xx and central office [2-9]xx
-                return ($len === 10) && preg_match('/^[2-9]\d{2}[2-9]\d{6}$/', $national) === 1;
-
-            case '44': // UK: 9 or 10 digits
-                return ($len >= 9 && $len <= 10) && !$this->isAllSameDigits($national);
-
-            case '61': // Australia: 9 digits
-                return ($len === 9) && !$this->isAllSameDigits($national);
-
-            case '971': // UAE: 9 digits
-                return ($len === 9) && !$this->isAllSameDigits($national);
-
-            default:
-                // General ITU-T E.164: national number must be between 5 and 14 digits
-                return ($len >= 5 && $len <= 14) && !$this->isAllSameDigits($national);
-        }
+        return match ($countryCode) {
+            '91' => $this->isValidIndianMobile($national),
+            '1' => $len === 10 && preg_match('/^[2-9]\d{2}[2-9]\d{6}$/', $national) === 1,
+            '44' => ($len === 9 || $len === 10) && !$this->isAllSameDigits($national),
+            '61', '971' => $len === 9 && !$this->isAllSameDigits($national),
+            default => ($len >= 5 && $len <= 14) && !$this->isAllSameDigits($national),
+        };
     }
 
     /**
@@ -306,15 +236,7 @@ class ParentContactResolutionService
      */
     protected function isValidIndianMobile(string $tenDigits): bool
     {
-        if (strlen($tenDigits) !== 10) {
-            return false;
-        }
-
-        if ($this->isAllSameDigits($tenDigits) || $tenDigits === '1234567890') {
-            return false;
-        }
-
-        return preg_match('/^[6-9]\d{9}$/', $tenDigits) === 1;
+        return preg_match('/^[6-9]\d{9}$/', $tenDigits) === 1 && !$this->isAllSameDigits($tenDigits);
     }
 
     /**

@@ -67,5 +67,20 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(600)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Financial & Payment Initiation rate limiter (prevents payment spam / card testing)
+        RateLimiter::for('payments', function (Request $request) {
+            return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Webhook ingestion rate limiter (allows high volume bursts while protecting against DDoS)
+        RateLimiter::for('webhooks', function (Request $request) {
+            return Limit::perMinute(120)->by($request->ip());
+        });
+
+        // Public Fee & Student Lookups
+        RateLimiter::for('public_lookups', function (Request $request) {
+            return Limit::perMinute(60)->by($request->ip());
+        });
     }
 }

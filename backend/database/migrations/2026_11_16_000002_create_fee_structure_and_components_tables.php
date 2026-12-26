@@ -45,7 +45,7 @@ return new class extends Migration
                 $table->decimal('annual_total', 12, 2)->default(0.00);
                 $table->decimal('total_annual_fee', 12, 2)->default(0.00);
                 $table->decimal('admission_fee_total', 12, 2)->default(0.00);
-                $table->unsignedBigInteger('published_by')->nullable();
+                $table->unsignedInteger('published_by')->nullable();
                 $table->timestamp('published_at')->nullable();
                 $table->text('notes')->nullable();
                 $table->timestamps();
@@ -89,7 +89,7 @@ return new class extends Migration
                 $table->date('due_date')->nullable();
                 $table->unsignedInteger('grace_period_days')->default(0);
                 $table->decimal('late_fee_daily_amount', 10, 2)->default(100.00);
-                $table->unsignedBigInteger('published_by')->nullable();
+                $table->unsignedInteger('published_by')->nullable();
                 $table->timestamp('published_at')->nullable();
                 $table->unsignedInteger('payment_id')->nullable();
                 $table->timestamps();

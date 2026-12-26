@@ -11,6 +11,7 @@
     @if(session('flash_success'))
         <div class="alert alert-success alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm" style="background: #E8F5E9; border-color: #4CAF50; color: #1B5E20; border-radius: 12px;">
             <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Success!</span> {{ session('flash_success') }}
+            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Updated:</span> {{ session('flash_success') }}
         </div>
     @endif
     @if(session('flash_danger'))
@@ -35,6 +36,9 @@
             </p>
         </div>
         <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+            <a href="{{ route('software_owner.onboard') }}" class="btn btn-navy-teacher font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px; background: #10223D; color: #FAF6F0;">
+                <i class="icon-plus-circle2 mr-1 text-warning"></i> + Onboard School (Unified)
+            </a>
             <button type="button" onclick="document.getElementById('createSOModal').style.display='flex'" class="btn btn-navy-teacher font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px; background: #10223D; color: #FAF6F0;">
                 <i class="icon-certificate mr-1 text-warning"></i> + School Owner
             </button>

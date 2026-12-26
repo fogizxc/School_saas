@@ -2,17 +2,20 @@
 
 namespace App\Http\Controllers\SupportTeam;
 
-use App\Helpers\Qs;
 use App\Helpers\Mk;
+use App\Helpers\Qs;
+use App\Http\Controllers\Controller;
 use App\Http\Requests\Mark\MarkSelector;
-use App\Models\Setting;
+use App\Models\StudentRecord;
 use App\Repositories\ExamRepo;
 use App\Repositories\MarkRepo;
 use App\Repositories\MyClassRepo;
-use App\Http\Controllers\Controller;
 use App\Repositories\StudentRepo;
+use App\Services\StudentMarksheetDataService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 
 class MarkController extends Controller
@@ -25,9 +28,9 @@ class MarkController extends Controller
         $this->mark =  $mark;
         $this->student =  $student;
         $this->my_class =  $my_class;
-        $this->year =  Qs::getSetting('current_session');
+        $this->year =  Qs::getCurrentSession();
 
-       // $this->middleware('teamSAT', ['except' => ['show', 'year_selected', 'year_selector', 'print_view'] ]);
+       $this->middleware('teamSAT', ['except' => ['show', 'year_selected', 'year_selector', 'print_view'] ]);
     }
 
     public function index()
@@ -43,18 +46,16 @@ class MarkController extends Controller
 
     public function year_selector($student_id)
     {
-        $decoded = is_numeric($student_id) ? $student_id : Qs::decodeHash($student_id);
-        $st_id = $decoded ?: $student_id;
+        [$st_id, $sr, $targetUserId] = $this->resolveStudentContext($student_id);
 
-        $sr = $this->student->findByUserId($st_id)->first() 
-            ?? $this->student->getRecord(['id' => $st_id])->first()
-            ?? \App\Models\StudentRecord::find($st_id);
-
-        if($sr && Auth::check() && Auth::user()->user_type == 'parent'){
+        if ($sr && Auth::check() && Auth::user()->user_type == 'parent') {
             return redirect()->route('parent.grades', ['child' => $sr->id]);
         }
-        if($sr && Auth::check() && Auth::user()->user_type == 'student'){
+        if ($sr && Auth::check() && Auth::user()->user_type == 'student') {
             return redirect()->route('student.grades');
+        }
+        if (Auth::user()->id != $targetUserId && !Qs::userIsTeamSAT() && !Qs::userIsMyChild($targetUserId, Auth::user()->id)) {
+            return redirect(route('dashboard'))->with('pop_error', __('msg.denied'));
         }
 
         return $this->verifyStudentExamYear($st_id);
@@ -62,113 +63,84 @@ class MarkController extends Controller
 
     public function year_selected(Request $req, $student_id)
     {
-        if(!$this->verifyStudentExamYear($student_id, $req->year)){
+        $st_id = $this->decodeStudentId($student_id);
+
+        if(Auth::user()->id != $st_id && !Qs::userIsTeamSAT() && !Qs::userIsMyChild($st_id, Auth::user()->id)){
+            return redirect(route('dashboard'))->with('pop_error', __('msg.denied'));
+        }
+
+        if(!$this->verifyStudentExamYear($st_id, $req->year)){
             return $this->noStudentRecord();
         }
 
-        $student_id = Qs::hash($student_id);
+        $student_id = Qs::hash($st_id);
         return redirect()->route('marks.show', [$student_id, $req->year]);
     }
 
     public function show($student_id, $year)
     {
-        $decoded = is_numeric($student_id) ? $student_id : Qs::decodeHash($student_id);
-        $st_id = $decoded ?: $student_id;
+        [$st_id, $sr, $targetUserId] = $this->resolveStudentContext($student_id);
 
-        $sr = $this->student->findByUserId($st_id)->first() 
-            ?? $this->student->getRecord(['id' => $st_id])->first()
-            ?? \App\Models\StudentRecord::find($st_id);
-
-        if($sr && Auth::check() && Auth::user()->user_type == 'parent'){
+        if ($sr && Auth::check() && Auth::user()->user_type == 'parent') {
             return redirect()->route('parent.grades', ['child' => $sr->id]);
         }
 
-        /* Prevent Other Students/Parents from viewing Result of others */
-        if(Auth::user()->id != $student_id && !Qs::userIsTeamSAT() && !Qs::userIsMyChild($student_id, Auth::user()->id)){
-            return redirect(route('dashboard'))->with('pop_error', __('msg.denied'));
+        if ($blocked = $this->authorizeResultAccess($st_id, $sr, $targetUserId, $year)) {
+            return $blocked;
         }
 
-        if(Mk::examIsLocked() && !Qs::userIsTeamSA()){
-            Session::put('marks_url', route('marks.show', [Qs::hash($student_id), $year]));
-
-            if(!$this->checkPinVerified($student_id)){
-                return redirect()->route('pins.enter', Qs::hash($student_id));
-            }
-        }
-
-        if(!$this->verifyStudentExamYear($student_id, $year)){
-            return $this->noStudentRecord();
-        }
-
-        $wh = ['student_id' => $student_id, 'year' => $year ];
+        $wh = ['student_id' => $targetUserId, 'year' => $year ];
         $d['marks'] = $this->exam->getMark($wh);
         $d['exam_records'] = $exr = $this->exam->getRecord($wh);
         $d['exams'] = $this->exam->getExam(['year' => $year]);
-        $d['sr'] = $this->student->getRecord(['user_id' => $student_id])->first();
-        $d['my_class'] = $mc = $this->my_class->getMC(['id' => $exr->first()->my_class_id])->first();
+        $d['sr'] = $this->student->getRecord(['user_id' => $targetUserId])->first();
+        $firstExr = $exr->first();
+        if (!$firstExr) {
+            return $this->noStudentRecord();
+        }
+        $d['my_class'] = $mc = $this->my_class->getMC(['id' => $firstExr->my_class_id])->first();
         $d['class_type'] = $this->my_class->findTypeByClass($mc->id);
         $d['subjects'] = $this->my_class->findSubjectByClass($mc->id);
         $d['year'] = $year;
-        $d['student_id'] = $student_id;
+        $d['student_id'] = $targetUserId;
         $d['skills'] = $this->exam->getSkillByClassType() ?: NULL;
-        //$d['ct'] = $d['class_type']->code;
-        //$d['mark_type'] = Qs::getMarkType($d['ct']);
 
         return view('pages.support_team.marks.show.index', $d);
     }
 
     public function print_view($student_id, $exam_id, $year)
     {
-        $decoded = is_numeric($student_id) ? $student_id : Qs::decodeHash($student_id);
-        $st_id = $decoded ?: $student_id;
+        [$st_id, $sr, $targetUserId] = $this->resolveStudentContext($student_id);
 
-        $sr = $this->student->findByUserId($st_id)->first() 
-            ?? $this->student->getRecord(['id' => $st_id])->first()
-            ?? \App\Models\StudentRecord::find($st_id);
-
-        if($sr && Auth::check() && Auth::user()->user_type == 'parent'){
+        if ($sr && Auth::check() && Auth::user()->user_type == 'parent') {
             return redirect()->route('parent.grades', ['child' => $sr->id, 'print' => 1]);
         }
 
-        /* Prevent Other Students/Parents from viewing Result of others */
-        if(Auth::user()->id != $student_id && !Qs::userIsTeamSA() && !Qs::userIsMyChild($student_id, Auth::user()->id)){
-            return redirect(route('dashboard'))->with('pop_error', __('msg.denied'));
+        if ($blocked = $this->authorizeResultAccess($st_id, $sr, $targetUserId, $year, (int) $exam_id)) {
+            return $blocked;
         }
 
-        if(Mk::examIsLocked() && !Qs::userIsTeamSA()){
-            Session::put('marks_url', route('marks.show', [Qs::hash($student_id), $year]));
-
-            if(!$this->checkPinVerified($student_id)){
-                return redirect()->route('pins.enter', Qs::hash($student_id));
-            }
-        }
-
-        if(!$this->verifyStudentExamYear($student_id, $year)){
-            return $this->noStudentRecord();
-        }
-
-        $wh = ['student_id' => $student_id, 'exam_id' => $exam_id, 'year' => $year ];
+        $wh = ['student_id' => $targetUserId, 'exam_id' => $exam_id, 'year' => $year ];
         $d['marks'] = $mks = $this->exam->getMark($wh);
         $d['exr'] = $exr = $this->exam->getRecord($wh)->first();
+        if (!$exr) {
+            return $this->noStudentRecord();
+        }
         $d['my_class'] = $mc = $this->my_class->find($exr->my_class_id);
         $d['section_id'] = $exr->section_id;
         $d['ex'] = $exam = $this->exam->find($exam_id);
         $d['tex'] = 'tex'.$exam->term;
-        $d['sr'] = $sr =$this->student->getRecord(['user_id' => $student_id])->first();
+        $d['sr'] = $sr =$this->student->getRecord(['user_id' => $targetUserId])->first();
         $d['class_type'] = $this->my_class->findTypeByClass($mc->id);
         $d['subjects'] = $this->my_class->findSubjectByClass($mc->id);
 
         $d['ct'] = $ct = $d['class_type']->code;
         $d['year'] = $year;
-        $d['student_id'] = $student_id;
+        $d['student_id'] = $targetUserId;
         $d['exam_id'] = $exam_id;
 
         $d['skills'] = $this->exam->getSkillByClassType() ?: NULL;
-        $d['s'] = Setting::all()->flatMap(function($s){
-            return [$s->type => $s->description];
-        });
-
-        //$d['mark_type'] = Qs::getMarkType($ct);
+        $d['s'] = Qs::getSettingsMap($mc?->school_id ? (int) $mc->school_id : null);
 
         return view('pages.support_team.marks.print.index', $d);
     }
@@ -225,9 +197,9 @@ class MarkController extends Controller
 
         $exam = $this->exam->find($exam_id);
 
-        // Anti-Fraud Academic Lock: Check if exam is locked by leadership
-        if (Mk::examIsLocked() && !Qs::userIsTeamSA()) {
-            return back()->with('flash_danger', 'EXAMINATION SECURITY LOCK: Official examination marks for this term have been locked by leadership. Post-publication grade alterations are strictly prohibited without Board authorization.');
+        // Anti-Fraud Academic Lock: Check if exam is locked by the Principal
+        if (Mk::examIsLocked() && !Qs::userIsPrincipal() && !Qs::userIsSuperAdmin() && !Qs::userIsSoftwareOwner()) {
+            return back()->with('flash_danger', 'EXAMINATION SECURITY LOCK: Official examination marks for this term have been locked by the Principal. Marks submission window is closed.');
         }
 
         $marks = $this->exam->getMark($p);
@@ -235,67 +207,68 @@ class MarkController extends Controller
 
         $mks = $req->all();
 
-        /** Test, Exam, Grade **/
-        foreach($marks->sortBy('user.name') as $mk)
-        {
-            $all_st_ids[] = $mk->student_id;
+        DB::transaction(function () use ($marks, $mks, $exam, $class_type, $class_id, $section_id, $subject_id, $p) {
+            $all_st_ids = [];
+            $d = [];
 
-                $d['t1'] = $t1 = $mks['t1_'.$mk->id];
-                $d['t2'] = $t2 = $mks['t2_'.$mk->id];
-                $d['tca'] = $tca = $t1 + $t2;
-                $d['exm'] = $exm = $mks['exm_'.$mk->id];
+            /** Test, Exam, Grade **/
+            foreach($marks->sortBy('user.name') as $mk)
+            {
+                $all_st_ids[] = $mk->student_id;
 
+                $rawT1 = $mks['t1_'.$mk->id] ?? null;
+                $rawT2 = $mks['t2_'.$mk->id] ?? null;
+                $rawExm = $mks['exm_'.$mk->id] ?? null;
 
-            /** SubTotal Grade, Remark, Cum, CumAvg**/
+                $t1 = ($rawT1 !== null && is_numeric($rawT1)) ? max(0, (float)$rawT1) : null;
+                $t2 = ($rawT2 !== null && is_numeric($rawT2)) ? max(0, (float)$rawT2) : null;
+                $exm = ($rawExm !== null && is_numeric($rawExm)) ? max(0, (float)$rawExm) : null;
+                $tca = ($t1 !== null || $t2 !== null) ? (($t1 ?? 0) + ($t2 ?? 0)) : null;
 
-            $d['tex'.$exam->term] = $total = $tca + $exm;
+                $d['t1'] = $t1;
+                $d['t2'] = $t2;
+                $d['tca'] = $tca;
+                $d['exm'] = $exm;
 
-            if($total > 100){
-                $d['tex'.$exam->term] = $d['t1'] = $d['t2'] = $d['t3'] = $d['t4'] = $d['tca'] = $d['exm'] = NULL;
+                /** SubTotal Grade, Remark, Cum, CumAvg**/
+                $total = ($tca !== null || $exm !== null) ? (($tca ?? 0) + ($exm ?? 0)) : null;
+
+                if($total !== null && ($total > 100 || $total < 0)){
+                    $d['tex'.$exam->term] = $d['t1'] = $d['t2'] = $d['t3'] = $d['t4'] = $d['tca'] = $d['exm'] = NULL;
+                    $grade = null;
+                } else {
+                    $d['tex'.$exam->term] = $total;
+                    $grade = $total !== null ? $this->mark->getGrade($total, $class_type->id) : null;
+                }
+
+                $d['grade_id'] = $grade ? $grade->id : NULL;
+
+                $this->exam->updateMark($mk->id, $d);
             }
 
-         /*   if($exam->term < 3){
-                $grade = $this->mark->getGrade($total, $class_type->id);
+            /** Sub Position Begin  **/
+            foreach($marks->sortBy('user.name') as $mk)
+            {
+                $d2['sub_pos'] = $this->mark->getSubPos($mk->student_id, $exam, $class_id, $subject_id, $this->year);
+                $this->exam->updateMark($mk->id, $d2);
             }
+            /*Sub Position End*/
 
-            if($exam->term == 3){
-                $d['cum'] = $this->mark->getSubCumTotal($total, $st_id, $subject_id, $class_id, $this->year);
-                $d['cum_ave'] = $cav = $this->mark->getSubCumAvg($total, $st_id, $subject_id, $class_id, $this->year);
-                $grade = $this->mark->getGrade(round($cav), $class_type->id);
-            }*/
-            $grade = $this->mark->getGrade($total, $class_type->id);
-            $d['grade_id'] = $grade ? $grade->id : NULL;
+            /* Exam Record Update */
+            $recordParams = $p;
+            unset($recordParams['subject_id']);
 
-            $this->exam->updateMark($mk->id, $d);
-        }
+            foreach ($all_st_ids as $st_id) {
+                $recordParams['student_id'] = $st_id;
+                $d3['total'] = $this->mark->getExamTotalTerm($exam, $st_id, $class_id, $this->year);
+                $d3['ave'] = $this->mark->getExamAvgTerm($exam, $st_id, $class_id, $section_id, $this->year);
+                $d3['class_ave'] = $this->mark->getClassAvg($exam, $class_id, $this->year);
+                $d3['pos'] = $this->mark->getPos($st_id, $exam, $class_id, $section_id, $this->year);
 
-        /** Sub Position Begin  **/
-
-        foreach($marks->sortBy('user.name') as $mk)
-        {
-
-            $d2['sub_pos'] = $this->mark->getSubPos($mk->student_id, $exam, $class_id, $subject_id, $this->year);
-
-            $this->exam->updateMark($mk->id, $d2);
-        }
-
-        /*Sub Position End*/
-
-        /* Exam Record Update */
-
-        unset( $p['subject_id'] );
-
-        foreach ($all_st_ids as $st_id) {
-
-            $p['student_id'] =$st_id;
-            $d3['total'] = $this->mark->getExamTotalTerm($exam, $st_id, $class_id, $this->year);
-            $d3['ave'] = $this->mark->getExamAvgTerm($exam, $st_id, $class_id, $section_id, $this->year);
-            $d3['class_ave'] = $this->mark->getClassAvg($exam, $class_id, $this->year);
-            $d3['pos'] = $this->mark->getPos($st_id, $exam, $class_id, $section_id, $this->year);
-
-            $this->exam->updateRecord($p, $d3);
-        }
-        /*Exam Record End*/
+                $this->exam->updateRecord($recordParams, $d3);
+            }
+            /*Exam Record End*/
+        });
 
        return Qs::jsonUpdateOk();
     }
@@ -310,8 +283,12 @@ class MarkController extends Controller
         return view('pages.support_team.marks.batch_fix', $d);
     }
 
-    public function batch_update(Request $req): \Illuminate\Http\JsonResponse
+    public function batch_update(Request $req): JsonResponse
     {
+        if ($locked = $this->examLockedJsonResponse()) {
+            return $locked;
+        }
+
         $exam_id = $req->exam_id;
         $class_id = $req->my_class_id;
         $section_id = $req->section_id;
@@ -327,16 +304,10 @@ class MarkController extends Controller
         $class_type = $this->my_class->findTypeByClass($class_id);
         $tex = 'tex'.$exam->term;
 
-        foreach($marks as $mk){
-
+        foreach ($marks as $mk) {
             $total = $mk->$tex;
-            $d['grade_id'] = $this->mark->getGrade($total, $class_type->id);
-
-            /*      if($exam->term == 3){
-                      $d['cum'] = $this->mark->getSubCumTotal($total, $mk->student_id, $mk->subject_id, $class_id, $this->year);
-                      $d['cum_ave'] = $cav = $this->mark->getSubCumAvg($total, $mk->student_id, $mk->subject_id, $class_id, $this->year);
-                      $grade = $this->mark->getGrade(round($mk->cum_ave), $class_type->id);
-                  }*/
+            $grade = $total !== null ? $this->mark->getGrade($total, $class_type->id) : null;
+            $d['grade_id'] = $grade?->id;
 
             $this->exam->updateMark($mk->id, $d);
         }
@@ -363,6 +334,10 @@ class MarkController extends Controller
 
     public function comment_update(Request $req, $exr_id)
     {
+        if ($locked = $this->examLockedJsonResponse()) {
+            return $locked;
+        }
+
         $d = Qs::userIsTeamSA() ? $req->only(['t_comment', 'p_comment']) : $req->only(['t_comment']);
 
         $this->exam->updateRecord(['id' => $exr_id], $d);
@@ -371,10 +346,15 @@ class MarkController extends Controller
 
     public function skills_update(Request $req, $skill, $exr_id)
     {
+        if ($locked = $this->examLockedJsonResponse()) {
+            return $locked;
+        }
+
         $d = [];
         if($skill == 'AF' || $skill == 'PS'){
             $sk = strtolower($skill);
-            $d[$skill] = implode(',', $req->$sk);
+            $values = is_array($req->$sk) ? $req->$sk : [];
+            $d[$skill] = implode(',', $values);
         }
 
         $this->exam->updateRecord(['id' => $exr_id], $d);
@@ -438,8 +418,6 @@ class MarkController extends Controller
             $d['section']  = $this->my_class->findSection($section_id);
             $d['ex'] = $exam = $this->exam->find($exam_id);
             $d['tex'] = 'tex'.$exam->term;
-            //$d['class_type'] = $this->my_class->findTypeByClass($mc->id);
-            //$d['ct'] = $ct = $d['class_type']->code;
         }
 
         return view('pages.support_team.marks.tabulation.index', $d);
@@ -470,11 +448,7 @@ class MarkController extends Controller
         $d['section']  = $this->my_class->findSection($section_id);
         $d['ex'] = $exam = $this->exam->find($exam_id);
         $d['tex'] = 'tex'.$exam->term;
-        $d['s'] = Setting::all()->flatMap(function($s){
-            return [$s->type => $s->description];
-        });
-        //$d['class_type'] = $this->my_class->findTypeByClass($mc->id);
-        //$d['ct'] = $ct = $d['class_type']->code;
+        $d['s'] = Qs::getSettingsMap($mc?->school_id ? (int) $mc->school_id : null);
 
         return view('pages.support_team.marks.tabulation.print', $d);
     }
@@ -486,14 +460,7 @@ class MarkController extends Controller
 
     protected function verifyStudentExamYear($student_id, $year = null)
     {
-        $decoded = is_numeric($student_id) ? $student_id : Qs::decodeHash($student_id);
-        $st_id = $decoded ?: $student_id;
-
-        $sr = $this->student->findByUserId($st_id)->first() 
-            ?? $this->student->getRecord(['id' => $st_id])->first()
-            ?? \App\Models\StudentRecord::find($st_id);
-
-        $userId = $sr ? $sr->user_id : $st_id;
+        [$st_id, $sr, $userId] = $this->resolveStudentContext($student_id);
         $years = $this->exam->getExamYears($userId);
         $student_exists = $sr ? true : $this->student->exists($userId);
 
@@ -531,4 +498,54 @@ class MarkController extends Controller
         return Session::has('pin_verified') && Session::get('pin_verified') == $st_id;
     }
 
+    protected function decodeStudentId($studentId)
+    {
+        $decoded = is_numeric($studentId) ? $studentId : Qs::decodeHash($studentId);
+        return $decoded ?: $studentId;
+    }
+
+    protected function resolveStudentContext($studentId): array
+    {
+        $stId = $this->decodeStudentId($studentId);
+        $sr = $this->student->findByUserId($stId)->first()
+            ?? $this->student->getRecord(['id' => $stId])->first()
+            ?? StudentRecord::find($stId);
+
+        return [$stId, $sr, $sr?->user_id ?: $stId];
+    }
+
+    protected function authorizeResultAccess($stId, ?StudentRecord $sr, $targetUserId, $year, ?int $examId = null)
+    {
+        if (Auth::user()->id != $targetUserId && !Qs::userIsTeamSAT() && !Qs::userIsMyChild($targetUserId, Auth::user()->id)) {
+            return redirect(route('dashboard'))->with('pop_error', __('msg.denied'));
+        }
+
+        $schoolId = $sr?->school_id ?: Auth::user()?->school_id;
+        if (!Qs::userIsTeamSAT() && !StudentMarksheetDataService::isSessionResultReleased($schoolId, $year, $examId)) {
+            return redirect(route('dashboard'))->with('pop_error', 'Official examination results are pending Principal clearance.');
+        }
+
+        if (Mk::examIsLocked() && !Qs::userIsTeamSA()) {
+            Session::put('marks_url', route('marks.show', [Qs::hash($stId), $year]));
+
+            if (!$this->checkPinVerified($stId)) {
+                return redirect()->route('pins.enter', Qs::hash($stId));
+            }
+        }
+
+        if (!$this->verifyStudentExamYear($stId, $year)) {
+            return $this->noStudentRecord();
+        }
+
+        return null;
+    }
+
+    protected function examLockedJsonResponse(): ?JsonResponse
+    {
+        if (Mk::examIsLocked() && !Qs::userIsPrincipal() && !Qs::userIsSuperAdmin() && !Qs::userIsSoftwareOwner()) {
+            return response()->json(['ok' => false, 'msg' => 'Examination window is locked by the Principal.'], 403);
+        }
+
+        return null;
+    }
 }

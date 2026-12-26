@@ -11,10 +11,10 @@
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 pt-1">
     <div class="mb-3 mb-md-0">
         <h2 class="font-weight-bold mb-1" style="color: #4E0D1B; font-size: 27px; letter-spacing: -0.3px;">
-            {{ $greeting }}, {{ $user->name }}!
+            Parent overview — {{ $user->name }}
         </h2>
         <div style="color: #4B5563; font-size: 14.5px; font-weight: 500;">
-            Welcome to the {{ $school->name ?? 'Lumora' }} Parents Portal
+            {{ $school->name ?? 'Lumora' }} &bull; Family Academic &amp; Fee Portal
         </div>
     </div>
 
@@ -36,7 +36,7 @@
                             <i class="icon-checkmark3" style="font-size: 9px;"></i>
                         </div>
                     @endif
-                    <img src="{{ $childPhoto }}" alt="{{ $ch->user->name }}" class="rounded-circle mr-2" style="width: 32px; height: 32px; object-fit: cover; border: 1.5px solid rgba(255, 255, 255, 0.4);" onerror="this.onerror=null;this.src='{{ asset('assets/images/student-leo.jpg') }}';">
+                    <img src="{{ $childPhoto }}" alt="{{ $ch->user->name }}" class="rounded-circle mr-2" style="width: 32px; height: 32px; object-fit: cover; border: 1.5px solid rgba(255, 255, 255, 0.4);" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                     <div class="text-left line-height-1">
                         <div class="font-weight-bold" style="font-size: 13px; color: {{ $isActive ? '#FFFFFF' : '#1F2937' }};">
                             {{ $ch->user->name }}
@@ -53,7 +53,7 @@
 
 @if($selectedChild)
     @php
-        $activePhoto = $selectedChild->user->photo ?: asset('assets/images/student-leo.jpg');
+        $activePhoto = $selectedChild->user->photo ?: Qs::getDefaultUserImage();
         $activeClass = $selectedChild->my_class->name ?? 'Grade 5';
         $activeSection = $selectedChild->section->name ?? 'B';
     @endphp
@@ -63,7 +63,7 @@
         <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between">
             {{-- Child Info --}}
             <div class="d-flex align-items-center mb-3 mb-md-0">
-                <img src="{{ $activePhoto }}" alt="{{ $selectedChild->user->name }}" class="rounded mr-3" style="width: 58px; height: 58px; object-fit: cover; border: 1px solid rgba(16, 34, 61, 0.15);" onerror="this.onerror=null;this.src='{{ asset('assets/images/student-leo.jpg') }}';">
+                <img src="{{ $activePhoto }}" alt="{{ $selectedChild->user->name }}" class="rounded mr-3" style="width: 58px; height: 58px; object-fit: cover; border: 1px solid rgba(16, 34, 61, 0.15);" onerror="this.onerror=null;this.src='{{ Qs::getDefaultUserImage() }}';">
                 <div>
                     <h4 class="font-weight-bold mb-0" style="color: #10223D; font-size: 22px; letter-spacing: -0.2px;">
                         {{ $selectedChild->user->name }}
@@ -177,7 +177,7 @@
                     </div>
                     <div class="mt-2 pt-2 border-top">
                         <div class="font-size-xs text-dark" style="line-height: 1.55;">
-                            <strong class="text-dark"><i class="icon-bubble-dots4 mr-1" style="color: #4E0D1B;"></i> Mrs. Sarah Davis (Class Teacher):</strong> 
+                            <strong class="text-dark"><i class="icon-bubble-dots4 mr-1" style="color: #4E0D1B;"></i> {{ $parentDailyThought['teacher_name'] ?? 'Class Teacher' }} (Class Teacher):</strong> 
                             <span class="text-muted">{{ $parentDailyThought['reflection'] }}</span>
                         </div>
                     </div>
@@ -185,9 +185,9 @@
 
                 <div class="col-lg-4 text-lg-right text-left">
                     <div class="d-inline-flex align-items-center p-2 px-3 rounded shadow-sm" style="background: #FFFFFF; border: 1px solid #ECE4D8; border-radius: 12px;">
-                        <img src="{{ asset('assets/images/teacher-davis.jpg') }}" class="rounded-circle mr-2" width="40" height="40" alt="Class Teacher" style="border: 2px solid #D5AF62; object-fit: cover;" onerror="this.src='{{ asset('global_assets/images/user.png') }}';">
+                        <img src="{{ asset('global_assets/images/user.png') }}" class="rounded-circle mr-2" width="40" height="40" alt="Class Teacher" style="border: 2px solid #D5AF62; object-fit: cover;">
                         <div class="text-left line-height-1">
-                            <div class="font-weight-bold text-dark font-size-xs">{{ $parentDailyThought['teacher_name'] ?? 'Mrs. Sarah Davis' }}</div>
+                            <div class="font-weight-bold text-dark font-size-xs">{{ $parentDailyThought['teacher_name'] ?? 'Class Teacher' }}</div>
                             <div class="font-size-xs text-muted mt-1">Lead Homeroom Advisor • {{ $activeClass }}-{{ $activeSection }}</div>
                         </div>
                     </div>
@@ -329,7 +329,6 @@
                         </div>
                         <div class="card-body pt-1 pb-4 px-4">
                             <div class="parent-announcement-bubble">
-                                <div class="parent-sparkle">✦</div>
                                 <div class="d-flex align-items-center mb-2">
                                     <div class="rounded-circle mr-2 d-inline-flex align-items-center justify-content-center" style="width: 28px; height: 28px; background: #10223D; color: #D5AF62; font-weight: 700; font-size: 11px; flex-shrink: 0; box-shadow: 0 2px 4px rgba(16,34,61,0.15);">SD</div>
                                     <span style="font-weight: 700; font-size: 13.5px; color: #2D2D2D;">
@@ -340,6 +339,21 @@
                                     {{ $teacherAnnouncement['message'] ?? 'Reminder: Science project materials needed by Thursday.' }}
                                 </div>
                             </div>
+                            @php
+                                $wardRouteName = $selectedChild?->transportAllocation?->route?->route_name ?: $selectedChild?->transport_route;
+                                $wardVehicle = $selectedChild?->transportAllocation?->route?->vehicle_no;
+                                $wardStop = $selectedChild?->transportAllocation?->pickup_stop;
+                            @endphp
+                            @if(!empty($wardRouteName))
+                                <div class="mt-3 p-2.5 rounded border d-flex align-items-center justify-content-between" style="background: #F8FAFC; border-color: #E2E8F0 !important;">
+                                    <div class="font-size-xs">
+                                        <span class="font-weight-bold text-dark"><i class="icon-bus mr-1 text-primary"></i> Bus Route:</span>
+                                        <span class="text-dark">{{ $wardRouteName }}</span>
+                                        @if($wardStop)<span class="text-muted"> &bull; Stop: {{ $wardStop }}</span>@endif
+                                    </div>
+                                    @if($wardVehicle)<span class="badge badge-light border font-size-xs">{{ $wardVehicle }}</span>@endif
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -410,7 +424,7 @@
                 <div class="text-center mb-4">
                     <div style="font-size: 13px; color: #6B7280; text-uppercase; font-weight: 600;">Current Balance Due</div>
                     <div class="font-weight-bold mt-1" style="font-size: 32px; color: #10223D;">
-                        ${{ number_format(($totalOutstanding > 0) ? $totalOutstanding : 120) }}
+                        &#8377;{{ number_format($totalOutstanding, 2) }}
                     </div>
                     <div class="badge badge-light border mt-1">Due by Oct 31, {{ date('Y') }}</div>
                 </div>
@@ -438,44 +452,54 @@
                         @if($childPayments->where('paid', 0)->count() > 0)
                             @php $firstUnpaid = $childPayments->where('paid', 0)->first(); @endphp
                             <a href="{{ route('gateway.checkout', $firstUnpaid->id) }}" class="btn btn-block py-2 font-weight-bold" style="background: #10223D; color: #ffffff; border-radius: 8px;">
-                                <i class="icon-shield-check mr-2 text-warning"></i> Proceed to Secure Gateway (${{ number_format($firstUnpaid->balance ?: ($firstUnpaid->payment ? $firstUnpaid->payment->amount : 120)) }})
+                                <i class="icon-shield-check mr-2 text-warning"></i> Proceed to Secure Gateway (&#8377;{{ number_format($firstUnpaid->balance ?: ($firstUnpaid->payment ? $firstUnpaid->payment->amount : 0), 2) }})
                             </a>
-                        @else
-                            <a href="{{ route('gateway.checkout', $childPayments->first()->id ?? 1) }}" class="btn btn-block py-2 font-weight-bold" style="background: #10223D; color: #ffffff; border-radius: 8px;">
+                        @elseif($childPayments->isNotEmpty())
+                            <a href="{{ route('gateway.checkout', $childPayments->first()->id) }}" class="btn btn-block py-2 font-weight-bold" style="background: #10223D; color: #ffffff; border-radius: 8px;">
                                 <i class="icon-shield-check mr-2 text-warning"></i> Deposit Advance Term Tuition via Gateway
                             </a>
+                        @else
+                            <div class="alert alert-info font-size-xs mb-0">
+                                No active fee invoice assigned yet. Please check back once fee schedules are published.
+                            </div>
                         @endif
                     </div>
 
                     {{-- Offline Proof Upload Tab --}}
                     <div class="tab-pane fade" id="offline-pay" role="tabpanel">
-                        <form method="post" action="{{ route('payments.submit_offline') }}" enctype="multipart/form-data">
-                            @csrf
-                            <input type="hidden" name="payment_record_id" value="{{ $childPayments->first()->id ?? 1 }}">
-                            <div class="form-group mb-2">
-                                <label class="font-weight-semibold font-size-xs text-muted mb-1">Amount Paid ($)</label>
-                                <input type="number" step="0.01" name="amt_paid" class="form-control" value="{{ ($totalOutstanding > 0) ? $totalOutstanding : 120 }}" required>
+                        @if($childPayments->isNotEmpty())
+                            <form method="post" action="{{ route('payments.submit_offline') }}" enctype="multipart/form-data">
+                                @csrf
+                                <input type="hidden" name="payment_record_id" value="{{ $childPayments->first()->id }}">
+                                <div class="form-group mb-2">
+                                    <label class="font-weight-semibold font-size-xs text-muted mb-1">Amount Paid (INR)</label>
+                                    <input type="number" step="0.01" name="amt_paid" class="form-control" value="{{ $totalOutstanding }}" required>
+                                </div>
+                                <div class="form-group mb-2">
+                                    <label class="font-weight-semibold font-size-xs text-muted mb-1">Payment Method</label>
+                                    <select name="payment_method" class="form-control" required>
+                                        <option value="bank_transfer">Bank Wire / NEFT</option>
+                                        <option value="upi">UPI / QR Code</option>
+                                        <option value="cash">Cash to Bursar Desk</option>
+                                    </select>
+                                </div>
+                                <div class="form-group mb-2">
+                                    <label class="font-weight-semibold font-size-xs text-muted mb-1">Transaction Ref / UTR No.</label>
+                                    <input type="text" name="transaction_reference" class="form-control" placeholder="e.g. TXN-9842104" required>
+                                </div>
+                                <div class="form-group mb-3">
+                                    <label class="font-weight-semibold font-size-xs text-muted mb-1">Attach Transfer Screenshot / Slip</label>
+                                    <input type="file" name="evidence_file" class="form-control-file font-size-xs">
+                                </div>
+                                <button type="submit" class="btn btn-block font-weight-bold" style="background: #4E0D1B; color: #ffffff; border-radius: 8px;">
+                                    Submit for Verification
+                                </button>
+                            </form>
+                        @else
+                            <div class="alert alert-info font-size-xs mb-0">
+                                No fee invoice is assigned yet for offline slip submission.
                             </div>
-                            <div class="form-group mb-2">
-                                <label class="font-weight-semibold font-size-xs text-muted mb-1">Payment Method</label>
-                                <select name="payment_method" class="form-control" required>
-                                    <option value="bank_transfer">Bank Wire / NEFT</option>
-                                    <option value="upi">UPI / QR Code</option>
-                                    <option value="cash">Cash to Bursar Desk</option>
-                                </select>
-                            </div>
-                            <div class="form-group mb-2">
-                                <label class="font-weight-semibold font-size-xs text-muted mb-1">Transaction Ref / UTR No.</label>
-                                <input type="text" name="transaction_reference" class="form-control" placeholder="e.g. TXN-9842104" required>
-                            </div>
-                            <div class="form-group mb-3">
-                                <label class="font-weight-semibold font-size-xs text-muted mb-1">Attach Transfer Screenshot / Slip</label>
-                                <input type="file" name="evidence_file" class="form-control-file font-size-xs">
-                            </div>
-                            <button type="submit" class="btn btn-block font-weight-bold" style="background: #4E0D1B; color: #ffffff; border-radius: 8px;">
-                                Submit for Verification
-                            </button>
-                        </form>
+                        @endif
                     </div>
                 </div>
 
@@ -517,12 +541,12 @@
                     <div class="d-flex align-items-center mb-2">
                         <i class="icon-phone2 mr-2" style="color: #4E0D1B;"></i>
                         <span style="font-weight: 600; font-size: 13.5px; color: #2D2D2D;">Direct Phone:</span>
-                        <span class="ml-auto font-weight-bold" style="color: #10223D;">+1 (555) 382-9900</span>
+                        <span class="ml-auto font-weight-bold" style="color: #10223D;">{{ $school?->phone ?: (\App\Helpers\Qs::getSetting('phone') ?: 'Contact School Desk') }}</span>
                     </div>
                     <div class="d-flex align-items-center mb-2">
                         <i class="icon-envelop5 mr-2" style="color: #4E0D1B;"></i>
                         <span style="font-weight: 600; font-size: 13.5px; color: #2D2D2D;">Support Email:</span>
-                        <span class="ml-auto" style="color: #10223D; font-size: 13px;">parents@lumora.edu</span>
+                        <span class="ml-auto" style="color: #10223D; font-size: 13px;">{{ $school?->email ?: (\App\Helpers\Qs::getSetting('system_email') ?: 'Contact Admissions Office') }}</span>
                     </div>
                     <div class="d-flex align-items-center">
                         <i class="icon-alarm mr-2" style="color: #4E0D1B;"></i>
@@ -558,7 +582,7 @@
 <div class="modal fade" id="quickSickNoteModal" tabindex="-1" role="dialog" aria-labelledby="quickSickNoteLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content" style="border-radius: 14px; border: 1.5px solid #FCD34D; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
-            <div class="modal-header" style="background: linear-gradient(135deg, #10223D 0%, #1A365D 100%); color: #ffffff;">
+            <div class="modal-header" style="background: #10223D; color: #ffffff;">
                 <h5 class="modal-title font-weight-bold" id="quickSickNoteLabel">
                     <i class="icon-aid-kit mr-2 text-warning"></i> Report Absence / Sick Note
                 </h5>
@@ -587,11 +611,11 @@
                     <div class="form-group mb-3">
                         <label class="font-weight-bold font-size-xs text-dark mb-1">Reason for Absence *</label>
                         <select name="reason" id="quickExcuseReasonSelect" class="form-control font-weight-semibold" required style="border-radius: 8px;">
-                            <option value="Medical Illness / Fever">🤒 Medical Illness / High Fever</option>
-                            <option value="Doctor / Hospital Appointment">🏥 Doctor / Specialist Appointment</option>
-                            <option value="Family Bereavement / Emergency">🕊️ Family Emergency / Bereavement</option>
-                            <option value="Severe Weather / Transport Disruption">🌧️ Severe Weather / Transport</option>
-                            <option value="Approved Family Leave">✈️ Approved Family Travel</option>
+                            <option value="Medical Illness / Fever">Medical Illness / High Fever</option>
+                            <option value="Doctor / Hospital Appointment">Doctor / Specialist Appointment</option>
+                            <option value="Family Bereavement / Emergency">Family Emergency / Bereavement</option>
+                            <option value="Severe Weather / Transport Disruption">Severe Weather / Transport</option>
+                            <option value="Approved Family Leave">Approved Family Travel</option>
                         </select>
                     </div>
 

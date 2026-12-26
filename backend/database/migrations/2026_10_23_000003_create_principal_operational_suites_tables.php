@@ -17,7 +17,7 @@ class CreatePrincipalOperationalSuitesTables extends Migration
         if (!Schema::hasTable('teacher_attendances')) {
             Schema::create('teacher_attendances', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('teacher_id')->index();
                 $table->date('attendance_date');
                 $table->string('status', 30)->default('present'); // present, absent, late, on_leave, half_day
@@ -34,7 +34,7 @@ class CreatePrincipalOperationalSuitesTables extends Migration
         if (!Schema::hasTable('timetable_substitutions')) {
             Schema::create('timetable_substitutions', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->date('substitution_date');
                 $table->unsignedInteger('time_slot_id')->nullable()->index();
                 $table->string('slot_label', 80)->nullable(); // e.g., "Period 2 (10:00 - 10:45 AM)"
@@ -54,7 +54,7 @@ class CreatePrincipalOperationalSuitesTables extends Migration
         if (!Schema::hasTable('student_disciplinary_records')) {
             Schema::create('student_disciplinary_records', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('student_id')->index();
                 $table->string('offense_title');
                 $table->string('offense_category', 50)->default('misconduct'); // property_damage, academic_dishonesty, bullying, uniform_conduct, misconduct
@@ -75,7 +75,7 @@ class CreatePrincipalOperationalSuitesTables extends Migration
         if (!Schema::hasTable('syllabus_trackers')) {
             Schema::create('syllabus_trackers', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('my_class_id')->index();
                 $table->unsignedInteger('subject_id')->index();
                 $table->unsignedInteger('teacher_id')->nullable()->index();
@@ -93,7 +93,7 @@ class CreatePrincipalOperationalSuitesTables extends Migration
         if (!Schema::hasTable('student_transfer_certificates')) {
             Schema::create('student_transfer_certificates', function (Blueprint $table) {
                 $table->increments('id');
-                $table->unsignedInteger('school_id')->nullable()->index();
+                $table->unsignedBigInteger('school_id')->nullable()->index();
                 $table->unsignedInteger('student_id')->index();
                 $table->string('certificate_no')->unique();
                 $table->string('certificate_type', 40)->default('transfer_certificate'); // transfer_certificate, character_certificate, bonafide

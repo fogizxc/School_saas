@@ -20,12 +20,12 @@ class SettingUpdate extends FormRequest
     public function rules()
     {
         return [
-            'system_name' => 'required|string|min:10',
-            'current_session' => 'required|string',
-            'address' => 'required|string|min:15',
+            'system_name' => 'required|string|min:2|max:190',
+            'current_session' => 'required|string|max:50',
+            'address' => 'required|string|min:3|max:255',
             'system_email' => 'sometimes|nullable|email',
             'lock_exam' => 'required',
-            'logo' => 'sometimes|nullable|image|mimes:jpeg,gif,png,jpg|max:2048',
+            'logo' => 'sometimes|nullable|image|mimes:jpeg,gif,png,jpg,webp|max:2048',
 
         ];
     }

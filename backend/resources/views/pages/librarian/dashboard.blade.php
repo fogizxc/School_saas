@@ -38,24 +38,6 @@
         </button>
     </div>
 
-    {{-- Non-Tech Quick Guide Ribbon --}}
-    <div class="lumora-user-guide-ribbon mb-4 p-3 d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between" data-lumora-tab="overview" style="background: linear-gradient(135deg, rgba(16,34,61,0.04) 0%, rgba(213,175,98,0.08) 100%); border: 1.5px solid #ECE4D8; border-radius: 14px;">
-        <div class="d-flex align-items-center mb-2 mb-md-0">
-            <div class="mr-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; border-radius: 10px; background: #10223D; color: #D5AF62; font-size: 16px;">
-                <i class="icon-info22"></i>
-            </div>
-            <div>
-                <div style="font-size: 13.5px; font-weight: 700; color: #10223D;">Quick Guide: Library Operations in 3 Steps</div>
-                <div style="font-size: 12px; color: #64748B;">Keep the library circulating smoothly without manual paperwork:</div>
-            </div>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-3" style="font-size: 12px; color: #10223D;">
-            <div class="d-flex align-items-center mr-3"><span class="badge badge-pill badge-primary mr-1" style="background:#10223D; font-size:10px;">1</span> Inspect Student Reservations</div>
-            <div class="d-flex align-items-center mr-3"><span class="badge badge-pill badge-warning mr-1" style="background:#D5AF62; color:#10223D; font-size:10px;">2</span> Click "Issue Book" at Counter</div>
-            <div class="d-flex align-items-center"><span class="badge badge-pill badge-success mr-1" style="background:#4E0D1B; font-size:10px;">3</span> 1-Click "Mark Returned" on Check-in</div>
-        </div>
-    </div>
-
     {{-- KPI Metric Cards --}}
     <div class="row mb-4" data-lumora-tab="overview">
         <div class="col-sm-6 col-xl-3 mb-3 mb-xl-0">

@@ -3,12 +3,12 @@
 namespace App\Services;
 
 use App\Helpers\Qs;
+use App\Models\CredentialAuditLog;
 use App\Models\School;
 use App\Models\SubscriptionInvoice;
-use App\Models\CredentialAuditLog;
 use App\Models\TermResultRelease;
+use App\Scopes\SchoolScope;
 use App\User;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class SchoolGovernanceService
@@ -19,7 +19,6 @@ class SchoolGovernanceService
     public function getGovernanceTelemetry(School $school): array
     {
         $currentPlan  = $school->subscription_plan ?: 'growth';
-        $prices       = SubscriptionInvoice::planPrices();
         $caps         = SubscriptionInvoice::planCapacities();
         $capacity     = $caps[$currentPlan] ?? 999;
         $numericCap   = is_numeric($capacity) ? (int) $capacity : 10000;
@@ -48,7 +47,7 @@ class SchoolGovernanceService
 
         // Result Gate Status from active academic session
         $session = Qs::getCurrentSession() ?: '2026-2027';
-        $gate = TermResultRelease::withoutGlobalScope(\App\Scopes\SchoolScope::class)
+        $gate = TermResultRelease::withoutGlobalScope(SchoolScope::class)
             ->where('school_id', $school->id)
             ->where('session', $session)
             ->latest()
@@ -80,7 +79,7 @@ class SchoolGovernanceService
     {
         $session = Qs::getCurrentSession() ?: '2026-2027';
 
-        $gate = TermResultRelease::withoutGlobalScope(\App\Scopes\SchoolScope::class)
+        $gate = TermResultRelease::withoutGlobalScope(SchoolScope::class)
             ->where('session', $session)
             ->where('school_id', $school->id)
             ->first() ?? new TermResultRelease();
@@ -90,8 +89,8 @@ class SchoolGovernanceService
         $gate->exam_name   = 'Term Examination Session';
         $gate->is_released = $release;
         $gate->released_by = $performer->id;
-        $gate->released_at = Carbon::now();
-        $gate->re_moderation_notes = $release ? 'Chancellor Executive Decree' : 'Chancellor Executive Restriction';
+        $gate->released_at = now();
+        $gate->re_moderation_notes = $release ? 'Released by School Owner' : 'Restricted by School Owner';
         $gate->save();
 
         $action = $release ? 'result_gate_published' : 'result_gate_locked';
@@ -107,17 +106,15 @@ class SchoolGovernanceService
      */
     public function suspendSchool(School $school, User $performer, ?string $reason = null): bool
     {
-        return DB::transaction(function () use ($school, $performer, $reason) {
-            $school->update([
-                'status'              => 'suspended',
-                'subscription_status' => 'canceled',
-            ]);
-
-            $desc = "Suspended institutional license for {$school->name}." . ($reason ? " Reason: {$reason}" : '');
-            $this->logAudit($school, $performer, 'school_suspended', 'security', $desc);
-
-            return true;
-        });
+        return $this->transitionLicenseState(
+            $school,
+            'suspended',
+            'canceled',
+            $performer,
+            'school_suspended',
+            'security',
+            "Suspended institutional license for {$school->name}." . ($reason ? " Reason: {$reason}" : '')
+        );
     }
 
     /**
@@ -125,14 +122,33 @@ class SchoolGovernanceService
      */
     public function activateSchool(School $school, User $performer): bool
     {
-        return DB::transaction(function () use ($school, $performer) {
+        return $this->transitionLicenseState(
+            $school,
+            'active',
+            'active',
+            $performer,
+            'school_activated',
+            'administrative',
+            "Activated institutional platform access for {$school->name}."
+        );
+    }
+
+    private function transitionLicenseState(
+        School $school,
+        string $status,
+        string $subscriptionStatus,
+        User $performer,
+        string $action,
+        string $category,
+        string $description
+    ): bool {
+        return DB::transaction(function () use ($school, $status, $subscriptionStatus, $performer, $action, $category, $description) {
             $school->update([
-                'status'              => 'active',
-                'subscription_status' => 'active',
+                'status'              => $status,
+                'subscription_status' => $subscriptionStatus,
             ]);
 
-            $desc = "Activated institutional platform access for {$school->name}.";
-            $this->logAudit($school, $performer, 'school_activated', 'administrative', $desc);
+            $this->logAudit($school, $performer, $action, $category, $description);
 
             return true;
         });

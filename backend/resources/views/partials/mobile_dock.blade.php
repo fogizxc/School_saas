@@ -29,7 +29,7 @@
         @elseif(Qs::userIsTeacher())
             <a href="{{ route('teacher.dashboard') }}" class="lumora-dock-item {{ in_array($currRoute, ['dashboard', 'teacher.dashboard']) ? 'active' : '' }}">
                 <i class="icon-meter-fast"></i>
-                <span>Cockpit</span>
+                <span>Dashboard</span>
             </a>
             <a href="{{ route('teacher.classes') }}" class="lumora-dock-item {{ $currRoute === 'teacher.classes' ? 'active' : '' }}">
                 <i class="icon-users4"></i>
@@ -162,6 +162,10 @@
             <a href="{{ route('account_manager.dashboard') }}" class="lumora-dock-item {{ in_array($currRoute, ['dashboard', 'account_manager.dashboard']) ? 'active' : '' }}">
                 <i class="icon-meter-fast"></i>
                 <span>Desk</span>
+            </a>
+            <a href="{{ route('account_manager.student_management') }}" class="lumora-dock-item {{ str_starts_with($currRoute, 'account_manager.student_management') ? 'active' : '' }}">
+                <i class="icon-graduation2"></i>
+                <span>Students</span>
             </a>
             <a href="{{ route('account_manager.credentials') }}" class="lumora-dock-item {{ $currRoute === 'account_manager.credentials' ? 'active' : '' }}">
                 <i class="icon-key"></i>

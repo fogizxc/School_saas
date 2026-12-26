@@ -6,8 +6,15 @@ use Eloquent;
 
 class Lga extends Eloquent
 {
-    public function ministry()
+    protected $fillable = ['id', 'state_id', 'name'];
+
+    public function state()
     {
-       // return $this->hasMany(Ministry::class);
+        return $this->belongsTo(State::class, 'state_id');
+    }
+
+    public function users()
+    {
+        return $this->hasMany(\App\User::class, 'lga_id');
     }
 }

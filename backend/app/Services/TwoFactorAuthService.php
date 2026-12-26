@@ -35,7 +35,7 @@ class TwoFactorAuthService
     /**
      * Calculate the 6-digit TOTP code for a given timestamp and secret.
      */
-    public static function calculateTotp(string $secret, int $timestamp = null): string
+    public static function calculateTotp(string $secret, ?int $timestamp = null): string
     {
         $timestamp = $timestamp ?? time();
         $timeSlice = floor($timestamp / 30);

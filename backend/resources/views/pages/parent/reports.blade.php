@@ -69,7 +69,7 @@
             @foreach($children as $ch)
                 @php
                     $isActive = ($selectedChild && $selectedChild->id == $ch->id);
-                    $childPhoto = $ch->user->photo ?: asset('assets/images/student-leo.jpg');
+                    $childPhoto = $ch->user->photo ?: Qs::getDefaultUserImage();
                 @endphp
                 <a href="{{ route('parent.reports', ['child' => $ch->id]) }}" 
                    class="parent-child-pill {{ $isActive ? 'active' : 'inactive' }}"
@@ -168,7 +168,7 @@
     {{-- 2. Principal's Golden Distinctions & Honor Roll --}}
     @if(isset($childHonors) && $childHonors->isNotEmpty())
         @foreach($childHonors as $honor)
-            <div class="report-card-item mb-3 shadow-sm" data-category="honor" style="background: linear-gradient(135deg, rgba(213, 175, 98, 0.12), #FFFFFF); border-radius: 14px; border: 1.5px solid #D5AF62 !important; padding: 18px 22px;">
+            <div class="report-card-item mb-3 shadow-sm" data-category="honor" style="background: #FFFDF8; border-radius: 14px; border: 1.5px solid #D5AF62 !important; padding: 18px 22px;">
                 <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 14px;">
                     <div class="d-flex align-items-center" style="gap: 16px; flex: 1; min-width: 260px;">
                         <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0" style="width: 44px; height: 44px; background: #D5AF62; color: #10223D; font-size: 22px;">
@@ -196,7 +196,7 @@
     {{-- 3. Official Institutional Documents & Certificates --}}
     @if(isset($childCertificates) && $childCertificates->isNotEmpty())
         @foreach($childCertificates as $cCert)
-            <div class="report-card-item mb-3 shadow-sm" data-category="certificate" style="background: linear-gradient(135deg, rgba(78, 13, 27, 0.05), #FFFFFF); border-radius: 14px; border: 2px solid #4E0D1B !important; padding: 18px 22px;">
+            <div class="report-card-item mb-3 shadow-sm" data-category="certificate" style="background: #FFFDF8; border-radius: 14px; border: 2px solid #4E0D1B !important; padding: 18px 22px;">
                 <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 14px;">
                     <div class="d-flex align-items-center" style="gap: 16px; flex: 1; min-width: 260px;">
                         <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0" style="width: 44px; height: 44px; background: #4E0D1B; color: #D5AF62; font-size: 20px;">

@@ -8,6 +8,7 @@ use App\Http\Requests\Section\SectionUpdate;
 use App\Repositories\MyClassRepo;
 use App\Http\Controllers\Controller;
 use App\Repositories\UserRepo;
+use App\Models\StudentRecord;
 
 class SectionController extends Controller
 {
@@ -69,6 +70,10 @@ class SectionController extends Controller
 
         if($this->my_class->isActiveSection($id)){
             return back()->with('pop_warning', 'Every class must have a default section, You Cannot Delete It');
+        }
+
+        if (StudentRecord::where('section_id', $s->id)->where('grad', 0)->exists()) {
+            return back()->with('flash_danger', 'Cannot delete section with active students enrolled. Reassign students first.');
         }
 
         $s->delete();

@@ -2,8 +2,8 @@
 @section('page_title', 'School Identity, Branding & Signatures')
 
 @section('page_actions')
-    <a href="{{ route('school.id_cards') }}" class="btn btn-sm font-weight-bold shadow-sm" style="background: var(--lumora-gold); color: #10223D; border-radius: 8px;">
-        <i class="icon-vcard mr-1"></i> Student &amp; Staff ID Cards Studio &rarr;
+    <a href="{{ route('owner.whatsapp_settings') }}" class="btn btn-sm font-weight-bold shadow-sm" style="background: #128C7E; color: #FFFFFF; border-radius: 8px;">
+        <i class="icon-bubbles4 mr-1"></i> WhatsApp Meta BYOK Settings &rarr;
     </a>
 @endsection
 
@@ -18,27 +18,27 @@
     }
 
     .lumora-header-card {
-        background: linear-gradient(135deg, {{ $school->theme_color ?: '#10223D' }} 0%, #1A365D 100%);
-        color: #ffffff;
-        border-radius: 14px;
-        border: none;
-        box-shadow: 0 4px 20px rgba(16, 34, 61, 0.15);
+        background: #FFFFFF;
+        color: var(--lumora-navy);
+        border-radius: 12px;
+        border: 1.5px solid #E2E8F0;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     }
 
     .btn-lumora-primary {
-        background: linear-gradient(135deg, {{ $school->theme_color ?: '#10223D' }} 0%, #1A365D 100%);
+        background: var(--lumora-navy);
         color: #ffffff;
         font-weight: 700;
         border-radius: 8px;
         padding: 10px 24px;
-        border: none;
+        border: 1px solid var(--lumora-navy);
         transition: all 0.2s ease;
     }
 
     .btn-lumora-primary:hover {
         background: #0A1628;
         color: #ffffff;
-        box-shadow: 0 4px 12px rgba(16, 34, 61, 0.25);
+        box-shadow: 0 2px 8px rgba(16, 34, 61, 0.18);
     }
 
     .asset-preview-box {
@@ -106,27 +106,29 @@
     }
 </style>
 
-<div class="card lumora-header-card p-4 mb-4">
+@include('pages.school_owner.partials.alerts')
+
+<div class="card border-0 shadow-sm p-4 mb-4" style="border-radius: 12px; border: 1.5px solid #E2E8F0; background: #FFFFFF;">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center">
         <div>
             <div class="d-flex align-items-center mb-1">
-                <span class="badge px-2 py-1 mr-2 text-uppercase font-weight-bold" style="background: rgba(213, 175, 98, 0.25); color: var(--lumora-gold); font-size: 11px;">
+                <span class="badge px-2 py-1 mr-2 text-uppercase font-weight-bold" style="background: #F1F5F9; color: #475569; font-size: 11px; border: 1px solid #E2E8F0; border-radius: 6px;">
                     Institutional Identity &amp; Branding Studio
                 </span>
-                <span class="text-white-50 font-size-xs">&bull; Multi-Tenant Isolated</span>
+                <span class="text-muted font-size-xs">&bull; Multi-Tenant Isolated</span>
             </div>
-            <h2 class="font-weight-bold mb-1" style="color: #ffffff; letter-spacing: -0.5px;">
+            <h2 class="font-weight-bold mb-1" style="color: var(--lumora-navy); letter-spacing: -0.5px;">
                 {{ $school->name }}
             </h2>
-            <p class="mb-0 text-white-50 font-size-sm">
+            <p class="mb-0 text-muted font-size-sm">
                 <em>{{ $school->motto ? '“' . $school->motto . '”' : '“Knowledge, Integrity & Excellence”' }}</em> &bull; Code: {{ $school->code ?: 'N/A' }}
             </p>
         </div>
         <div class="mt-3 mt-md-0 d-flex align-items-center flex-wrap">
-            <span class="badge px-3 py-2 text-uppercase font-weight-bold mr-2" style="background: rgba(255, 255, 255, 0.15); color: #ffffff; font-size: 12px; border-radius: 8px;">
+            <span class="badge px-3 py-2 text-uppercase font-weight-bold mr-2" style="background: #F8FAFC; color: #334155; font-size: 12px; border-radius: 8px; border: 1px solid #E2E8F0;">
                 {{ $school->affiliation_code ?: 'Council Accredited' }}
             </span>
-            <span class="badge px-3 py-2 text-uppercase font-weight-bold" style="background: {{ $school->status === 'active' ? '#10B981' : '#F59E0B' }}; color: #ffffff; font-size: 12px; border-radius: 8px;">
+            <span class="badge px-3 py-2 text-uppercase font-weight-bold" style="background: {{ $school->status === 'active' ? '#ECFDF5' : '#FFFBEB' }}; color: {{ $school->status === 'active' ? '#065F46' : '#92400E' }}; border: 1px solid {{ $school->status === 'active' ? '#A7F3D0' : '#FDE68A' }}; font-size: 12px; border-radius: 8px;">
                 {{ strtoupper($school->status ?? 'ACTIVE') }}
             </span>
         </div>
@@ -138,7 +140,7 @@
     @csrf
 </form>
 
-<form method="POST" action="{{ route('school.settings.update') }}" enctype="multipart/form-data" id="schoolSettingsForm">
+<form method="POST" action="{{ request()->routeIs('owner.*') ? route('owner.settings.update') : route('school.settings.update') }}" enctype="multipart/form-data" id="schoolSettingsForm">
     @csrf
     @method('PUT')
 
@@ -146,11 +148,11 @@
         {{-- Left Column: Identity, Logos & Digital Signatures --}}
         <div class="col-lg-7">
 
-            {{-- 1. Official Crest & Favicon --}}
+            {{-- 1. Official School Crest --}}
             <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px; border: 1.5px solid #E2E8F0;">
                 <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                     <h5 class="card-title font-weight-bold mb-0" style="color: var(--lumora-navy);">
-                        <i class="icon-shield-check mr-2" style="color: var(--lumora-gold);"></i> Official Crest &amp; Browser Favicon
+                        <i class="icon-shield-check mr-2" style="color: var(--lumora-gold);"></i> Official School Crest
                     </h5>
                     @if($school->logo)
                         <span class="badge badge-success px-2 py-1 font-weight-bold font-size-xs">
@@ -158,12 +160,12 @@
                         </span>
                     @else
                         <span class="badge badge-light text-muted px-2 py-1 font-weight-bold font-size-xs border">
-                            <i class="icon-shield mr-1"></i> Default Crest Active
+                            <i class="icon-shield mr-1"></i> Standard Application Asset
                         </span>
                     @endif
                 </div>
                 <div class="card-body p-4">
-                    <div class="row align-items-center mb-4">
+                    <div class="row align-items-center">
                         <div class="col-auto">
                             <div class="asset-preview-box">
                                 <img id="logoPreviewImg" src="{{ Qs::getSchoolLogoUrl($school) }}" alt="School Logo" style="max-width: 90%; max-height: 90%; object-fit: contain;">
@@ -171,43 +173,55 @@
                         </div>
                         <div class="col">
                             <label class="font-weight-bold mb-1" style="color: var(--lumora-navy); font-size: 14px;">
-                                Official School Crest / Logo
+                                Official School Crest
                             </label>
-                            <input type="file" name="logo" id="logoFileInput" class="form-control-file" accept="image/png,image/jpeg,image/jpg,image/svg+xml,image/webp">
-                            <small class="text-muted d-block mt-1">Recommended: Square PNG with transparent background (min 400x400px, max 2MB).</small>
+                            @if(Qs::userIsSoftwareOwner() || Qs::userIsSuperAdmin())
+                                <input type="file" name="logo" id="logoFileInput" class="form-control-file" accept="image/png,image/jpeg,image/jpg,image/svg+xml,image/webp">
+                                <small class="text-muted d-block mt-1">Recommended: Square PNG with transparent background (min 400x400px, max 2MB).</small>
 
-                            @if($school->logo)
-                                <div class="mt-2">
-                                    <button type="button" class="btn btn-sm btn-outline-danger font-weight-bold shadow-sm py-1 px-2" onclick="confirmAssetRemoval('logo', 'Official School Crest')">
-                                        <i class="icon-trash mr-1"></i> Remove Logo (Revert to Default)
-                                    </button>
+                                @if($school->logo)
+                                    <div class="mt-2">
+                                        <button type="button" class="btn btn-sm btn-outline-danger font-weight-bold shadow-sm py-1 px-2" onclick="confirmAssetRemoval('logo', 'Official School Crest')">
+                                            <i class="icon-trash mr-1"></i> Remove Logo (Revert to Default)
+                                        </button>
+                                    </div>
+                                @endif
+                            @else
+                                <div class="p-3 rounded mt-2" style="background: #F8FAFC; border: 1.5px solid #E2E8F0; font-size: 12px; color: #475569;">
+                                    <div class="d-flex align-items-center mb-1">
+                                        <i class="icon-lock2 mr-2 text-muted"></i>
+                                        <strong style="color: var(--lumora-navy); font-size: 12.5px;">Application Brand Asset Protection</strong>
+                                    </div>
+                                    <span>The official application logo and institutional crest are standardized application assets and cannot be altered by school accounts.</span>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <div class="row align-items-center pt-3 border-top">
-                        <div class="col-auto">
-                            <div style="width: 50px; height: 50px; border-radius: 8px; border: 1.5px dashed #CBD5E1; display: flex; align-items: center; justify-content: center; background: #FAF6F0;">
-                                <img id="faviconPreviewImg" src="{{ Qs::getSchoolFaviconUrl($school) }}" alt="Favicon" style="width: 32px; height: 32px; object-fit: contain;">
+                    @if(Qs::userIsSoftwareOwner() || Qs::userIsSuperAdmin())
+                        <div class="row align-items-center pt-3 border-top mt-3">
+                            <div class="col-auto">
+                                <div style="width: 50px; height: 50px; border-radius: 8px; border: 1.5px dashed #CBD5E1; display: flex; align-items: center; justify-content: center; background: #FAF6F0;">
+                                    <img id="faviconPreviewImg" src="{{ Qs::getSchoolFaviconUrl($school) }}" alt="Favicon" style="width: 32px; height: 32px; object-fit: contain;">
+                                </div>
+                            </div>
+                            <div class="col">
+                                <label class="font-weight-bold mb-0" style="color: var(--lumora-navy); font-size: 13px;">
+                                    Browser Tab Favicon (Platform Admin Only)
+                                </label>
+                                <input type="file" name="favicon" id="faviconFileInput" class="form-control-file mt-1" accept="image/x-icon,image/png,image/svg+xml">
+                                <small class="text-muted d-block">Appears on browser tabs across all portals (ICO/PNG, 32x32px or 64x64px).</small>
+
+                                @if($school->favicon)
+                                    <div class="mt-1">
+                                        <button type="button" class="btn btn-sm btn-link text-danger font-weight-bold p-0" onclick="confirmAssetRemoval('favicon', 'Browser Favicon')">
+                                            <i class="icon-trash mr-1"></i> Remove Favicon
+                                        </button>
+                                    </div>
+                                @endif
                             </div>
                         </div>
-                        <div class="col">
-                            <label class="font-weight-bold mb-0" style="color: var(--lumora-navy); font-size: 13px;">
-                                Custom Browser Tab Favicon
-                            </label>
-                            <input type="file" name="favicon" id="faviconFileInput" class="form-control-file mt-1" accept="image/x-icon,image/png,image/svg+xml">
-                            <small class="text-muted d-block">Appears on browser tabs across all your school's portals (ICO/PNG, 32x32px or 64x64px).</small>
-
-                            @if($school->favicon)
-                                <div class="mt-1">
-                                    <button type="button" class="btn btn-sm btn-link text-danger font-weight-bold p-0" onclick="confirmAssetRemoval('favicon', 'Browser Favicon')">
-                                        <i class="icon-trash mr-1"></i> Remove Favicon
-                                    </button>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
+                    @endif
                 </div>
             </div>
 
@@ -336,7 +350,7 @@
                         </div>
                         <div class="col-md-4 form-group">
                             <label class="font-weight-semibold">Official Phone Number</label>
-                            <input type="text" name="phone" class="form-control" value="{{ old('phone', $school->phone) }}" placeholder="+1 (555) 019-2834">
+                            <input type="text" name="phone" class="form-control" value="{{ old('phone', $school->phone) }}" placeholder="+91 98765 43210">
                         </div>
                     </div>
 
@@ -397,6 +411,9 @@
                     </label>
                     <div class="watermark-simulation-card" id="simulationCardContainer">
                         <img id="simulationWatermarkImg" src="{{ Qs::getSchoolLogoUrl($school) }}" class="watermark-simulation-bg" alt="Watermark Simulation">
+                        <div id="simulationWatermarkText" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-25deg); font-size: 18px; font-weight: 800; color: #1E293B; opacity: {{ (float)Qs::getSchoolWatermarkOpacity($school) * 1.5 }}; pointer-events: none; z-index: 1; text-transform: uppercase; white-space: nowrap; letter-spacing: 2px; transition: opacity 0.15s ease;">
+                            {{ old('watermark_text', $school->watermark_text ?: 'OFFICIAL ACADEMIC TRANSCRIPT') }}
+                        </div>
                         <div style="position: relative; z-index: 2;">
                             <div class="d-flex align-items-center justify-content-between pb-2 border-bottom mb-2">
                                 <div class="d-flex align-items-center">
@@ -507,52 +524,83 @@
 </form>
 
 <script>
+document.addEventListener('DOMContentLoaded', function() {
     // Live Client-side Image Preview
-    document.getElementById('logoFileInput').addEventListener('change', function(e) {
-        var file = e.target.files[0];
-        if (file) {
-            var reader = new FileReader();
-            reader.onload = function(event) {
-                var previewImg = document.getElementById('logoPreviewImg');
-                var simulationWm = document.getElementById('simulationWatermarkImg');
-                var simulationCrest = document.getElementById('simulationCrestImg');
-                if (previewImg) previewImg.src = event.target.result;
-                if (simulationWm) simulationWm.src = event.target.result;
-                if (simulationCrest) simulationCrest.src = event.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-    });
+    var logoInput = document.getElementById('logoFileInput');
+    if (logoInput) {
+        logoInput.addEventListener('change', function(e) {
+            var file = e.target.files[0];
+            if (file) {
+                var reader = new FileReader();
+                reader.onload = function(event) {
+                    var previewImg = document.getElementById('logoPreviewImg');
+                    var simulationWm = document.getElementById('simulationWatermarkImg');
+                    var simulationCrest = document.getElementById('simulationCrestImg');
+                    if (previewImg) previewImg.src = event.target.result;
+                    if (simulationWm) simulationWm.src = event.target.result;
+                    if (simulationCrest) simulationCrest.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+    }
 
     // Watermark Opacity Slider Real-Time Preview
     var opacityRange = document.getElementById('watermarkOpacityRange');
+    function applyWatermarkOpacity(val) {
+        var num = parseInt(val, 10) || 6;
+        var badge = document.getElementById('opacityValueBadge');
+        if (badge) badge.innerText = num + '%';
+        var simulationWm = document.getElementById('simulationWatermarkImg');
+        if (simulationWm) {
+            simulationWm.style.setProperty('opacity', (num / 100), 'important');
+        }
+        var simulationText = document.getElementById('simulationWatermarkText');
+        if (simulationText) {
+            simulationText.style.setProperty('opacity', Math.min(0.85, (num / 100) * 2.2), 'important');
+        }
+    }
+
     if (opacityRange) {
-        opacityRange.addEventListener('input', function(e) {
-            var val = e.target.value;
-            document.getElementById('opacityValueBadge').innerText = val + '%';
-            var simulationWm = document.getElementById('simulationWatermarkImg');
-            if (simulationWm) {
-                simulationWm.style.opacity = (val / 100);
+        ['input', 'change'].forEach(function(evt) {
+            opacityRange.addEventListener(evt, function(e) {
+                applyWatermarkOpacity(e.target.value);
+            });
+        });
+        // Initial sync on page load
+        applyWatermarkOpacity(opacityRange.value);
+    }
+
+    var wmTextInput = document.querySelector('input[name="watermark_text"]');
+    if (wmTextInput) {
+        wmTextInput.addEventListener('input', function(e) {
+            var simulationText = document.getElementById('simulationWatermarkText');
+            if (simulationText) {
+                simulationText.innerText = e.target.value || 'OFFICIAL ACADEMIC TRANSCRIPT';
             }
         });
     }
 
     // Theme Color Sync
-    function syncThemeColor(hex) {
-        document.getElementById('themeColorHex').value = hex;
-    }
-    function setThemeColor(hex) {
-        document.getElementById('themeColorPicker').value = hex;
-        document.getElementById('themeColorHex').value = hex;
-    }
+    window.syncThemeColor = function(hex) {
+        var input = document.getElementById('themeColorHex');
+        if (input) input.value = hex;
+    };
+    window.setThemeColor = function(hex) {
+        var picker = document.getElementById('themeColorPicker');
+        var input = document.getElementById('themeColorHex');
+        if (picker) picker.value = hex;
+        if (input) input.value = hex;
+    };
 
     // Confirmation for Asset Removal
-    function confirmAssetRemoval(assetKey, assetLabel) {
+    window.confirmAssetRemoval = function(assetKey, assetLabel) {
         if (confirm('Are you sure you want to remove this ' + assetLabel + '? Documents will revert to default institutional styling.')) {
             var form = document.getElementById('removeAssetForm');
             form.action = "{{ url('/school/settings/asset') }}/" + assetKey + "/remove";
             form.submit();
         }
-    }
+    };
+});
 </script>
 @endsection

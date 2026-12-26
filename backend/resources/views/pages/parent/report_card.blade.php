@@ -22,7 +22,7 @@
     }
 
     .rc-header {
-        background: linear-gradient(135deg, var(--rc-navy) 0%, #1A365D 100%);
+        background: var(--rc-navy);
         color: #ffffff;
         padding: 32px 36px 24px 36px;
         border-bottom: 4px solid var(--rc-gold);
@@ -269,8 +269,8 @@
                     <div class="pt-3 mt-3 border-top text-center">
                         <div class="d-flex justify-content-between align-items-end">
                             <div>
-                                <div style="font-family: 'Brush Script MT', cursive; font-size: 20px; color: var(--rc-burgundy);">Dr. Arthur Vance</div>
-                                <div class="font-size-xs text-muted text-uppercase" style="border-top: 1px solid #D1D5DB; padding-top: 2px;">Principal & Chancellor</div>
+                                <div style="font-family: 'Brush Script MT', cursive; font-size: 20px; color: var(--rc-burgundy);">{{ Qs::getSetting('principal_name') ?: 'Principal' }}</div>
+                                <div class="font-size-xs text-muted text-uppercase" style="border-top: 1px solid #D1D5DB; padding-top: 2px;">Principal &amp; Head of School</div>
                             </div>
                             <div>
                                 <div class="badge badge-light border text-monospace font-size-xs p-1">

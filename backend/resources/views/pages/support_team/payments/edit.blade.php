@@ -18,7 +18,7 @@
     box-shadow: 0 4px 18px rgba(16, 34, 61, 0.04);
 }
 .lumora-header {
-    background: linear-gradient(135deg, #10223D 0%, #1A365D 100%);
+    background: #10223D;
     color: #FFFFFF;
     border-radius: 14px;
     padding: 22px 28px;
@@ -60,7 +60,7 @@
     color: var(--lumora-navy);
 }
 .preview-card {
-    background: linear-gradient(145deg, #FFFFFF 0%, #FDFBF7 100%);
+    background: #FDFBF7;
     border: 1.5px dashed rgba(16, 34, 61, 0.18);
     border-radius: 14px;
     padding: 24px;
@@ -109,15 +109,15 @@
                     @php $currHead = old('fee_head', $payment->fee_head ?? 'tuition'); @endphp
                     <div class="fee-head-selector mb-2">
                         <input type="hidden" name="fee_head" id="fee_head_input" value="{{ $currHead }}">
-                        <span class="fee-head-pill {{ $currHead == 'tuition' ? 'active' : '' }}" data-head="tuition" onclick="selectFeeHead('tuition')">🎓 Tuition</span>
-                        <span class="fee-head-pill {{ $currHead == 'examination' ? 'active' : '' }}" data-head="examination" onclick="selectFeeHead('examination')">📝 Examination</span>
-                        <span class="fee-head-pill {{ $currHead == 'laboratory' ? 'active' : '' }}" data-head="laboratory" onclick="selectFeeHead('laboratory')">🔬 Science / Lab</span>
-                        <span class="fee-head-pill {{ $currHead == 'transportation' ? 'active' : '' }}" data-head="transportation" onclick="selectFeeHead('transportation')">🚌 Transportation</span>
-                        <span class="fee-head-pill {{ $currHead == 'sports' ? 'active' : '' }}" data-head="sports" onclick="selectFeeHead('sports')">⚽ Sports & Activities</span>
-                        <span class="fee-head-pill {{ $currHead == 'admission' ? 'active' : '' }}" data-head="admission" onclick="selectFeeHead('admission')">📋 Admission / Registration</span>
-                        <span class="fee-head-pill {{ $currHead == 'library' ? 'active' : '' }}" data-head="library" onclick="selectFeeHead('library')">💻 Library & Tech</span>
-                        <span class="fee-head-pill {{ $currHead == 'hostel' ? 'active' : '' }}" data-head="hostel" onclick="selectFeeHead('hostel')">🏢 Hostel & Boarding</span>
-                        <span class="fee-head-pill {{ $currHead == 'miscellaneous' ? 'active' : '' }}" data-head="miscellaneous" onclick="selectFeeHead('miscellaneous')">📦 Miscellaneous</span>
+                        <span class="fee-head-pill {{ $currHead == 'tuition' ? 'active' : '' }}" data-head="tuition" onclick="selectFeeHead('tuition')">Tuition</span>
+                        <span class="fee-head-pill {{ $currHead == 'examination' ? 'active' : '' }}" data-head="examination" onclick="selectFeeHead('examination')">Examination</span>
+                        <span class="fee-head-pill {{ $currHead == 'laboratory' ? 'active' : '' }}" data-head="laboratory" onclick="selectFeeHead('laboratory')">Science / Lab</span>
+                        <span class="fee-head-pill {{ $currHead == 'transportation' ? 'active' : '' }}" data-head="transportation" onclick="selectFeeHead('transportation')">Transportation</span>
+                        <span class="fee-head-pill {{ $currHead == 'sports' ? 'active' : '' }}" data-head="sports" onclick="selectFeeHead('sports')">Sports &amp; Activities</span>
+                        <span class="fee-head-pill {{ $currHead == 'admission' ? 'active' : '' }}" data-head="admission" onclick="selectFeeHead('admission')">Admission / Registration</span>
+                        <span class="fee-head-pill {{ $currHead == 'library' ? 'active' : '' }}" data-head="library" onclick="selectFeeHead('library')">Library &amp; Tech</span>
+                        <span class="fee-head-pill {{ $currHead == 'hostel' ? 'active' : '' }}" data-head="hostel" onclick="selectFeeHead('hostel')">Hostel &amp; Boarding</span>
+                        <span class="fee-head-pill {{ $currHead == 'miscellaneous' ? 'active' : '' }}" data-head="miscellaneous" onclick="selectFeeHead('miscellaneous')">Miscellaneous</span>
                     </div>
                 </div>
 
@@ -260,12 +260,12 @@
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="text-muted font-size-sm">Invoice Amount</span>
                         <span class="font-weight-bold font-size-lg text-dark" id="preview_amount" style="font-size: 24px; color: var(--lumora-navy);">
-                            ${{ number_format($payment->amount, 2) }}
+                            ₹{{ number_format($payment->amount, 2) }}
                         </span>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mt-1 font-size-xs text-muted" id="preview_late_fee_row" style="{{ ($payment->late_fee ?? 0) > 0 ? '' : 'display:none;' }}">
                         <span>Late Penalty</span>
-                        <span class="text-danger font-weight-bold" id="preview_late_fee">+${{ number_format($payment->late_fee ?? 0, 2) }} after due date</span>
+                        <span class="text-danger font-weight-bold" id="preview_late_fee">+₹{{ number_format($payment->late_fee ?? 0, 2) }} after due date</span>
                     </div>
                 </div>
 
@@ -318,12 +318,12 @@ function updatePreview() {
 
     document.getElementById('preview_title').innerText = title;
     document.getElementById('preview_head_badge').innerText = head.toUpperCase();
-    document.getElementById('preview_amount').innerText = '$' + amountVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    document.getElementById('preview_amount').innerText = '₹' + amountVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     document.getElementById('preview_class_badge').innerHTML = '<i class="icon-users mr-1"></i> ' + className;
     document.getElementById('preview_desc').innerText = desc;
 
     if (lateFeeVal > 0) {
-        document.getElementById('preview_late_fee').innerText = '+$' + lateFeeVal.toFixed(2) + ' after due date';
+        document.getElementById('preview_late_fee').innerText = '+₹' + lateFeeVal.toFixed(2) + ' after due date';
         document.getElementById('preview_late_fee_row').style.display = 'flex';
     } else {
         document.getElementById('preview_late_fee_row').style.display = 'none';

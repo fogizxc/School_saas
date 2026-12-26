@@ -5,10 +5,17 @@ namespace App\Repositories;
 use App\Models\BloodGroup;
 use App\Models\StaffRecord;
 use App\Models\UserType;
+use App\Services\TenantContext;
 use App\User;
 
 
 class UserRepo {
+
+
+    protected function scopedUsers()
+    {
+        return User::when(TenantContext::hasActiveTenant(), fn ($q) => $q->where('school_id', TenantContext::getSchoolId()));
+    }
 
 
     public function update($id, $data)
@@ -28,11 +35,7 @@ class UserRepo {
 
     public function getUserByType($type)
     {
-        $q = User::where(['user_type' => $type]);
-        if (\App\Services\TenantContext::hasActiveTenant()) {
-            $q->where('school_id', \App\Services\TenantContext::getSchoolId());
-        }
-        return $q->orderBy('name', 'asc')->get();
+        return $this->scopedUsers()->where(['user_type' => $type])->orderBy('name', 'asc')->get();
     }
 
     public function getAllTypes()
@@ -52,20 +55,12 @@ class UserRepo {
 
     public function getAll()
     {
-        $q = User::orderBy('name', 'asc');
-        if (\App\Services\TenantContext::hasActiveTenant()) {
-            $q->where('school_id', \App\Services\TenantContext::getSchoolId());
-        }
-        return $q->get();
+        return $this->scopedUsers()->orderBy('name', 'asc')->get();
     }
 
     public function getPTAUsers()
     {
-        $q = User::where('user_type', '<>', 'student');
-        if (\App\Services\TenantContext::hasActiveTenant()) {
-            $q->where('school_id', \App\Services\TenantContext::getSchoolId());
-        }
-        return $q->orderBy('name', 'asc')->get();
+        return $this->scopedUsers()->where('user_type', '<>', 'student')->orderBy('name', 'asc')->get();
     }
 
     /********** STAFF RECORD ********/

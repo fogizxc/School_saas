@@ -4,7 +4,7 @@
 @section('content')
 <div class="student-portal-wrapper">
     <!-- Header Hero Banner -->
-    <div class="card border-0 mb-4 shadow-sm" style="border-radius: 16px; background: linear-gradient(135deg, #10223D 0%, #1E3A8A 100%); color: #fff; overflow: hidden; position: relative;">
+    <div class="card border-0 mb-4 shadow-sm" style="border-radius: 14px; background: #10223D; color: #fff; overflow: hidden; position: relative;">
         <div class="card-body p-4 p-md-5">
             <div class="row align-items-center">
                 <div class="col-md-8">
@@ -12,7 +12,7 @@
                         <i class="icon-stars mr-1"></i> Academic Advancement Transition Kit
                     </span>
                     <h2 class="font-weight-bold text-white mb-2" style="font-size: 28px; letter-spacing: -0.5px;">
-                        Congratulations, {{ $sr->user ? $sr->user->name : 'Scholar' }}!
+                        Academic Progression — {{ $sr->user ? $sr->user->name : 'Student' }}
                     </h2>
                     <p class="font-size-md text-white-50 mb-4" style="max-width: 600px; line-height: 1.6;">
                         Welcome to your preparatory portal for <strong class="text-white">{{ $nextClass ? $nextClass->name : ($myClass ? $myClass->name : 'Advanced Grade') }}</strong>. 
@@ -20,6 +20,12 @@
                     </p>
                     <div class="d-flex align-items-center flex-wrap" style="gap: 12px;">
                         <a href="{{ route('student.promotion_certificate') }}" class="btn btn-warning font-weight-bold px-3 py-2 text-dark shadow-sm" style="border-radius: 8px;">
+                        @php
+                            $promoCertUrl = \App\Helpers\Qs::userIsParent()
+                                ? route('parent.promotion_certificate', $sr->id)
+                                : route('student.promotion_certificate');
+                        @endphp
+                        <a href="{{ $promoCertUrl }}" class="btn btn-warning font-weight-bold px-3 py-2 text-dark shadow-sm" style="border-radius: 8px;">
                             <i class="icon-certificate mr-1"></i> View Promotion Certificate
                         </a>
                         <a href="#booklist-section" class="btn btn-outline-light font-weight-semibold px-3 py-2" style="border-radius: 8px;">

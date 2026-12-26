@@ -12,7 +12,7 @@
     }
 
     .lumora-header-card {
-        background: linear-gradient(135deg, var(--lumora-navy) 0%, #1e3654 100%);
+        background: var(--lumora-navy);
         color: #ffffff;
         border-radius: 12px;
         border: none;
@@ -303,7 +303,7 @@
                 <input type="hidden" name="plan" value="{{ $school->subscription_plan }}">
                 <div class="modal-body p-4">
                     <p>You are renewing the <strong>{{ $school->plan_name }} Plan</strong> for <strong>{{ $school->name }}</strong>.</p>
-                    
+
                     <div class="form-group">
                         <label class="font-weight-semibold">Select Billing Cycle:</label>
                         <select name="billing_cycle" class="form-control form-control-lg">

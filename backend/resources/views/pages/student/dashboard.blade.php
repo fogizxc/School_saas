@@ -20,13 +20,13 @@
         <!-- Greeting Left -->
         <div class="col-lg-5 col-md-12 mb-3 mb-lg-0">
             <h1 class="student-welcome-title mb-1">
-                Welcome back, {{ $studentFirstName }}!
+                Student overview — {{ $studentFirstName }}
             </h1>
             <p class="student-welcome-subtitle mb-0">
                 <span class="badge badge-light mr-1" style="color: #4E0D1B; background: #FAF6F0; border: 1px solid rgba(78, 13, 27, 0.1); font-size: 11.5px; font-weight: 600;">
                     <i class="icon-calendar mr-1"></i> {{ date('l, M j, Y') }}
                 </span>
-                Let's make today a great day of learning!
+                Daily academic schedule and progress
             </p>
         </div>
 
@@ -49,7 +49,7 @@
                 @php
                     $stPhoto = $user->photo;
                     if (!$stPhoto || str_contains($stPhoto, 'localhost')) {
-                        $stPhoto = asset('assets/images/student-leo.jpg');
+                        $stPhoto = Qs::getDefaultUserImage();
                     }
                 @endphp
                 <img src="{{ $stPhoto }}" alt="{{ $user->name }}" class="student-header-avatar mr-3">
@@ -58,7 +58,7 @@
                         {{ $user->name }} • Grade {{ $studentRecord->my_class->name ?? 'Primary 5' }}-{{ $studentRecord->section->name ?? 'Gold' }}
                     </div>
                     <div class="student-header-teacher text-white-50 font-size-sm">
-                        Class Teacher: {{ $classTeacher }}
+                        Class Teacher: {{ $classTeacher }} @if(!empty($studentRecord->adm_no)) &bull; Adm: <span style="color: #D5AF62; font-weight: 700;">{{ $studentRecord->adm_no }}</span> @endif
                     </div>
                 </div>
             </div>
@@ -93,7 +93,7 @@
 
     {{-- Official Institutional Document: Certificate Verification Banner --}}
     @if(isset($issuedCertificate) && $issuedCertificate)
-        <div class="alert alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm d-flex align-items-center justify-content-between flex-wrap" style="background: linear-gradient(135deg, rgba(78, 13, 27, 0.05), rgba(255, 255, 255, 0.98)); border-color: #4E0D1B; border-radius: 12px; border-left: 5px solid #4E0D1B !important; padding: 12px 18px;">
+        <div class="alert alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm d-flex align-items-center justify-content-between flex-wrap" style="background: #FFFDF8; border-color: #4E0D1B; border-radius: 12px; border-left: 5px solid #4E0D1B !important; padding: 12px 18px;">
             <div class="d-flex align-items-center">
                 <div class="rounded-circle mr-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 38px; height: 38px; background: #4E0D1B; color: #D5AF62; font-size: 18px;">
                     <i class="icon-certificate"></i>
@@ -167,7 +167,7 @@
                     </div>
                     <div class="mt-2 pt-2 border-top">
                         <div class="font-size-xs text-dark" style="line-height: 1.55;">
-                            <strong class="text-dark"><i class="icon-bubble-dots4 mr-1" style="color: #4E0D1B;"></i> Morning Note from Mrs. Sarah Davis:</strong> 
+                            <strong class="text-dark"><i class="icon-bubble-dots4 mr-1" style="color: #4E0D1B;"></i> Morning Note from {{ $dailyThought['teacher_name'] ?? 'Class Teacher' }}:</strong> 
                             <span class="text-muted">{{ $dailyThought['reflection'] }}</span>
                         </div>
                     </div>
@@ -175,10 +175,10 @@
 
                 <div class="col-lg-4 text-lg-right text-left">
                     <div class="d-inline-flex align-items-center p-2 px-3 rounded shadow-sm" style="background: #FFFFFF; border: 1px solid #ECE4D8; border-radius: 12px;">
-                        <img src="{{ asset('assets/images/teacher-davis.jpg') }}" class="rounded-circle mr-2" width="40" height="40" alt="Class Teacher" style="border: 2px solid #D5AF62; object-fit: cover;" onerror="this.src='{{ asset('global_assets/images/user.png') }}';">
+                        <img src="{{ asset('global_assets/images/user.png') }}" class="rounded-circle mr-2" width="40" height="40" alt="Class Teacher" style="border: 2px solid #D5AF62; object-fit: cover;">
                         <div class="text-left line-height-1">
-                            <div class="font-weight-bold text-dark font-size-xs">{{ $dailyThought['teacher_name'] ?? 'Mrs. Sarah Davis' }}</div>
-                            <div class="font-size-xs text-muted mt-1">Lead Homeroom Advisor • {{ $dailyThought['class'] ?? 'Grade 5-B' }}</div>
+                            <div class="font-weight-bold text-dark font-size-xs">{{ $dailyThought['teacher_name'] ?? 'Class Teacher' }}</div>
+                            <div class="font-size-xs text-muted mt-1">Lead Homeroom Advisor • {{ $dailyThought['class'] ?? 'Homeroom' }}</div>
                         </div>
                     </div>
                 </div>
@@ -255,7 +255,7 @@
                                         @if(!$task['done'])
                                             <span class="badge {{ $task['priority'] == 'High Priority' ? 'badge-danger-light' : 'badge-light' }} font-size-xs ml-2">{{ $task['priority'] }}</span>
                                         @else
-                                            <span class="badge badge-success font-size-xs ml-2" style="background: #E8F5E9; color: #2E7D32;">Submitted ✓</span>
+                                            <span class="badge badge-success font-size-xs ml-2" style="background: #E8F5E9; color: #2E7D32;">Submitted</span>
                                         @endif
                                     </div>
                                 </div>
@@ -326,15 +326,15 @@
                         <!-- Achievement Honors Column -->
                         <div class="col-4 pl-1 text-center d-flex flex-column justify-content-around">
                             <div class="badge-ribbon mb-2" title="Academic Honor Roll">
-                                <div class="ribbon-icon">🎓</div>
+                                <div class="ribbon-icon"><i class="icon-graduation2 text-warning"></i></div>
                                 <div class="ribbon-text font-size-xs">Honor Roll</div>
                             </div>
                             <div class="badge-ribbon mb-2" title="Dean's Commendation">
-                                <div class="ribbon-icon">🏛️</div>
+                                <div class="ribbon-icon"><i class="icon-library2 text-primary"></i></div>
                                 <div class="ribbon-text font-size-xs">Dean's List</div>
                             </div>
                             <div class="badge-ribbon" title="Term Distinction">
-                                <div class="ribbon-icon">🏅</div>
+                                <div class="ribbon-icon"><i class="icon-medal text-warning"></i></div>
                                 <div class="ribbon-text font-size-xs">Distinction</div>
                             </div>
                         </div>
@@ -407,7 +407,7 @@
 
                     <!-- Teacher Message Item -->
                     <div class="teacher-message-box d-flex align-items-start p-2 rounded">
-                        <img src="{{ asset('assets/images/teacher-davis.jpg') }}" alt="Teacher" class="teacher-msg-avatar mr-3">
+                        <img src="{{ Qs::getDefaultUserImage() }}" alt="Teacher" class="teacher-msg-avatar mr-3">
                         <div class="flex-grow-1">
                             <div class="d-flex align-items-center justify-content-between">
                                 <span class="font-weight-bold font-size-sm text-dark">{{ $classTeacher }}</span>

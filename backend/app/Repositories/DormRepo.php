@@ -14,7 +14,7 @@ class DormRepo
 
     public function getAll($order = 'name')
     {
-        return Dorm::orderBy($order)->get();
+        return Dorm::withCount('students')->orderBy($order)->get();
     }
 
     public function getDorm($data)

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\ClassType;
-use App\Models\FeeAuditLog;
 use App\Models\MyClass;
 use App\Models\Payment;
 use App\Models\PaymentRecord;
@@ -12,7 +11,6 @@ use App\Models\School;
 use App\Models\Section;
 use App\Models\StudentDisciplinaryRecord;
 use App\Models\StudentRecord;
-use App\Models\WhatsAppNotification;
 use App\Services\TenantContext;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;

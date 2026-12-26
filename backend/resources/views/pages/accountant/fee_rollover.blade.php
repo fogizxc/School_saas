@@ -4,7 +4,7 @@
 @section('content')
 <div class="row mb-4">
     <div class="col-md-3 col-6 mb-3 mb-md-0">
-        <div class="card p-3 shadow-sm text-center border-0" style="background: linear-gradient(135deg, #10223D 0%, #1A365D 100%); color: #fff; border-radius: 12px;">
+        <div class="card p-3 shadow-sm text-center border-0" style="background: #10223D; color: #fff; border-radius: 12px;">
             <div class="font-size-xs text-white-50 text-uppercase font-weight-bold">Current Session</div>
             <div class="font-size-2xl font-weight-bold mt-1 text-white">{{ $currentSession }}</div>
             <div class="font-size-xs text-white-50 mt-1">{{ $currentStudentCount }} Enrolled Scholars</div>

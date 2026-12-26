@@ -9,6 +9,8 @@ use App\Http\Requests\UserUpdate;
 use App\Repositories\UserRepo;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use App\Models\ApiDeviceToken;
 
 class MyAccountController extends Controller
 {
@@ -29,7 +31,10 @@ class MyAccountController extends Controller
     {
         $user = Auth::user();
 
-        $d = $user->username ? $req->only(['email', 'phone', 'address']) : $req->only(['email', 'phone', 'address', 'username']);
+        $fields = $user->username
+            ? ['email', 'phone', 'phone2', 'address']
+            : ['email', 'phone', 'phone2', 'address', 'username'];
+        $d = $req->only($fields);
 
         if(!$user->username && !$req->username && !$req->email){
             return back()->with('pop_error', __('msg.user_invalid'));
@@ -42,7 +47,7 @@ class MyAccountController extends Controller
             $photo = $req->file('photo');
             $f = Qs::getFileMetaData($photo);
             $f['name'] = 'photo.' . $f['ext'];
-            $f['path'] = $photo->storeAs(Qs::getUploadPath($user_type).$code, $f['name']);
+            $f['path'] = $photo->storeAs(Qs::getUploadPath($user_type).$code, $f['name'], 'public');
             $d['photo'] = asset('storage/' . $f['path']);
         }
 
@@ -59,8 +64,20 @@ class MyAccountController extends Controller
 
         if(password_verify($old_pass, $my_pass)){
             $data['password'] = Hash::make($new_pass);
+            $data['initial_password_encrypted'] = null;
             $data['must_change_password'] = false;
+            $data['remember_token'] = Str::random(60);
+            $data['api_token'] = null;
             $this->user->update($user_id, $data);
+
+            // Revoke all active mobile device sessions for security
+            ApiDeviceToken::where('user_id', $user_id)->delete();
+
+            if (request()->hasSession()) {
+                request()->session()->put('password_hash_' . Auth::getDefaultDriver(), $data['password']);
+                request()->session()->regenerate();
+            }
+
             return back()->with('flash_success', __('msg.p_reset'));
         }
 

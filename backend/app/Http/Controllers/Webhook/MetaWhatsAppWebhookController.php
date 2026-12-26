@@ -20,9 +20,9 @@ class MetaWhatsAppWebhookController extends Controller
             $token = $request->query('hub_verify_token');
             $challenge = $request->query('hub_challenge');
 
-            $expectedToken = config('services.meta_whatsapp.webhook_verify_token', env('META_WHATSAPP_VERIFY_TOKEN', 'lumora_meta_webhook_secret'));
+            $expectedToken = (string) config('services.meta_whatsapp.webhook_verify_token', '');
 
-            if ($mode === 'subscribe' && $token === $expectedToken) {
+            if ($expectedToken !== '' && $mode === 'subscribe' && hash_equals($expectedToken, (string) $token)) {
                 Log::info('Meta WhatsApp Webhook subscription verified successfully.');
                 return response($challenge, 200)->header('Content-Type', 'text/plain');
             }
@@ -32,8 +32,13 @@ class MetaWhatsAppWebhookController extends Controller
         }
 
         // 2. Incoming Event / Status Update (POST)
-        // Verify X-Hub-Signature-256 HMAC signature if app secret is configured
-        $appSecret = config('services.meta_whatsapp.app_secret', env('META_WHATSAPP_APP_SECRET'));
+        // Verify X-Hub-Signature-256 HMAC signature (fail-closed in production)
+        $appSecret = config('services.meta_whatsapp.app_secret');
+        if (app()->environment('production') && empty($appSecret)) {
+            Log::error('SECURITY ALERT: Meta WhatsApp Webhook rejected because META_WHATSAPP_APP_SECRET is not configured in production.');
+            return response('Webhook secret not configured in production environment.', 500);
+        }
+
         if (!empty($appSecret)) {
             $signature = $request->header('X-Hub-Signature-256');
             if (!$signature || !str_starts_with($signature, 'sha256=')) {

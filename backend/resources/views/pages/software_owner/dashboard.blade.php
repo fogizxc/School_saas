@@ -8,6 +8,7 @@
     @if(session('flash_success'))
         <div class="alert alert-success alert-styled-left alert-arrow-left alert-bordered mb-4 shadow-sm" style="background: #E8F5E9; border-color: #4CAF50; color: #1B5E20; border-radius: 12px;">
             <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Success!</span> {{ session('flash_success') }}
+            <span class="font-weight-semibold"><i class="icon-checkmark-circle mr-1"></i> Updated:</span> {{ session('flash_success') }}
         </div>
     @endif
 
@@ -27,6 +28,9 @@
             </p>
         </div>
         <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+            <a href="{{ route('software_owner.onboard') }}" class="btn btn-navy-teacher font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px; background: #4E0D1B; color: #FAF6F0;">
+                <i class="icon-plus-circle2 mr-1 text-warning"></i> Onboard School
+            </a>
             <a href="{{ route('software_owner.organizations') }}" class="btn btn-navy-teacher font-weight-bold px-3 py-2 shadow-sm" style="border-radius: 10px; font-size: 13px;">
                 <i class="icon-office mr-1 text-warning"></i> Organizations
             </a>
@@ -312,6 +316,67 @@
                 </tbody>
             </table>
         </div>
+        @endif
+    </div>
+
+    <!-- 5B. SELF-SERVE SCHOOL TRIAL REQUESTS PIPELINE -->
+    <div class="teacher-card p-4 mb-4" data-lumora-tab="overview">
+        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: #ECE4D8 !important;">
+            <div>
+                <span class="text-uppercase font-weight-bold" style="font-size: 11px; color: #4E0D1B; letter-spacing: 0.6px;">Inbound SaaS Leads</span>
+                <h5 class="teacher-card-title font-weight-bold mb-0" style="color: #10223D; font-size: 16px;">
+                    <i class="icon-rocket mr-2" style="color: #D5AF62;"></i> School Trial &amp; Demo Requests
+                </h5>
+            </div>
+            <span class="badge badge-light border font-weight-bold">{{ isset($trialRequests) ? $trialRequests->where('status', 'pending')->count() : 0 }} Pending</span>
+        </div>
+        @if(empty($trialRequests) || $trialRequests->isEmpty())
+            <div class="text-center py-4" style="color: #8C7863;">No public school trial requests yet. Prospects can submit requests via the Login page trial link.</div>
+        @else
+            <div class="table-responsive">
+                <table class="table student-table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>School / Board</th>
+                            <th>Contact</th>
+                            <th>Location &amp; Strength</th>
+                            <th>Status</th>
+                            <th class="text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($trialRequests as $tr)
+                        <tr>
+                            <td>
+                                <div class="font-weight-bold text-dark">{{ $tr->school_name }}</div>
+                                <small class="text-muted">{{ $tr->board ?: 'CBSE' }}</small>
+                            </td>
+                            <td>
+                                <div class="font-weight-semibold text-dark">{{ $tr->contact_name }}</div>
+                                <small class="text-muted">{{ $tr->email }} &bull; {{ $tr->phone }}</small>
+                            </td>
+                            <td>
+                                <div class="text-dark">{{ trim(($tr->city ?: '') . ($tr->state ? ', ' . $tr->state : ''), ', ') ?: 'India' }}</div>
+                                <small class="text-muted">{{ $tr->student_strength ? number_format($tr->student_strength) . ' students' : 'Strength N/A' }}</small>
+                            </td>
+                            <td>
+                                <span class="badge {{ $tr->status === 'onboarded' ? 'badge-success' : ($tr->status === 'pending' ? 'badge-warning' : 'badge-secondary') }}">{{ ucfirst($tr->status) }}</span>
+                            </td>
+                            <td class="text-right" style="white-space: nowrap;">
+                                @if($tr->status === 'pending')
+                                    <form method="POST" action="{{ route('software_owner.trial_requests.status', $tr->id) }}" class="d-inline">
+                                        @csrf
+                                        <input type="hidden" name="status" value="contacted">
+                                        <button type="submit" class="btn btn-xs btn-outline-primary mr-1">Mark Contacted</button>
+                                    </form>
+                                @endif
+                                <a href="{{ route('software_owner.onboard', ['trial_id' => $tr->id]) }}" class="btn btn-xs btn-dark">Provision</a>
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         @endif
     </div>
 

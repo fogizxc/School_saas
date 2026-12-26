@@ -155,15 +155,15 @@
     </div>
     <div>
         <button onclick="window.print()" class="btn btn-sm" style="border-radius: 4px; padding: 6px 16px; border: none; font-weight: 700; background: #D5AF62; color: #10223D; cursor: pointer;">
-            🖨️ Print Timetable (A4 Landscape)
+            Print Timetable (A4 Landscape)
         </button>
     </div>
 </div>
 <div class="timetable-container">
     {{-- Header --}}
     <div class="header-box">
-        <div class="school-title">{{ strtoupper(config('app.name')) }}</div>
-        <div class="school-sub">{{ ucwords($s['address']) }} &bull; {{ config('app.url') }}</div>
+        <div class="school-title">{{ strtoupper($s['system_name'] ?? Qs::getSetting('system_name') ?? config('app.name')) }}</div>
+        <div class="school-sub">{{ ucwords($s['address'] ?? '') }} &bull; {{ config('app.url') }}</div>
         <div class="schedule-title">Timetable Schedule &bull; {{ strtoupper($my_class->name.' ('.$ttr->year.')') }}</div>
     </div>
 

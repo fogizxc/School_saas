@@ -1,14 +1,8 @@
 {
-    "name": "lumora/cluster-academy",
-    "description": "Lumora Cluster — Multi-School Institutional Management System by Raghav Sharma",
-    "keywords": ["lumora-cluster", "school-management-system", "laravel"],
-    "authors": [
-        {
-            "name": "Raghav Sharma",
-            "email": "raghav@lumoracluster.com",
-            "role": "Creator & Owner"
-        }
-    ],
+    "name": "campushub/school-erp",
+    "description": "Multi-tenant School ERP and Fee Management System",
+    "keywords": ["school-erp", "school-management-system", "laravel"],
+    "authors": [],
     "license": "MIT",
     "type": "project",
     "require": {
@@ -18,6 +12,7 @@
         "guzzlehttp/guzzle": "^7.8.2||^8.0",
         "hashids/hashids": "^4.1.0",
         "laravel/framework": "^13.0",
+        "laravel/reverb": "^1.15",
         "laravel/tinker": "^3.0",
         "laravel/ui": "^4.0",
         "phpoffice/phpspreadsheet": "^1.29||^2.0||^5.10"

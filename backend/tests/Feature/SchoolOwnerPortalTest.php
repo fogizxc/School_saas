@@ -23,7 +23,7 @@ class SchoolOwnerPortalTest extends TestCase
         $this->owner = User::where('user_type', 'school_owner')->first();
         if (!$this->owner) {
             $this->owner = User::create([
-                'name' => 'Sir Arthur Sterling',
+                'name' => 'Vikramaditya Singhania',
                 'username' => 'owner',
                 'email' => 'owner@lumora.edu',
                 'user_type' => 'school_owner',
@@ -65,13 +65,10 @@ class SchoolOwnerPortalTest extends TestCase
         $response = $this->get(route('owner.dashboard'));
 
         $response->assertStatus(200);
-        $response->assertSee('Office of the Chancellor');
-        $response->assertSee('Annual Tuition Realization');
-        $response->assertSee('Student Body');
-        $response->assertSee('Faculty & Staff Ratio');
-        $response->assertSee('Institution Academic Index');
-        $response->assertSee('Executive School Leadership');
-        $response->assertSee('Cross-Panel Supervisory');
+        $response->assertSee('School Owner Dashboard');
+        $response->assertSee('Academic Classes');
+        $response->assertSee('Fee Collections');
+        $response->assertSee('Active Students');
     }
 
     public function test_school_owner_all_subpages_render_cleanly()
@@ -217,7 +214,7 @@ class SchoolOwnerPortalTest extends TestCase
 
         $response->assertStatus(302);
         $this->assertDatabaseHas('principal_announcements', [
-            'author_name' => 'Sir Arthur Sterling (Chancellor Desk)',
+            'author_name' => ($this->owner->name ?: 'Vikramaditya Singhania') . ' (School Owner)',
             'priority' => 'urgent',
             'is_active' => true,
         ]);
@@ -375,7 +372,7 @@ class SchoolOwnerPortalTest extends TestCase
 
         $response->assertStatus(302);
         $this->assertDatabaseHas('principal_announcements', [
-            'author_name' => 'Sir Arthur Sterling (Office of the Chancellor)',
+            'author_name' => ($this->owner->name ?: 'Vikramaditya Singhania') . ' (School Owner Office)',
             'priority' => 'high',
             'audience' => 'teachers',
         ]);

@@ -34,6 +34,9 @@ jobs:
     name: Build, Audit & Automated Test Verification
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: backend
 
     services:
       postgres:
@@ -69,8 +72,8 @@ jobs:
       - name: 4. Dependency Cache Setup
         uses: actions/cache@v4
         with:
-          path: vendor
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          path: backend/vendor
+          key: ${{ runner.os }}-composer-${{ hashFiles('backend/composer.lock') }}
           restore-keys: ${{ runner.os }}-composer-
 
       - name: 5. Dependency Installation
@@ -83,10 +86,16 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         continue-on-error: true
 
-      - name: 8. Setup Application Key & Testing Config
+      - name: 8. Setup Application Key, Config & Static Syntax Verification
         run: |
           cp .env.example .env.testing
           php artisan key:generate --env=testing
+          find app config database routes tests -name '*.php' -exec php -l {} \;
+          php artisan view:cache
+          find storage/framework/views -name '*.php' -exec php -l {} \;
+          php artisan view:clear
+          php artisan config:cache
+          php artisan config:clear
 
       - name: 9. Unit & Feature Test Suite Execution (SQLite In-Memory)
         env:

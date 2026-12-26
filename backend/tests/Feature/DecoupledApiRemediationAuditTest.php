@@ -16,7 +16,6 @@ use App\Models\School;
 use App\Models\Section;
 use App\Models\StudentDailyAttendance;
 use App\Models\StudentRecord;
-use App\Services\GatewayPaymentService;
 use App\Services\TenantContext;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -181,7 +180,7 @@ class DecoupledApiRemediationAuditTest extends TestCase
             ->first();
 
         $this->assertNotNull($att);
-        $this->assertEquals('Present', $att->status);
+        $this->assertEquals('present', $att->status);
         $this->assertEquals($this->school->id, $att->school_id);
         $this->assertEquals($this->teacher->id, $att->marked_by);
     }

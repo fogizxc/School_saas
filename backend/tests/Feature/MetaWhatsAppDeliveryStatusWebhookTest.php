@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\School;
 use App\Models\WhatsAppNotification;
-use App\Services\WhatsAppNotificationService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -30,11 +29,12 @@ class MetaWhatsAppDeliveryStatusWebhookTest extends TestCase
      */
     public function test_webhook_verification_handshake_succeeds_with_valid_token(): void
     {
+        config(['services.meta_whatsapp.webhook_verify_token' => 'test-meta-webhook-token']);
         $challenge = 'challenge_code_' . rand(1000, 9999);
 
         $response = $this->get('/api/v1/webhooks/meta-whatsapp?' . http_build_query([
             'hub_mode'         => 'subscribe',
-            'hub_verify_token' => 'lumora_meta_webhook_secret',
+            'hub_verify_token' => 'test-meta-webhook-token',
             'hub_challenge'    => $challenge,
         ]));
 

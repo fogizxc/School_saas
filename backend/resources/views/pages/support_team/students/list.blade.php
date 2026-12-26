@@ -23,7 +23,12 @@
                 <i class="icon-graduation2 mr-2 text-primary font-size-lg"></i>
                 <h6 class="card-title font-weight-bold mb-0 text-dark">Class Roster: {{ $my_class->name }}</h6>
             </div>
-            {!! Qs::getPanelOptions() !!}
+            <div class="header-elements">
+                <a href="{{ route('students.transferred') }}" class="btn btn-sm btn-outline-danger font-weight-semibold mr-2" style="border-radius: 6px;">
+                    <i class="icon-user-cancel mr-1"></i> Former Students
+                </a>
+                {!! Qs::getPanelOptions() !!}
+            </div>
         </div>
 
         <div class="card-body p-3">
