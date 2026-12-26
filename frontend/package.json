@@ -1,0 +1,16 @@
+{
+  "name": "lumora-school-erp-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Decoupled enterprise web portal for Lumora Multi-Campus ERP (Cloudflare Pages ready)",
+  "scripts": {
+    "dev": "node scripts/build.js",
+    "build": "node scripts/build.js",
+    "prod": "node scripts/build.js",
+    "production": "node scripts/build.js",
+    "deploy:cf": "npx wrangler pages deploy public --project-name=lumora-school-erp"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

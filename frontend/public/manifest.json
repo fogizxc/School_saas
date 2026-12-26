@@ -1,0 +1,25 @@
+{
+  "name": "LUMORA School Management System",
+  "short_name": "LUMORA SMS",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#10223D",
+  "orientation": "portrait",
+  "description": "Enterprise School Management System for Leaders, Teachers, and Parents",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

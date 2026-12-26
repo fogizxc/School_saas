@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class SettingUpdate extends FormRequest
+{
+
+    public function authorize()
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array
+     */
+    public function rules()
+    {
+        return [
+            'system_name' => 'required|string|min:2|max:190',
+            'current_session' => 'required|string|max:50',
+            'address' => 'required|string|min:3|max:255',
+            'system_email' => 'sometimes|nullable|email',
+            'lock_exam' => 'required',
+            'logo' => 'sometimes|nullable|image|mimes:jpeg,gif,png,jpg,webp|max:2048',
+
+        ];
+    }
+
+    public function attributes()
+    {
+        return  [
+            'system_name' => 'School Name',
+            'system_email' => 'School Email',
+            'current_session' => 'Current Session',
+        ];
+    }
+
+}

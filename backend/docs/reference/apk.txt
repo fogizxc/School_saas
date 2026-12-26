@@ -1,0 +1,444 @@
+====================================================================================================
+LUMORA CLUSTER — COMPLETE WEB APPLICATION & ANDROID APK BACKEND CONNECTION GUIDE
+====================================================================================================
+System Authority & Architect: Raghav Sharma (Lumora Cluster)
+File: apk.txt
+Target Platform: Unified Monolithic Backend (Laravel) + Web Portal + Android Mobile APK
+Last Updated: 2026-11-08
+
+====================================================================================================
+TABLE OF CONTENTS
+====================================================================================================
+1. Architectural Blueprint: The "Single Source of Truth" Philosophy
+2. Deployment Overview: What Goes Where
+3. Step 1: Deploying the Centralized Backend Monolith (Server & Database)
+4. Step 2: Connecting the Web Application to the Backend
+5. Step 3: Connecting the Android APK to the Exact Same Backend
+6. Step 4: Compiling and Packaging the Production Android `.apk`
+7. Step 5: Real-World Verification: How Web and APK Stay in Sync in Real Time
+8. Step 6: Testing Environments (Local Emulator, Wi-Fi, and Cloud Production)
+9. Step 7: Native Mobile Hardware Features Included
+10. Step 8: Troubleshooting Checklist & Common Production Pitfalls
+
+====================================================================================================
+1. ARCHITECTURAL BLUEPRINT: THE "SINGLE SOURCE OF TRUTH" PHILOSOPHY
+====================================================================================================
+Your software uses a Unified Monolithic Backend. This means you do NOT build or pay for two separate
+backends. Instead, your Web application and your Android APK are two different visual windows looking
+into the exact same central engine and database:
+
+   ┌─────────────────────────────────────────────────┐   ┌─────────────────────────────────────────────────┐
+   │             WEB APPLICATION CLIENT              │   │               ANDROID APK CLIENT                │
+   │      (Desktop, Laptop, Tablet Web Browser)      │   │         (Installed on Android Phones)           │
+   │           https://portal.yourschool.com         │   │            com.lumora.sms (.apk)                │
+   └────────────────────────┬────────────────────────┘   └────────────────────────┬────────────────────────┘
+                            │                                                     │
+                   HTTP Web Page Requests                                Live Encrypted HTTPS
+                    (Blade Views & Forms)                               (Capacitor Native Bridge)
+                            │                                                     │
+                            ▼                                                     ▼
+   ┌───────────────────────────────────────────────────────────────────────────────────────────────────────┐
+   │                                  CENTRALIZED BACKEND ENGINE (LARAVEL)                                 │
+   │                                                                                                       │
+   │  • Routes Layer:                                                                                      │
+   │      - routes/web.php  --> Serves responsive Blade templates for Web & APK WebView                    │
+   │      - routes/api.php  --> Serves JSON REST APIs (/api/v1/mobile/sync, credentials, telemetry)       │
+   │                                                                                                       │
+   │  • Business Logic Layer:                                                                              │
+   │      - Controllers: Principal, Teacher, Parent, Student, Accountant, Librarian, School Owner, etc.    │
+   │      - Services: AcademicCollaborationService, PrincipalCollaborationService, TenantContext           │
+   │                                                                                                       │
+   │  • Security & Auth:                                                                                   │
+   │      - Multi-Tenant isolation (school_id), role guards, password hash, CSRF, and API tokens           │
+   └──────────────────────────────────────────────────┬────────────────────────────────────────────────────┘
+                                                      │
+                                                      ▼
+   ┌───────────────────────────────────────────────────────────────────────────────────────────────────────┐
+   │                                           DATABASE ENGINE                                             │
+   │                                     (Single Source of Truth)                                          │
+   │                           MySQL / PostgreSQL / SQLite (database.sqlite)                               │
+   └───────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+KEY PRINCIPLE:
+When a Teacher enters exam marks or attendance on their laptop via the Web, the data is written directly
+to the central database. When a Parent opens the Android APK on their phone, it reads from that exact
+same database immediately. No data synchronization scripts or separate databases are required!
+
+
+====================================================================================================
+2. DEPLOYMENT OVERVIEW: WHAT GOES WHERE
+====================================================================================================
+To connect both the Web and the APK upon completion, you will have:
+
+1. ONE LIVE CLOUD SERVER (VPS or Cloud Host):
+   - Hosts your Laravel code (`app/`, `public/`, `routes/`, `database/`, etc.).
+   - Accessible at a public domain with SSL, e.g., `https://portal.yourschool.com`.
+
+2. ONE WEB PORTAL:
+   - Users simply visit `https://portal.yourschool.com` in Chrome, Safari, Firefox, or Edge.
+
+3. ONE COMPILED ANDROID `.apk` FILE:
+   - Installed on user phones (`app-release.apk`).
+   - Configured internally to point its server target to `https://portal.yourschool.com`.
+
+
+====================================================================================================
+3. STEP 1: DEPLOYING THE CENTRALIZED BACKEND MONOLITH (SERVER & DATABASE)
+====================================================================================================
+After finishing development, deploy the backend to a cloud VPS (DigitalOcean, AWS EC2, Hostinger,
+Linode, Ubuntu Server, etc.):
+
+1. SERVER PREREQUISITES:
+   - Ubuntu 22.04 or 24.04 LTS
+   - PHP 8.2 or 8.3 with extensions: `php-fpm`, `php-sqlite3` (or `php-mysql`), `php-mbstring`,
+     `php-xml`, `php-curl`, `php-zip`, `php-gd`
+   - Nginx or Apache
+   - Composer
+   - Node.js (for compiling assets)
+   - SSL Certificate (free via Let's Encrypt / Certbot)
+
+2. CLONE AND CONFIGURE ENVIRONMENT:
+   On your production server:
+   ```bash
+   cd /var/www
+   git clone <your-repository-url> lav_sms
+   cd lav_sms
+   cp .env.example .env
+   ```
+
+3. EDIT PRODUCTION `.env` SETTINGS:
+   Set the following variables in `.env`:
+   ```ini
+   APP_NAME="Lumora School Management"
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_URL=https://portal.yourschool.com
+
+   # If using SQLite:
+   DB_CONNECTION=sqlite
+   DB_DATABASE=/var/www/lav_sms/database/database.sqlite
+
+   # Or if using MySQL:
+   # DB_CONNECTION=mysql
+   # DB_HOST=127.0.0.1
+   # DB_PORT=3306
+   # DB_DATABASE=lumora_sms
+   # DB_USERNAME=lumora_user
+   # DB_PASSWORD=your_secure_password
+
+   SESSION_DRIVER=file
+   SESSION_LIFETIME=120
+   ```
+
+4. INITIALIZE APPLICATION:
+   ```bash
+   composer install --no-dev --optimize-autoloader
+   php artisan key:generate
+   php artisan migrate --force
+   php artisan db:seed --force
+   php artisan storage:link
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
+   ```
+
+5. CONFIGURE NGINX VIRTUAL HOST WITH HTTPS:
+   Create `/etc/nginx/sites-available/lav_sms`:
+   ```nginx
+   server {
+       listen 80;
+       server_name portal.yourschool.com;
+       return 301 https://$host$request_uri;
+   }
+
+   server {
+       listen 443 ssl http2;
+       server_name portal.yourschool.com;
+       root /var/www/lav_sms/public;
+
+       index index.php index.html;
+
+       ssl_certificate /etc/letsencrypt/live/portal.yourschool.com/fullchain.pem;
+       ssl_certificate_key /etc/letsencrypt/live/portal.yourschool.com/privkey.pem;
+
+       location / {
+           try_files $uri $uri/ /index.php?$query_string;
+       }
+
+       location ~ \.php$ {
+           include snippets/fastcgi-php.conf;
+           fastcgi_pass unix:/var/run/php/php8.2-fpm.sock;
+           fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+           include fastcgi_params;
+       }
+
+       location ~ /\.(?!well-known).* {
+           deny all;
+       }
+   }
+   ```
+   Enable site and issue SSL:
+   ```bash
+   sudo ln -s /etc/nginx/sites-available/lav_sms /etc/nginx/sites-enabled/
+   sudo certbot --nginx -d portal.yourschool.com
+   sudo systemctl restart nginx
+   ```
+
+
+====================================================================================================
+4. STEP 2: CONNECTING THE WEB APPLICATION TO THE BACKEND
+====================================================================================================
+Because the Web application is built into Laravel via Blade templates:
+
+1. Connection is AUTOMATIC:
+   - As soon as your server is live at `https://portal.yourschool.com`, any browser accessing that
+     URL is immediately connected to the backend.
+2. Web users (School Owner, Principal, Teachers, Students, Parents, Accountants) visit:
+   `https://portal.yourschool.com/login`
+3. The responsive layout, mobile dock, navigation menus, and data tables load directly from the server.
+
+
+====================================================================================================
+5. STEP 3: CONNECTING THE ANDROID APK TO THE EXACT SAME BACKEND
+====================================================================================================
+The Android APK project lives in the `android_apk/` folder of this repository. It uses Capacitor to
+embed a high-performance native container that connects directly to your live backend.
+
+Follow these exact steps to connect the APK to your live backend:
+
+1. OPEN THE CAPACITOR CONFIGURATION FILE:
+   Location: `android_apk/capacitor.config.json`
+
+2. CHANGE THE TARGET SERVER URL TO YOUR PRODUCTION DOMAIN:
+   Replace the development URL (`http://10.0.2.2:8000`) with your live HTTPS domain:
+
+   ```json
+   {
+     "appId": "com.lumora.sms",
+     "appName": "Lumora School Management",
+     "webDir": "www",
+     "bundledWebRuntime": false,
+     "server": {
+       "url": "https://portal.yourschool.com",
+       "cleartext": false,
+       "allowNavigation": [
+         "portal.yourschool.com",
+         "*"
+       ]
+     },
+     "plugins": {
+       "SplashScreen": {
+         "launchShowDuration": 1500,
+         "backgroundColor": "#090d16",
+         "showSpinner": true,
+         "spinnerColor": "#4f46e5"
+       }
+     }
+   }
+   ```
+
+   IMPORTANT SETTINGS EXPLAINED:
+   - `"url": "https://portal.yourschool.com"`: This tells the Android APK to load your live backend.
+   - `"cleartext": false`: Production HTTPS requires encrypted SSL communication.
+   - `"allowNavigation": ["*"]`: Allows the app to navigate seamlessly across all portal links.
+
+3. SYNC THE CAPACITOR CONFIGURATION TO THE ANDROID PROJECT:
+   Open your terminal in the `android_apk/` directory:
+   ```bash
+   cd android_apk
+   npm install
+   npx cap sync android
+   ```
+   This command copies your new production server URL directly into the Android native files!
+
+
+====================================================================================================
+6. STEP 4: COMPILING AND PACKAGING THE PRODUCTION ANDROID `.apk`
+====================================================================================================
+Once `capacitor.config.json` points to your live server, build the final `.apk` file:
+
+----------------------------------------------------------------------------------------------------
+METHOD A: USING ANDROID STUDIO (VISUAL & EASIEST)
+----------------------------------------------------------------------------------------------------
+1. Open Android Studio on your computer.
+2. Click **Open an Existing Project**.
+3. Navigate to and select this folder:
+   `/Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/android_apk/android`
+4. Wait for Gradle to finish syncing (1-2 minutes on first open).
+5. In the top menu bar, click:
+   **Build > Build Bundle(s) / APK(s) > Build APK(s)**
+6. When the build finishes, Android Studio will show a popup at the bottom right:
+   "APK(s) generated successfully: Locate"
+7. Click **Locate**. You will see your installable APK file:
+   `app-debug.apk` (or `app-release.apk`)
+   Location: `android_apk/android/app/build/outputs/apk/debug/app-debug.apk`
+8. Transfer this `.apk` to any Android phone via WhatsApp, Telegram, Google Drive, or USB cable.
+9. Tap the file on the phone to install!
+
+----------------------------------------------------------------------------------------------------
+METHOD B: USING THE COMMAND LINE (GRADLE)
+----------------------------------------------------------------------------------------------------
+From your terminal:
+```bash
+cd /Users/raghavsharma.045/Desktop/SCHOOL_MANAGEMENT_SYSTEM/lav_sms/android_apk/android
+./gradlew assembleDebug
+```
+The compiled APK will immediately be generated at:
+`android_apk/android/app/build/outputs/apk/debug/app-debug.apk`
+
+----------------------------------------------------------------------------------------------------
+OPTIONAL: GENERATING A SIGNED RELEASE APK (FOR GOOGLE PLAY STORE OR PRODUCTION DISTRIBUTION)
+----------------------------------------------------------------------------------------------------
+To create an officially signed production APK:
+1. In Android Studio, go to: **Build > Generate Signed Bundle / APK...**
+2. Choose **APK** &rarr; Click **Next**.
+3. Create or select your keystore file (`lumora-release-key.jks`), enter your key password.
+4. Select build variant: **release**.
+5. Check **V1 (Jar Signature)** and **V2 (Full APK Signature)**.
+6. Click **Finish**.
+7. Your production-signed APK is created in:
+   `android_apk/android/app/release/app-release.apk`
+
+
+====================================================================================================
+7. STEP 5: REAL-WORLD VERIFICATION: HOW WEB AND APK STAY IN SYNC IN REAL TIME
+====================================================================================================
+Here is an exact walkthrough of how the connection operates in production:
+
+SCENARIO: TEACHER MARKS ATTENDANCE ON WEB & PARENT VIEWS ON ANDROID APK
+
+1. Teacher logs in on laptop browser at `https://portal.yourschool.com/login`.
+2. Teacher visits `/teacher/attendance`, selects "Grade 5-A", and marks student "Aryan" as "Present".
+3. The Web browser sends a standard POST request to `TeacherDashboardController@saveAttendance`.
+4. The backend saves the attendance record directly into the central database.
+5. At the exact same second, Aryan's Parent pulls out their Android phone and taps the "Lumora SMS" app icon.
+6. The APK opens, connects to `https://portal.yourschool.com`, and loads the Parent Dashboard.
+7. The Parent Dashboard immediately displays Aryan's attendance as "Present" with today's green badge!
+8. NO APK UPDATE OR RECOMPILE WAS NEEDED. Because both clients point to the same backend URL, data
+   updates are 100% instant and live.
+
+
+====================================================================================================
+8. STEP 6: TESTING ENVIRONMENTS (LOCAL EMULATOR, WI-FI, AND CLOUD PRODUCTION)
+====================================================================================================
+You can test the APK at three different stages of development:
+
+1. TESTING ON ANDROID EMULATOR (LOCAL MAC):
+   - Start Laravel server: `php artisan serve --port=8000`
+   - In `android_apk/capacitor.config.json`, set:
+     `"url": "http://10.0.2.2:8000"`
+     `"cleartext": true`
+   - Note: `10.0.2.2` is Android's special alias to your Mac's `localhost`.
+
+2. TESTING ON PHYSICAL ANDROID PHONE OVER WI-FI (NO CLOUD REQUIRED):
+   - Find your Mac's local Wi-Fi IP address (System Settings > Wi-Fi > Details, e.g., `192.168.1.45`).
+   - Start Laravel server listening to all network interfaces:
+     `php artisan serve --host=0.0.0.0 --port=8000`
+   - In `android_apk/capacitor.config.json`, set:
+     `"url": "http://192.168.1.45:8000"`
+     `"cleartext": true`
+   - Make sure your Android phone is connected to the same Wi-Fi network.
+   - Run `npx cap sync android`, build the APK, and install it on your phone.
+
+3. PRODUCTION (LIVE CLOUD):
+   - In `android_apk/capacitor.config.json`, set:
+     `"url": "https://portal.yourschool.com"`
+     `"cleartext": false`
+   - Run `npx cap sync android` and build the release APK.
+
+
+====================================================================================================
+9. STEP 7: NATIVE MOBILE HARDWARE FEATURES INCLUDED
+====================================================================================================
+The Android project (`android_apk/android/`) already includes native integration specifically
+tailored for your school management system:
+
+1. NATIVE HARDWARE BACK-BUTTON HANDLER:
+   - Tapping the Android device back button navigates backwards in browser history instead of
+     abruptly exiting the app.
+
+2. NATIVE PDF DOWNLOAD MANAGER:
+   - When parents or students click "Download Marksheet" or "Download Receipt Voucher", the app uses
+     Android's native `DownloadManager` with notification progress and saves the `.pdf` to the
+     phone's "Downloads" folder.
+
+3. FLOATING MOBILE DOCK:
+   - On mobile screens (including inside the APK), the UI automatically displays the sleek bottom
+     dock (`resources/views/partials/mobile_dock.blade.php`) for 1-thumb thumb-zone navigation.
+
+4. CAMERA & FILE UPLOAD PERMISSIONS:
+   - `AndroidManifest.xml` is pre-configured with `READ_EXTERNAL_STORAGE` and `CAMERA` permissions,
+     allowing parents to snap and upload bank deposit slips for offline fee payment approvals.
+
+
+====================================================================================================
+10. STEP 8: TROUBLESHOOTING CHECKLIST & COMMON PRODUCTION PITFALLS
+====================================================================================================
+
+Issue 1: "net::ERR_CLEARTEXT_NOT_PERMITTED" on phone
+- Cause: Android 9+ blocks unencrypted `http://` traffic by default.
+- Solution: For development `http://`, make sure `"cleartext": true` is set in `capacitor.config.json`
+  and `<application android:usesCleartextTraffic="true">` is present in `AndroidManifest.xml`.
+  For production, always use `https://` with a valid SSL certificate.
+
+Issue 2: User gets logged out too quickly on the APK
+- Cause: Session cookie expiration time is too short.
+- Solution: In `.env`, adjust `SESSION_LIFETIME=43200` (30 days) so parents and teachers don't have
+  to re-enter their passwords every day.
+
+Issue 3: APK shows blank white screen
+- Cause: The server URL in `capacitor.config.json` cannot be reached from the phone.
+- Solution: Open Google Chrome on the phone and type the URL (`https://portal.yourschool.com`).
+  If the website loads in the phone's browser, then the APK will load it as well. If it doesn't,
+  check your domain DNS records and server firewall (port 80/443).
+
+Issue 4: Changes made in `capacitor.config.json` not showing in the APK
+- Cause: Forgot to sync Capacitor before building.
+- Solution: Always run `npx cap sync android` inside `android_apk/` before building the APK in
+  Android Studio.
+
+====================================================================================================
+11. STEP 9: CINEMATIC ANIMATED VIDEO SPLASH SCREEN (EXCLUSIVELY FOR ANDROID APK)
+====================================================================================================
+Your Android APK is pre-wired with an enterprise-grade, hardware-accelerated animated video splash
+screen that plays exclusively when a user launches the Android APK on their mobile device. The Web
+application remains clean and direct with zero splash screen delays.
+
+1. EXACT VIDEO FILE NAMING:
+   - File Name: splash_intro.mp4
+   - Format: MP4 (H.264 / AVC codec, 1080x1920 Full HD, +faststart optimized)
+   - Rules: Must be strictly lowercase with underscores only. Android build tools reject spaces or uppercase letters.
+
+2. TARGET FILE LOCATION (STRICTLY ANDROID APK ONLY):
+   - Location: android_apk/android/app/src/main/res/raw/splash_intro.mp4
+   - Web Application: Kept completely free of splash screens for rapid desktop/browser access.
+
+3. DO YOU NEED TO PROVIDE FRAMES? (CRITICAL ANSWER):
+   - NO! You do NOT need to extract individual image frames (PNG/JPEG).
+   - Why a single MP4 video is 100x superior to image frames:
+     * File Size: 180 PNG frames at 1080p take 50MB to 90MB of bloat. An MP4 video is only ~7MB!
+     * Performance: An MP4 video uses the phone's native GPU hardware decoder (MediaCodec), playing at
+       a buttery-smooth 60 frames per second with 0% CPU lag. Cycling loose image frames causes severe
+       memory spikes, battery drain, and frame-drops on budget Android phones.
+
+4. HOW IT OPERATES IN THE ANDROID APK:
+   - Cold Start: When the user taps the app icon on their Android device, MainActivity initializes an
+     instant native VideoView over an Oxford Navy (#10223D) backdrop with zero delay while the WebView loads
+     the school portal underneath.
+   - Auto-Dismiss: The moment the video completes playing (or if the user taps the screen to skip), the
+     native splash overlay executes a smooth 400ms fade-out revealing the portal.
+
+====================================================================================================
+SUMMARY CHECKLIST FOR PROJECT COMPLETION
+====================================================================================================
+[ ] 1. Deploy Laravel backend code to production cloud server.
+[ ] 2. Point custom domain (e.g., `portal.yourschool.com`) to the server IP and install SSL (HTTPS).
+[ ] 3. Verify web browser login at `https://portal.yourschool.com` (instant loading, no splash).
+[ ] 4. Verify `splash_intro.mp4` is in `android_apk/android/app/src/main/res/raw/splash_intro.mp4`.
+[ ] 5. Edit `android_apk/capacitor.config.json` -> set `"url": "https://portal.yourschool.com"`.
+[ ] 6. Run `npx cap sync android` inside the `android_apk/` directory.
+[ ] 7. Open `android_apk/android` in Android Studio and build APK (`Build > Build APK(s)`).
+[ ] 8. Distribute the generated `app-debug.apk` or `app-release.apk` to users.
+[ ] 9. Both Web and APK are now permanently connected to the same live database with video splash intro!
+====================================================================================================
+

@@ -1,0 +1,305 @@
+{
+    "schools": {
+        "101": {
+            "id": 101,
+            "name": "Lumora Alpha Academy",
+            "slug": "school-alpha",
+            "code": "ALPHA"
+        },
+        "102": {
+            "id": 102,
+            "name": "Lumora Beta Collegiate",
+            "slug": "school-beta",
+            "code": "BETA"
+        },
+        "103": {
+            "id": 103,
+            "name": "Lumora Gamma Preparatory",
+            "slug": "school-gamma",
+            "code": "GAMMA"
+        },
+        "104": {
+            "id": 104,
+            "name": "Lumora Delta Institute",
+            "slug": "school-delta",
+            "code": "DELTA"
+        },
+        "105": {
+            "id": 105,
+            "name": "Lumora Epsilon High",
+            "slug": "school-epsilon",
+            "code": "EPSILON"
+        }
+    },
+    "tokens": {
+        "101": {
+            "student": {
+                "user_id": 73,
+                "email": "student_101@lumora.test",
+                "role": "student",
+                "token": "lumora_token_student_101_3e62465809add808879a22eab7071199",
+                "school_id": 101
+            },
+            "teacher": {
+                "user_id": 74,
+                "email": "teacher_101@lumora.test",
+                "role": "teacher",
+                "token": "lumora_token_teacher_101_350a94dd48ba002b5ceb9e2d1b41edcb",
+                "school_id": 101
+            },
+            "principal": {
+                "user_id": 75,
+                "email": "principal_101@lumora.test",
+                "role": "principal",
+                "token": "lumora_token_principal_101_e47f61792a41158ae8606d55c5c63be0",
+                "school_id": 101
+            },
+            "accountant": {
+                "user_id": 76,
+                "email": "accountant_101@lumora.test",
+                "role": "accountant",
+                "token": "lumora_token_accountant_101_74ae8674505d448a8faeb60c2923aca3",
+                "school_id": 101
+            },
+            "parent": {
+                "user_id": 77,
+                "email": "parent_101@lumora.test",
+                "role": "parent",
+                "token": "lumora_token_parent_101_b869fca076c2090794b2a71cbaa65206",
+                "school_id": 101
+            },
+            "librarian": {
+                "user_id": 78,
+                "email": "librarian_101@lumora.test",
+                "role": "librarian",
+                "token": "lumora_token_librarian_101_0edcffc6586b53e8ac7125e92dcfde6b",
+                "school_id": 101
+            },
+            "school_owner": {
+                "user_id": 79,
+                "email": "owner_101@lumora.test",
+                "role": "school_owner",
+                "token": "lumora_token_school_owner_101_b436d1dfd14b195799f2d7b233bfd732",
+                "school_id": 101
+            }
+        },
+        "102": {
+            "student": {
+                "user_id": 80,
+                "email": "student_102@lumora.test",
+                "role": "student",
+                "token": "lumora_token_student_102_f288f2112a7b4c5d7d64f97466ff1f16",
+                "school_id": 102
+            },
+            "teacher": {
+                "user_id": 81,
+                "email": "teacher_102@lumora.test",
+                "role": "teacher",
+                "token": "lumora_token_teacher_102_e29074e7543c4f89d357a02804c94b07",
+                "school_id": 102
+            },
+            "principal": {
+                "user_id": 82,
+                "email": "principal_102@lumora.test",
+                "role": "principal",
+                "token": "lumora_token_principal_102_515093c84458155515b28a741a2f4e5d",
+                "school_id": 102
+            },
+            "accountant": {
+                "user_id": 83,
+                "email": "accountant_102@lumora.test",
+                "role": "accountant",
+                "token": "lumora_token_accountant_102_fdee90ae5d0ba88c85d6bb68d3438600",
+                "school_id": 102
+            },
+            "parent": {
+                "user_id": 84,
+                "email": "parent_102@lumora.test",
+                "role": "parent",
+                "token": "lumora_token_parent_102_7cffdf626c08ee1e08b7bf2991b16458",
+                "school_id": 102
+            },
+            "librarian": {
+                "user_id": 85,
+                "email": "librarian_102@lumora.test",
+                "role": "librarian",
+                "token": "lumora_token_librarian_102_6cd9fc4b799c83208a32208e379f0e8f",
+                "school_id": 102
+            },
+            "school_owner": {
+                "user_id": 86,
+                "email": "owner_102@lumora.test",
+                "role": "school_owner",
+                "token": "lumora_token_school_owner_102_a3b2d67ddcb85b226dfbe472bbeb5e6e",
+                "school_id": 102
+            }
+        },
+        "103": {
+            "student": {
+                "user_id": 87,
+                "email": "student_103@lumora.test",
+                "role": "student",
+                "token": "lumora_token_student_103_9b9dd5e391d19b8ae0b8fc27eb8c657e",
+                "school_id": 103
+            },
+            "teacher": {
+                "user_id": 88,
+                "email": "teacher_103@lumora.test",
+                "role": "teacher",
+                "token": "lumora_token_teacher_103_7e05ccbd6c5973eae635e122f16a4a42",
+                "school_id": 103
+            },
+            "principal": {
+                "user_id": 89,
+                "email": "principal_103@lumora.test",
+                "role": "principal",
+                "token": "lumora_token_principal_103_83be14a94084e6b3d09d55715b3e0ee9",
+                "school_id": 103
+            },
+            "accountant": {
+                "user_id": 90,
+                "email": "accountant_103@lumora.test",
+                "role": "accountant",
+                "token": "lumora_token_accountant_103_4e1b41bd801030f9531461dffd5c8a07",
+                "school_id": 103
+            },
+            "parent": {
+                "user_id": 91,
+                "email": "parent_103@lumora.test",
+                "role": "parent",
+                "token": "lumora_token_parent_103_b2e08ec549effbb1a6574e6f4a18dc64",
+                "school_id": 103
+            },
+            "librarian": {
+                "user_id": 92,
+                "email": "librarian_103@lumora.test",
+                "role": "librarian",
+                "token": "lumora_token_librarian_103_f7f684f1bf61d54d3e545dae6c11d333",
+                "school_id": 103
+            },
+            "school_owner": {
+                "user_id": 93,
+                "email": "owner_103@lumora.test",
+                "role": "school_owner",
+                "token": "lumora_token_school_owner_103_01fc877b30774dc33b787ad519455483",
+                "school_id": 103
+            }
+        },
+        "104": {
+            "student": {
+                "user_id": 94,
+                "email": "student_104@lumora.test",
+                "role": "student",
+                "token": "lumora_token_student_104_577b332c6421625912793146ab0cef5b",
+                "school_id": 104
+            },
+            "teacher": {
+                "user_id": 95,
+                "email": "teacher_104@lumora.test",
+                "role": "teacher",
+                "token": "lumora_token_teacher_104_44fdf56361b0f080087131fb19ae8bde",
+                "school_id": 104
+            },
+            "principal": {
+                "user_id": 96,
+                "email": "principal_104@lumora.test",
+                "role": "principal",
+                "token": "lumora_token_principal_104_d92892370f8b4a113c28f37c7a9c84eb",
+                "school_id": 104
+            },
+            "accountant": {
+                "user_id": 97,
+                "email": "accountant_104@lumora.test",
+                "role": "accountant",
+                "token": "lumora_token_accountant_104_da9ee1123ff0a4637d1b37c145b9f37b",
+                "school_id": 104
+            },
+            "parent": {
+                "user_id": 98,
+                "email": "parent_104@lumora.test",
+                "role": "parent",
+                "token": "lumora_token_parent_104_23d7c9ac9841f3a348053f5b6aa93a48",
+                "school_id": 104
+            },
+            "librarian": {
+                "user_id": 99,
+                "email": "librarian_104@lumora.test",
+                "role": "librarian",
+                "token": "lumora_token_librarian_104_c4ba69ec0cc7f811f132f0c32b707ee2",
+                "school_id": 104
+            },
+            "school_owner": {
+                "user_id": 100,
+                "email": "owner_104@lumora.test",
+                "role": "school_owner",
+                "token": "lumora_token_school_owner_104_7c7912eb4a33efe12dde44abd431b25c",
+                "school_id": 104
+            }
+        },
+        "105": {
+            "student": {
+                "user_id": 101,
+                "email": "student_105@lumora.test",
+                "role": "student",
+                "token": "lumora_token_student_105_aa37be9775aa8202bc63b5a6d746da1f",
+                "school_id": 105
+            },
+            "teacher": {
+                "user_id": 102,
+                "email": "teacher_105@lumora.test",
+                "role": "teacher",
+                "token": "lumora_token_teacher_105_f0b1bf3980955a69ff312074d7dafcc9",
+                "school_id": 105
+            },
+            "principal": {
+                "user_id": 103,
+                "email": "principal_105@lumora.test",
+                "role": "principal",
+                "token": "lumora_token_principal_105_c38311bbdbcb87d613c8f083f5d1d72c",
+                "school_id": 105
+            },
+            "accountant": {
+                "user_id": 104,
+                "email": "accountant_105@lumora.test",
+                "role": "accountant",
+                "token": "lumora_token_accountant_105_80816b86e0959f8f6bb210ada6b75694",
+                "school_id": 105
+            },
+            "parent": {
+                "user_id": 105,
+                "email": "parent_105@lumora.test",
+                "role": "parent",
+                "token": "lumora_token_parent_105_f7e9cdcb34fd85045db3bb3a6439737a",
+                "school_id": 105
+            },
+            "librarian": {
+                "user_id": 106,
+                "email": "librarian_105@lumora.test",
+                "role": "librarian",
+                "token": "lumora_token_librarian_105_3bcab60dd343a511a1c48c4362a843f3",
+                "school_id": 105
+            },
+            "school_owner": {
+                "user_id": 107,
+                "email": "owner_105@lumora.test",
+                "role": "school_owner",
+                "token": "lumora_token_school_owner_105_bf7f07863d9c6bf042229c79b930b073",
+                "school_id": 105
+            }
+        }
+    },
+    "platform": {
+        "software_owner": {
+            "user_id": 108,
+            "email": "software_owner_platform@lumora.test",
+            "role": "software_owner",
+            "token": "lumora_token_software_owner_platform_310af0b06701bd6c5daee88530b47278"
+        },
+        "account_manager": {
+            "user_id": 109,
+            "email": "account_manager_platform@lumora.test",
+            "role": "account_manager",
+            "token": "lumora_token_account_manager_platform_1d4aa036c008e72209235e836b94a78e"
+        }
+    }
+}

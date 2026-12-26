@@ -1,0 +1,364 @@
+openapi: 3.0.3
+info:
+  title: Inspired Academy / Lumora Multi-School SaaS REST API
+  description: >
+    Production-hardened, decoupled REST API serving Web Client, Android, and iOS applications.
+    Single source of truth with fail-closed multi-tenancy, immutable audit trails, and multi-device authentication.
+  version: 1.0.0
+  contact:
+    name: Platform Engineering
+    email: dev@lumoracluster.com
+servers:
+  - url: https://api.lumoracluster.com/api/v1
+    description: Production API Gateway
+  - url: http://localhost:8000/api/v1
+    description: Local Development Environment
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Token
+    SchoolTenantHeader:
+      type: apiKey
+      in: header
+      name: X-School-ID
+      description: Tenant context header for school-scoped requests.
+    ActiveRoleHeader:
+      type: apiKey
+      in: header
+      name: X-Active-Role
+      description: Active view role header (e.g. school_owner, principal).
+
+  schemas:
+    StandardSuccessResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Operation completed successfully.
+        data:
+          type: object
+
+    StandardErrorResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: false
+        error:
+          type: string
+          example: Unauthorized or unauthenticated.
+        message:
+          type: string
+          example: Detailed diagnostic error message.
+
+security:
+  - bearerAuth: []
+  - SchoolTenantHeader: []
+
+paths:
+  /auth/login:
+    post:
+      summary: Multi-device user login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login:
+                  type: string
+                  example: student_demo
+                password:
+                  type: string
+                  example: secret123
+                device_name:
+                  type: string
+                  example: Samsung Galaxy S23
+      responses:
+        '200':
+          description: Login successful with device-bound API token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  token:
+                    type: string
+                    example: 60-character-sha256-bearer-token
+                  user:
+                    type: object
+        '401':
+          description: Invalid credentials
+
+  /auth/logout:
+    post:
+      summary: Logout current device
+      responses:
+        '200':
+          description: Current device token invalidated
+
+  /auth/logout-all:
+    post:
+      summary: Logout all active devices
+      responses:
+        '200':
+          description: All active device tokens revoked for user
+
+  /sync:
+    get:
+      summary: Incremental mobile sync with cursor
+      parameters:
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+            example: '2026-11-01T00:00:00Z'
+      responses:
+        '200':
+          description: Delta dataset since provided cursor timestamp
+
+  # 1. Student Portal Endpoints
+  /student/dashboard:
+    get:
+      summary: Student overview dashboard
+      responses:
+        '200':
+          description: Student profile, enrolled class, and academic status
+    
+  /student/assignments:
+    get:
+      summary: List assigned homework and projects
+      responses:
+        '200':
+          description: Real assignments belonging to student's class and school
+
+  /student/assignments/submit:
+    post:
+      summary: Submit assignment solution with optional file upload
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [assignment_id]
+              properties:
+                assignment_id:
+                  type: integer
+                file:
+                  type: string
+                  format: binary
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: Submission saved to database and linked to school
+
+  /student/report-card:
+    get:
+      summary: Student cumulative grades and marksheet
+      responses:
+        '200':
+          description: Verified marksheet with school signature
+
+  # 2. Teacher Portal Endpoints
+  /teacher/dashboard:
+    get:
+      summary: Teacher timetable, subjects, and assigned classes
+      responses:
+        '200':
+          description: Teacher dashboard payload
+
+  /teacher/attendance:
+    post:
+      summary: Persist daily student attendance in batch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [class_id, section_id, date, records]
+              properties:
+                class_id:
+                  type: integer
+                section_id:
+                  type: integer
+                date:
+                  type: string
+                  format: date
+                records:
+                  type: array
+                  items:
+                    type: object
+                    required: [student_id, status]
+                    properties:
+                      student_id:
+                        type: integer
+                      status:
+                        type: string
+                        enum: [Present, Absent, Late]
+                      remarks:
+                        type: string
+      responses:
+        '200':
+          description: Attendance records saved atomically inside DB transaction
+
+  # 3. Principal Portal Endpoints
+  /principal/dashboard:
+    get:
+      summary: School-wide administrative analytics
+      responses:
+        '200':
+          description: Principal metrics, enrollments, and staff summary
+
+  /principal/classes:
+    post:
+      summary: Create new academic class
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, class_type_id]
+              properties:
+                name:
+                  type: string
+                class_type_id:
+                  type: integer
+      responses:
+        '201':
+          description: Class created and bound strictly to school
+
+  # 4. Accountant Portal Endpoints
+  /accountant/dashboard:
+    get:
+      summary: Financial receivables, dues, and payment records
+      responses:
+        '200':
+          description: Accountant financial metrics
+
+  /accountant/payments:
+    get:
+      summary: List institutional fee structures
+      responses:
+        '200':
+          description: Fee records scoped to authenticated school
+
+  # 5. School Owner Portal Endpoints
+  /school-owner/dashboard:
+    get:
+      summary: School governance, financial summaries, and fee audit logs
+      responses:
+        '200':
+          description: Aggregated financials and audit trails with zero fallback to school 1
+
+  # 6. Software Owner Portal Endpoints
+  /software-owner/dashboard:
+    get:
+      summary: Platform-wide telemetry, multi-school health, and subscriptions
+      responses:
+        '200':
+          description: Cross-tenant macro analytics (restricted to platform owners)
+
+  # 7. Parent Portal Endpoints
+  /parent/dashboard:
+    get:
+      summary: Parent overview of enrolled children
+      responses:
+        '200':
+          description: Children records strictly scoped to authenticated parent user
+
+  # 8. Librarian Portal Endpoints
+  /librarian/books:
+    get:
+      summary: Library catalog for school
+      responses:
+        '200':
+          description: Books catalog strictly scoped to school
+
+    post:
+      summary: Add book to library catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, total_copies]
+              properties:
+                name:
+                  type: string
+                author:
+                  type: string
+                total_copies:
+                  type: integer
+      responses:
+        '201':
+          description: Book added with validated whitelist
+
+  # 9. Payment & Gateway Endpoints
+  /payments/create-order:
+    post:
+      summary: Create online payment order with server-calculated splits
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payment_record_id]
+              properties:
+                payment_record_id:
+                  type: integer
+                amount:
+                  type: number
+                  description: Optional requested amount; strictly capped to backend balance
+      responses:
+        '200':
+          description: Gateway order created with 99% school settlement and 1% platform fee
+
+  /payments/verify:
+    post:
+      summary: Verify gateway signature and reconcile atomically
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, payment_id, signature]
+              properties:
+                order_id:
+                  type: string
+                payment_id:
+                  type: string
+                signature:
+                  type: string
+      responses:
+        '200':
+          description: Signature verified, receipt generated, and audit log recorded
+
+  /payments/webhook:
+    post:
+      summary: Razorpay HMAC webhook ingestion
+      security: []
+      description: Verified via X-Razorpay-Signature HMAC SHA256 header
+      responses:
+        '200':
+          description: Webhook received and processed idempotently

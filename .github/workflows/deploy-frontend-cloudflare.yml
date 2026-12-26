@@ -1,0 +1,41 @@
+name: Frontend Cloudflare Pages Deploy (Monorepo)
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/deploy-frontend-cloudflare.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy-pages:
+    name: Build & Publish Frontend to Cloudflare Pages
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build Production Edge Bundle
+        env:
+          MIX_API_URL: ${{ secrets.MIX_API_URL }}
+          MIX_WEB_URL: ${{ secrets.MIX_WEB_URL }}
+          MIX_REVERB_APP_KEY: ${{ secrets.MIX_REVERB_APP_KEY }}
+          MIX_REVERB_HOST: ${{ secrets.MIX_REVERB_HOST }}
+        run: npm run prod
+
+      - name: Deploy to Cloudflare Pages
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: frontend
+          command: pages deploy public --project-name=${{ secrets.CLOUDFLARE_PAGES_PROJECT || 'lumora-school-erp' }}

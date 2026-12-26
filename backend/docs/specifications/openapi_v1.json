@@ -1,0 +1,174 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Lumora Multi-School SaaS REST API",
+    "description": "Enterprise Decoupled REST API powering Next.js Web Frontend, Android Mobile, and iOS Applications. Centralized PostgreSQL Source of Truth with mathematical tenant isolation.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Raghav Sharma",
+      "email": "raghav@lumoracluster.com",
+      "url": "https://lumoracluster.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.lumoracluster.com/api/v1",
+      "description": "Production Decoupled API Cluster (Cloudflare Edge)"
+    },
+    {
+      "url": "https://staging.lumoracluster.com/api/v1",
+      "description": "Staging Verification Cluster"
+    },
+    {
+      "url": "http://127.0.0.1:8000/api/v1",
+      "description": "Local Sandbox Development"
+    }
+  ],
+  "paths": {
+    "/subscriptions/catalog": {
+      "get": {
+        "summary": "Retrieve SaaS subscription catalog & tiers",
+        "description": "Returns available institutional tiers, add-ons, and pricing models.",
+        "responses": {
+          "200": {
+            "description": "Catalog retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mobile/status": {
+      "get": {
+        "summary": "Mobile client version & synchronization status",
+        "description": "Used by native Android and iOS clients to verify compatibility and minimum supported app versions.",
+        "responses": {
+          "200": {
+            "description": "Client status verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mobile/sync": {
+      "get": {
+        "summary": "Offline delta synchronization endpoint",
+        "description": "Synchronizes student rosters, timetables, and notices for offline mobile viewing.",
+        "security": [
+          { "BearerAuth": [] },
+          { "CookieAuth": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Delta dataset returned"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          }
+        }
+      }
+    },
+    "/credentials/census": {
+      "get": {
+        "summary": "Institutional user census directory",
+        "description": "Account Manager identity registry for managed schools.",
+        "security": [
+          { "BearerAuth": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Census data"
+          }
+        }
+      }
+    },
+    "/schools/{school}/telemetry": {
+      "get": {
+        "summary": "Multi-tenant institutional telemetry",
+        "parameters": [
+          {
+            "name": "school",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          }
+        ],
+        "security": [
+          { "BearerAuth": [] }
+        ],
+        "responses": {
+          "200": { "description": "Telemetry metrics" },
+          "403": { "description": "Cross-tenant access forbidden" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "SanctumToken",
+        "description": "Personal Access Token for mobile clients (Android/iOS) and automated integrations."
+      },
+      "CookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "lumora_session",
+        "description": "Session cookie with CSRF protection for Next.js first-party web application."
+      }
+    },
+    "schemas": {
+      "StandardResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true },
+          "data": { "type": "object" },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "timestamp": { "type": "string", "format": "date-time" },
+              "request_id": { "type": "string", "example": "req-98765-abcd" }
+            }
+          }
+        }
+      },
+      "StandardError": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": false },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": { "type": "string", "example": "TENANT_MISMATCH" },
+              "message": { "type": "string", "example": "Cross-tenant resource access is prohibited." },
+              "details": { "type": "object" },
+              "request_id": { "type": "string", "example": "req-98765-abcd" }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "UnauthorizedError": {
+        "description": "Authentication token missing, expired, or invalid.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/StandardError" }
+          }
+        }
+      }
+    }
+  }
+}

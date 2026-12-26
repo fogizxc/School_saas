@@ -1,0 +1,29 @@
+{
+    "benchmark_type": "authenticated_multi_school_business_operations",
+    "total_requests": 500,
+    "successful_business_requests": 84,
+    "unauthorized_requests_401": 1,
+    "rate_limited_requests_429": 0,
+    "server_errors_5xx": 0,
+    "duration_seconds": 0.519,
+    "successful_business_rps": 161.92,
+    "total_aggregate_rps": 963.78,
+    "status_codes": {
+        "401": 1,
+        "200": 84,
+        "403": 415
+    },
+    "business_latencies_ms": {
+        "p50": 2.08,
+        "p90": 2.31,
+        "p95": 2.31,
+        "p99": 46.11,
+        "min": 1.61,
+        "max": 46.11,
+        "avg": 2.63
+    },
+    "schools_tested": 5,
+    "php_version": "8.5.12",
+    "laravel_version": "13.42.0",
+    "timestamp": "2026-11-20T11:12:48Z"
+}

@@ -1,0 +1,25 @@
+# ==============================================================================
+# Inspired Academy (Lumora Multi-School SaaS) — Cloudflare Tunnel Config
+# Outbound-Only Zero-Trust Ingress (Option B — Recommended)
+# ==============================================================================
+
+tunnel: lumora-production-tunnel
+credentials-file: /etc/cloudflared/credentials.json
+
+ingress:
+  # 1. Decoupled Backend API Gateway
+  - hostname: api.lumoracluster.com
+    service: http://web:80
+    originRequest:
+      connectTimeout: 30s
+      noTLSVerify: false
+      httpHostHeader: api.lumoracluster.com
+
+  # 2. Decoupled Web Client (if self-hosted)
+  - hostname: app.lumoracluster.com
+    service: http://frontend:3000
+    originRequest:
+      connectTimeout: 15s
+
+  # 3. Catch-all Rule (Drop unknown hostnames)
+  - service: http_status:404

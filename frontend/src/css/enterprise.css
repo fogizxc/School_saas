@@ -1,0 +1,412 @@
+:root {
+  --lumora-bg: #FAF7F2;
+  --lumora-cream: #F5F0E6;
+  --lumora-cream-surface: #FFFDF9;
+  --lumora-surface: #FFFFFF;
+  --lumora-navy: #10223D;
+  --lumora-navy-light: #1E3553;
+  --lumora-navy-dark: #0D1826;
+  --lumora-burgundy: #4E0D1B;
+  --lumora-gold: #C6A879;
+  --lumora-gold-light: #E5C378;
+  --lumora-border: #D8DCE2;
+  --lumora-fill-soft: #F0F3F7;
+  --lumora-text: #1E293B;
+  --lumora-muted: #64748B;
+  --lumora-success: #15803D;
+  --lumora-success-bg: #F0FDF4;
+  --lumora-danger: #B91C1C;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--lumora-bg);
+  color: var(--lumora-text);
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+.erp-topbar {
+  background: var(--lumora-navy);
+  border-bottom: 1px solid var(--lumora-navy-light);
+  padding: 12px 24px;
+  color: #FFFFFF;
+}
+
+.erp-topbar-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.erp-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.erp-brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: var(--lumora-navy-light);
+  border: 1px solid var(--lumora-gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+}
+
+.erp-brand-mark img {
+  height: 24px;
+  width: auto;
+}
+
+.erp-brand-title {
+  font-weight: 800;
+  font-size: 15px;
+  color: #FFFFFF;
+}
+
+.erp-brand-sub {
+  font-size: 11px;
+  color: var(--lumora-gold-light);
+}
+
+.erp-topbar-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.erp-status-pill {
+  font-size: 12px;
+  font-weight: 600;
+  color: #FFFFFF;
+  background: var(--lumora-navy-dark);
+  border: 1px solid var(--lumora-navy-light);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-session-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lumora-gold-light);
+  background: var(--lumora-burgundy);
+  border: 1px solid var(--lumora-gold);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lumora-navy);
+  background: var(--lumora-cream);
+  border: 1px solid var(--lumora-gold);
+  border-radius: 999px;
+  padding: 5px 10px;
+}
+
+.erp-main {
+  flex: 1;
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 28px;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .erp-main { grid-template-columns: 1fr; padding: 20px 16px; }
+}
+
+.erp-col-left { display: flex; flex-direction: column; gap: 14px; }
+
+.erp-eyebrow {
+  align-self: flex-start;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--lumora-cream);
+  border: 1px solid var(--lumora-gold);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--lumora-burgundy);
+}
+
+.erp-hero-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--lumora-navy);
+  letter-spacing: -0.4px;
+  line-height: 1.2;
+}
+
+.erp-subtitle {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--lumora-muted);
+}
+
+.erp-card {
+  background: var(--lumora-surface);
+  border: 1px solid var(--lumora-border);
+  border-radius: 14px;
+  padding: 22px;
+  box-shadow: 0 4px 14px rgba(16, 34, 61, 0.05);
+}
+
+.erp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--lumora-border);
+}
+
+.erp-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--lumora-navy);
+}
+
+.erp-health-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--lumora-success);
+  background: var(--lumora-success-bg);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 600px) {
+  .erp-grid-3 { grid-template-columns: 1fr; }
+}
+
+.erp-metric-tile {
+  padding: 12px;
+  background: var(--lumora-cream-surface);
+  border: 1px solid var(--lumora-border);
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.erp-meta-label { display: block; color: var(--lumora-muted); margin-bottom: 3px; font-weight: 600; }
+.erp-meta-value { font-weight: 800; color: var(--lumora-navy); font-size: 13.5px; font-variant-numeric: tabular-nums; word-break: break-word; }
+
+.erp-service-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.erp-service-pill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 999px;
+  background: var(--lumora-fill-soft);
+  font-size: 12px;
+  color: var(--lumora-navy);
+  font-weight: 600;
+}
+
+.erp-service-pill strong { color: var(--lumora-success); }
+
+.erp-auth-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--lumora-border);
+}
+
+.erp-field { margin-bottom: 14px; }
+.erp-label { display: block; font-size: 12px; font-weight: 700; color: var(--lumora-navy); margin-bottom: 6px; }
+
+.erp-input {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--lumora-border);
+  background: var(--lumora-cream-surface);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--lumora-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-input:focus {
+  outline: none;
+  border-color: var(--lumora-navy);
+}
+
+.erp-password-wrap {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--lumora-border);
+  background: var(--lumora-cream-surface);
+  border-radius: 10px;
+  padding-right: 6px;
+}
+
+.erp-input-bare { border: none; background: transparent; flex: 1; }
+.erp-pw-toggle {
+  border: none;
+  background: transparent;
+  color: var(--lumora-navy);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 8px 10px;
+}
+
+.erp-auth-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 14px;
+}
+
+.erp-link-burgundy {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lumora-burgundy);
+  text-decoration: none;
+}
+
+.erp-link-burgundy:hover { text-decoration: underline; }
+
+.erp-actions { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+
+.erp-btn-primary {
+  min-height: 46px;
+  background: var(--lumora-navy);
+  color: #FFFFFF;
+  border: 1px solid var(--lumora-navy);
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.erp-btn-secondary {
+  min-height: 46px;
+  background: var(--lumora-surface);
+  color: var(--lumora-burgundy);
+  border: 1px solid var(--lumora-border);
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.erp-alert {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid var(--lumora-border);
+  background: var(--lumora-bg);
+}
+
+.erp-alert.error { border-color: #FECACA; background: #FEF2F2; color: var(--lumora-danger); }
+.erp-alert.success { border-color: #BBF7D0; background: var(--lumora-success-bg); color: var(--lumora-success); }
+
+.erp-security-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--lumora-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--lumora-muted);
+}
+
+.erp-security-footer strong { color: var(--lumora-navy); }
+
+.erp-list { list-style: none; padding: 0; margin: 12px 0 0; }
+.erp-list li {
+  border-top: 1px solid #EEF1F5;
+  padding: 10px 0;
+  font-size: 13px;
+}
+.erp-list li:first-child { border-top: none; }
+
+.erp-footer {
+  background: var(--lumora-surface);
+  border-top: 1px solid var(--lumora-border);
+  padding: 12px 24px;
+  font-size: 12px;
+  color: var(--lumora-muted);
+}
+
+.erp-footer-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.erp-sync-platforms {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  color: var(--lumora-navy);
+}
+
+.erp-dot-green {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lumora-success);
+  margin-right: 4px;
+}
